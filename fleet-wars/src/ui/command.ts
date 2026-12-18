@@ -16,6 +16,8 @@ import { nearestSystem } from '../sim/clusters';
 import type { Pickable, Theater } from '../render/theater';
 import { toThree } from '../render/coords';
 import { el, escapeHtml, fmt } from './dom';
+import type { Research } from '../sim/research';
+import { big } from './systemView';
 
 type Pending = 'attackMove' | 'patrol' | 'jump' | null;
 
@@ -378,12 +380,21 @@ const STANCE_LABEL: Record<Stance, string> = { aggressive: 'Aggressive', defensi
 export class FleetPanel {
   readonly root: HTMLElement;
   private lastHtml = '';
+  /** Repairs, replacements and the recon line (milestone 6). */
+  research: Research | null = null;
   constructor(private forces: Forces, private cmd: CommandController) {
     this.root = el(`<div class="selection fleet-panel panel hidden"></div>`);
     this.root.addEventListener('click', (e) => {
       const a = (e.target as HTMLElement).closest<HTMLElement>('[data-a]')?.dataset.a;
       const id = Number((e.target as HTMLElement).closest<HTMLElement>('[data-fleet]')?.dataset.fleet);
       if (a === 'close') cmd.selectFleets([]);
+      const one = cmd.selection.length === 1 ? cmd.selection[0] : null;
+      if ((a === 'repair' || a === 'replace') && one && this.research) {
+        const r = a === 'repair' ? this.research.repair(one) : this.research.replace(one);
+        cmd.toast(r.ok ? (a === 'repair' ? `${one.name} docks for repairs.` : `Replacements ordered for ${one.name}.`) : r.reason);
+        this.lastHtml = '';
+        cmd.onChange();
+      }
       if (a === 'center') cmd.centerOn(cmd.selection.map((f) => f.id));
       if (a === 'only' && id) cmd.selectFleets([id]);
       const b = Number((e.target as HTMLElement).closest<HTMLElement>('[data-battle]')?.dataset.battle);
@@ -429,9 +440,13 @@ export class FleetPanel {
         hp += store.health[i];
         vSum += store.version[i];
       }
-      const pct = (hp / (n * fo.types.baseHealth(t))) * 100;
-      rows.push(`<tr><td>${escapeHtml(d.name)}${d.carriable ? ' <span class="muted">· strike craft</span>' : ''}</td><td class="mono">${fmt(n)}</td><td class="mono">V${fmt(vSum / n)}</td>
-        <td><div class="bar hp"><i style="width:${pct}%"></i></div></td><td class="mono">${fmt(d.sensorLy)} ly</td></tr>`);
+      let max = 0;
+      for (const i of store.unitsOf(f.id)) if (store.type[i] === t) max += fo.stat(t, store.version[i], 'health') / (store.split[i] ? 5 : 1);
+      const pct = (hp / Math.max(1, max)) * 100;
+      const recon = d.id === 'recon' && this.research;
+      const label = recon ? this.research!.reconName(Math.round(vSum / n)) : d.name;
+      rows.push(`<tr><td>${escapeHtml(label)}${d.carriable ? ' <span class="muted">· strike craft</span>' : ''}</td><td class="mono">${fmt(n)}</td><td class="mono">${recon ? '—' : `V${fmt(vSum / n)}`}</td>
+        <td><div class="bar hp"><i style="width:${pct}%"></i></div></td><td class="mono">${fmt(d.sensorLy * (d.sensorLy ? fo.sensorBoost(f) : 1))} ly</td></tr>`);
     });
     const orders = f.orders.length
       ? f.orders.map((o) => `<li>${o.kind === 'attackMove' ? 'Attack-move' : o.kind === 'patrol' ? 'Patrol' : 'Move'} to ${escapeHtml(fo.placeName(o.target))}</li>`).join('')
@@ -450,8 +465,30 @@ export class FleetPanel {
         <div class="stat"><div class="k">Communications</div><div class="v">${comms.linked ? `via ${escapeHtml(comms.via!)}` : 'Out of range'}</div></div>
       </div>
       <table class="units"><tr><th>Ship</th><th>Count</th><th>Ver.</th><th>Health</th><th>Sensor</th></tr>${rows.join('')}</table>
-      <ul class="orders">${orders}</ul>${note}
+      <ul class="orders">${orders}</ul>${note}${this.yardHtml(f)}
       <div class="actions">${f.battle !== null ? `<button class="btn primary" data-a="command" data-battle="${f.battle}">Take command</button>` : ''}<button class="btn" data-a="center">Center view</button><span class="stance-now">Stance · ${STANCE_LABEL[f.stance]}</span></div>`;
+  }
+
+  /** Repairs and replacements when the fleet sits at its own world or station (spec: Repair and replacement). */
+  private yardHtml(f: Fleet): string {
+    const r = this.research;
+    if (!r) return '';
+    const parts: string[] = [];
+    const study = r.studyOf(f);
+    if (study) parts.push(`<div class="effect">${r.now < study.arrive ? `Flying to ${escapeHtml(study.name)}` : `Studying ${escapeHtml(study.name)}`} · done ${this.cmd.dateOf(study.done)}</div>`);
+    const job = r.repairJob(f);
+    if (job) parts.push(`<div class="effect">Repairs ${fmt((job.healed / Math.max(1, job.total)) * 100)}% · leaving the yard ends them and refunds the rest.</div>`);
+    const lost = r.lostShips(f).reduce((n, l) => n + l.count, 0);
+    if (r.yardFor(f) && !f.transit) {
+      const rq = r.repairQuote(f);
+      const rb = r.repairBlock(f);
+      const pq = r.replaceQuote(f);
+      const pb = r.replaceBlock(f);
+      const money = (c: { capital: number; materials: number }) => `${big(c.capital)} UC · ${big(c.materials)} kt`;
+      if (!job && rq && rq.ships) parts.push(`<button class="btn ${rb ? '' : 'primary'}" data-a="repair" ${rb ? 'disabled' : ''} title="${escapeHtml(rb ?? '10% of the ship cost × damage')}">Repair ${rq.ships} · ${money(rq.cost)}</button>`);
+      if (lost && pq) parts.push(`<button class="btn ${pb ? '' : 'primary'}" data-a="replace" ${pb ? 'disabled' : ''} title="${escapeHtml(pb ?? `50% of the lost ships' cost; ready in ${Math.ceil(pq.hours)} h`)}">Replace ${pq.ships} lost · ${money(pq.cost)}</button>`);
+    } else if (lost) parts.push(`<div class="muted small">${lost} lost ship${lost === 1 ? '' : 's'}: replace at a shipyard.</div>`);
+    return parts.length ? `<div class="yard">${parts.join('')}</div>` : '';
   }
 
   private manyHtml(fleets: Fleet[]): string {
@@ -556,7 +593,9 @@ export class CommandCard {
 /** Right edge: recent fleet reports. */
 export class EventLog {
   readonly root: HTMLElement;
-  private shown = -1;
+  private shown = '';
+  /** Research, standing and yard reports (milestone 6). */
+  research: { events: { hours: number; side: FactionId; text: string; place?: Place }[] } | null = null;
   /** Ground war and Astrovalent reports (milestone 5). */
   frontier: { events: { hours: number; side: FactionId; text: string; place?: Place; alert?: boolean; ground?: number }[] } | null = null;
   constructor(private forces: Forces, private side: FactionId, private cmd: CommandController, private economy?: Economy) {
@@ -583,8 +622,10 @@ export class EventLog {
   update(): void {
     const eco = (this.economy?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
     const fr = (this.frontier?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place, alert: e.alert, ground: e.ground }));
-    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
-    const key = this.forces.events.length * 1000 + eco.length + fr.length * 7 + (this.forces.events[this.forces.events.length - 1]?.hours ?? 0) + (fr[fr.length - 1]?.hours ?? 0);
+    const rs = (this.research?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
+    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr, ...rs].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
+    const tail = mine.slice(-6);
+    const key = tail.map((e) => `${e.hours}|${e.text}|${e.battle !== undefined && !!this.forces.battle(e.battle)}`).join('#');
     if (key === this.shown) return;
     this.shown = key;
     this.root.classList.toggle('hidden', mine.length === 0);

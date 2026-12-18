@@ -116,6 +116,9 @@ export class Forces implements BattleHost {
   revealAll: (node: string, sys: number) => boolean = () => false;
   /** Called for every jump, fold or lane hop with where the energy was spent (energy surges). */
   onEnergyUse: (side: FactionId, at: Place, amount: number) => void = () => {};
+  /** Research installs these (milestone 6): sensor reach per fleet, and a record of every ship lost. */
+  sensorBoost: (fleet: Fleet) => number = () => 1;
+  onLoss: (side: FactionId, fleetId: number, type: number, version: number) => void = () => {};
   /** Energy spent on movement, per side; the economy draws it from the energy stock. */
   readonly energySpent: Record<FactionId, number> = { rajian: 0, helian: 0 };
   /** Systems each side has explored (visited, or surveyed by a recon ship's arrival). */
@@ -282,7 +285,7 @@ export class Forces implements BattleHost {
     fleet.counts.forEach((n, t) => {
       if (n > 0) r = Math.max(r, this.types.def(t).sensorLy);
     });
-    return r;
+    return r * this.sensorBoost(fleet);
   }
 
   has(fleet: Fleet, pred: (t: number) => boolean): boolean {
@@ -842,6 +845,7 @@ export class Forces implements BattleHost {
         if (n > 0 && this.types.def(t).surveys) r = Math.max(r, this.types.def(t).sensorLy);
       });
       if (!r) continue;
+      r *= this.sensorBoost(fleet);
       const p = this.positionOf(fleet);
       for (const [node, pos] of this.nodePos) {
         // The enemy homeworld stays hidden until intel finds it (a later milestone).
@@ -881,6 +885,7 @@ export class Forces implements BattleHost {
     if (!st.isAlive(i)) return;
     const fleet = this.fleet(fleetId);
     const type = st.type[i], group = st.group[i];
+    this.onLoss(side, fleetId, type, st.version[i]);
     st.remove(i);
     if (!fleet) return;
     fleet.counts[type]--;

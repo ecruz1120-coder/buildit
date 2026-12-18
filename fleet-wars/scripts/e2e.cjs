@@ -323,6 +323,34 @@ const { chromium } = require('playwright');
   if (fought < 1) failures.push('the ground battle did not resolve');
   await page.keyboard.press('Escape');
 
+  // Research: R opens the research command; a pre-war technology is researched from the tree.
+  await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    if (!s.clock.paused) s.clock.togglePause();
+    s.economy.stocks.rajian.research = 200;
+    Object.assign(s.economy.stocks.rajian, { capital: 1e13, materials: 1e9, energy: 1e9 });
+  });
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(300);
+  if (!(await page.isVisible('.research-view'))) failures.push('R did not open the research command');
+  const nodes = await page.$$eval('.rv-node', (e) => e.length);
+  if (nodes < 40) failures.push(`the research tree shows only ${nodes} technologies`);
+  await page.click('.rv-node [data-a="research"][data-id="r_fold_navigation"]');
+  await page.waitForTimeout(200);
+  if (!(await page.evaluate(() => window.fleetWars.session.research.has('rajian', 'r_fold_navigation')))) failures.push('researching Fold navigation from the tree failed');
+  await page.click('.rv-tabs [data-tab="upgrades"]');
+  await page.waitForTimeout(200);
+  await page.click('.rv-table [data-a="upgrade"][data-type="1"]:not([disabled])').catch(() => failures.push('no fighter V2 upgrade button'));
+  await page.waitForTimeout(200);
+  if ((await page.evaluate(() => window.fleetWars.session.research.currentVersion('rajian', 1))) !== 2) failures.push('the fighter V2 upgrade did not start');
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/research.png` : '/tmp/fw-research.png' });
+  await page.click('.rv-tabs [data-tab="tree"]');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/tree.png` : '/tmp/fw-tree.png' });
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(200);
+  if (await page.isVisible('.research-view')) failures.push('R did not close the research command');
+
   console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians; recon folded to ${fold}.`);
   if (errors.length) failures.push(...errors.map((e) => `page error: ${e}`));
   await browser.close();

@@ -464,3 +464,96 @@ export interface EconomyData {
     spacing: [number, number];
   };
 }
+
+// ───────────────────────────── research (milestone 6) ─────────────────────────────
+
+export type TechRow = 'development' | 'military' | 'expansion';
+export type StoryGateId = 'first_cloak' | 'gravitic_break' | 'rajian_qlc' | 'helian_parity';
+export type ReconStage = 'science_ship' | 'research_ship';
+
+export interface TechEffects {
+  repairRate?: number;
+  sensorShare?: number;
+  energyShare?: number;
+  supplyLinkLy?: number;
+  groundLevel?: number;
+  commsLy?: number;
+}
+
+export interface TechNode {
+  id: string;
+  name: string;
+  faction: FactionId;
+  phase: number;
+  row: TechRow;
+  prereqs: string[];
+  source: 'source' | 'codex' | 'new';
+  start?: boolean;
+  gate?: StoryGateId;
+  shields?: boolean;
+  does?: string;
+  unlocks?: {
+    buildings?: string[];
+    units?: string[];
+    versionCap?: Partial<Record<'warship' | 'spacecraft', number>>;
+    reconLine?: ReconStage;
+    effects?: TechEffects;
+  };
+}
+
+export interface TechData {
+  firstCost: number[];
+  stepShare: number;
+  storyGates: Record<StoryGateId, { name: string; year: number }>;
+  stagnation: { phase: number; fromYear: number; years: number; multiplier: number; breakthrough: string[] };
+  rajian: TechNode[];
+  helian: TechNode[];
+  progression: {
+    startReputation: number;
+    startInfluence: number;
+    pathReputation: number[];
+    pathInfluence: number[];
+    influencePerYear: { base: number; perReputation: number; perLaneKey: number };
+    reputation: { victory: number; victoryPerEnemyLoss: number; victoryMax: number; defeat: number; frontClaimed: number; frontLost: number; laneKeyPerYear: number; nestPerThreat: number; guardian: number; roamer: number; min: number; max: number };
+    experience: { victory: number; victoryPerEnemyLoss: number; victoryMax: number; defeat: number; nestPerThreat: number; guardian: number; roamer: number; frontClaimed: number };
+    ranks: string[];
+    rankXp: number[];
+    rankCeiling: number[];
+    fleetCeiling: { fleets: number; warships: number; spacecraft: number }[];
+    victoryCapitalShare: number;
+    defeatCapitalShare: number;
+    salvage: { researchSpacecraft: number; researchWarship: number; materialsShare: number };
+    emergencyFunds: { influence: number; capitalPerYearOfIncome: number };
+    capturedMap: { influence: number };
+    reinforcements: { influence: number };
+  };
+  research: {
+    homeworldPerYear: number;
+    scienceShipPerYear: number;
+    scienceShipEnergyPerYear: number;
+    researchShipPerYear: number;
+    avCoreShareOfPhaseCost: number;
+    studyCycles: number;
+    studyByPhase: number[];
+    studyTypes: Record<string, number>;
+  };
+  versions: {
+    researchBase: number;
+    hullCostMultiple: number;
+    minYears: number;
+    maxYears: number;
+    spreadRefLy: number;
+    yardYears: number;
+    reconLine: Record<ReconStage, { name: string; sensorShare: number; researchCost: number; capitalUC: number }>;
+  };
+  repair: {
+    repairShare: number;
+    replaceShare: number;
+    rebuildShare: number;
+    healPerCycle: number;
+    overhaulMultiplier: number;
+    replaceTimeShare: number;
+    yards: Record<string, string[]>;
+    lostFleetMemory: number;
+  };
+}

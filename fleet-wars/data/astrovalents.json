@@ -112,6 +112,6 @@
   "nestAvCoresPerThreatAbove1": 1,
   "guardianAvCores": 2,
   "avCoreSellUC": 5000000000.0,
-  "_doc": "Clearing a nest gives 2,500 kt of materials per threat level and one AV core per threat level above 1; a guardian gives 2 cores. AV cores sell for 5 billion UC each and are spent on research from milestone 6. Experience goes to the surviving troops; reputation arrives with milestone 6."
+  "_doc": "Clearing a nest gives 2,500 kt of materials per threat level and one AV core per threat level above 1; a guardian gives 2 cores. AV cores sell for 5 billion UC each and are spent on research from milestone 6. Experience goes to the surviving troops; the player gains experience and reputation too (tech.json progression)."
  }
 }

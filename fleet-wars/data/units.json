@@ -44,7 +44,7 @@
    "sensorLy": 2500,
    "givesComms": true,
    "surveys": true,
-   "note": "AI-run. Upgrades to science ship, then research ship (milestone 6)."
+   "note": "AI-run. Upgrades to science ship, then research ship: the recon line in tech.json (version 2 and 3 of this hull)."
   },
   {
    "id": "fighter",
@@ -685,7 +685,7 @@
    "_doc": "Spec: 0.1% of the population turns out as untrained militia."
   },
   "branch": {
-   "building": "military_recruitment_center",
+   "building": "military_recruitment",
    "share": 0.01,
    "unit": "defender",
    "_doc": "Spec: a defender branch fields 1% of the population as trained defenders, replacing the militia."

@@ -1065,7 +1065,7 @@
     "capital": 500000000.0,
     "energy": 200
    },
-   "_doc": "Spec: tranquilizer beams are a Phase 2 Expansion technology (proposed placement), mounted on stations and support ships. Support ships arrive with milestone 6; until research does, the phase alone unlocks it."
+   "_doc": "Spec: tranquilizer beams are a Phase 2 Expansion technology (proposed placement), mounted on stations and support ships. Research unlocks it: Distress and dispatch relays (Rajian) or Sheltered staging stations (Helian)."
   }
  ],
  "starts": {

@@ -1,0 +1,1911 @@
+{
+ "_doc": "Both research trees (spec: Progression; docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). Five phase columns (0 = Pre-war) and three rows. Nodes named in the spec's tables and the tech tree document are 'source' or 'codex'; 'new' marks the document's proposed (\u2020/[New]) nodes and proposed splits, such as one node per hull so nothing is researched before its date. Pre-war foundations are starting nodes. What each node unlocks (buildings, hulls, version caps, the recon line, effects) is proposed. Costs follow the spec's point scale: each phase's first technology costs four times the phase before (25, 100, 400, 1,600, 6,400, 25,600) and each later one in the same phase 15% more, in the order listed.",
+ "firstCost": [
+  25,
+  100,
+  400,
+  1600,
+  6400,
+  25600
+ ],
+ "stepShare": 0.15,
+ "storyGates": {
+  "_doc": "Spec: four technologies unlock only at their story milestone. Until the acts arrive (milestone 10) each milestone is a year, proposed from the campaign table: the gravitic break in A3 (2390), the first cloak with A4's Helian 10x FTL against Rajian cloaking (2425), Rajian quantum-locked communication just before Void's Deception (2915), Helian parity about a decade after it (2925).",
+  "first_cloak": {
+   "name": "The first cloak",
+   "year": 2425
+  },
+  "gravitic_break": {
+   "name": "The gravitic break of the barrier stalemate",
+   "year": 2390
+  },
+  "rajian_qlc": {
+   "name": "Rajian quantum-locked communication",
+   "year": 2915
+  },
+  "helian_parity": {
+   "name": "Helian communications parity",
+   "year": 2925
+  }
+ },
+ "stagnation": {
+  "phase": 4,
+  "fromYear": 2870,
+  "years": 50,
+  "multiplier": 3,
+  "breakthrough": [
+   "r_quantum_locked_comms",
+   "h_quantum_locked_comms"
+  ],
+  "_doc": "Spec: in Phase 4 research costs triple for 50 years, then drop when the first side completes its breakthrough. Proposed start: 2870, 50 years before the breakthrough window."
+ },
+ "rajian": [
+  {
+   "id": "r_quantum_computing",
+   "name": "Quantum computing",
+   "faction": "rajian",
+   "phase": 0,
+   "row": "development",
+   "prereqs": [],
+   "source": "source",
+   "start": true,
+   "unlocks": {
+    "buildings": [
+     "fusion_reactor",
+     "extraction_works"
+    ]
+   }
+  },
+  {
+   "id": "r_autonomous_nanites",
+   "name": "Autonomous nanites",
+   "faction": "rajian",
+   "phase": 0,
+   "row": "development",
+   "prereqs": [],
+   "source": "source",
+   "start": true
+  },
+  {
+   "id": "r_warp_fold",
+   "name": "Warp Fold Engine",
+   "faction": "rajian",
+   "phase": 0,
+   "row": "military",
+   "prereqs": [],
+   "source": "source",
+   "start": true,
+   "unlocks": {
+    "units": [
+     "recon",
+     "fighter",
+     "dropship"
+    ],
+    "buildings": [
+     "light_shipyard",
+     "garrison",
+     "barracks"
+    ]
+   }
+  },
+  {
+   "id": "r_scout_navigation",
+   "name": "Scout navigation",
+   "faction": "rajian",
+   "phase": 0,
+   "row": "military",
+   "prereqs": [],
+   "source": "source",
+   "start": true
+  },
+  {
+   "id": "r_survey_craft",
+   "name": "Survey craft",
+   "faction": "rajian",
+   "phase": 0,
+   "row": "expansion",
+   "prereqs": [],
+   "source": "source",
+   "start": true,
+   "unlocks": {
+    "buildings": [
+     "survey_station",
+     "communication_line"
+    ]
+   }
+  },
+  {
+   "id": "r_nano_terraforming",
+   "name": "Nano-terraforming",
+   "faction": "rajian",
+   "phase": 0,
+   "row": "expansion",
+   "prereqs": [],
+   "source": "source",
+   "start": true
+  },
+  {
+   "id": "r_orbital_docking",
+   "name": "Orbital docking and recovery craft",
+   "faction": "rajian",
+   "phase": 0,
+   "row": "development",
+   "prereqs": [
+    "r_quantum_computing"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "repairRate": 0.25
+    }
+   },
+   "does": "Docking standards and recovery craft: repairs 25% faster"
+  },
+  {
+   "id": "r_fold_navigation",
+   "name": "Fold navigation and safe exit checks",
+   "faction": "rajian",
+   "phase": 0,
+   "row": "military",
+   "prereqs": [
+    "r_warp_fold",
+    "r_scout_navigation"
+   ],
+   "source": "new",
+   "unlocks": {
+    "versionCap": {
+     "spacecraft": 2
+    }
+   },
+   "does": "Spacecraft V2"
+  },
+  {
+   "id": "r_survey_beacons",
+   "name": "Survey beacons and verified star charts",
+   "faction": "rajian",
+   "phase": 0,
+   "row": "expansion",
+   "prereqs": [
+    "r_survey_craft"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "sensorShare": 0.15
+    }
+   },
+   "does": "Sensors reach 15% farther"
+  },
+  {
+   "id": "r_quantum_shipyards",
+   "name": "Quantum shipyards",
+   "faction": "rajian",
+   "phase": 1,
+   "row": "development",
+   "prereqs": [
+    "r_orbital_docking"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "shipyard"
+    ]
+   }
+  },
+  {
+   "id": "r_light_hull_production",
+   "name": "Standardized light-hull production",
+   "faction": "rajian",
+   "phase": 1,
+   "row": "development",
+   "prereqs": [
+    "r_quantum_shipyards"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "fabrication_plant"
+    ],
+    "versionCap": {
+     "spacecraft": 3
+    }
+   },
+   "does": "Spacecraft V3"
+  },
+  {
+   "id": "r_interceptor",
+   "name": "Interceptor",
+   "faction": "rajian",
+   "phase": 1,
+   "row": "military",
+   "prereqs": [
+    "r_fold_navigation"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "interceptor"
+    ]
+   }
+  },
+  {
+   "id": "r_bomber",
+   "name": "Bomber",
+   "faction": "rajian",
+   "phase": 1,
+   "row": "military",
+   "prereqs": [
+    "r_interceptor"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "bomber"
+    ]
+   }
+  },
+  {
+   "id": "r_stealth_fighter",
+   "name": "Stealth fighter",
+   "faction": "rajian",
+   "phase": 1,
+   "row": "military",
+   "prereqs": [
+    "r_bomber"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "stealth_fighter"
+    ]
+   }
+  },
+  {
+   "id": "r_light_warships",
+   "name": "Light warships with early plasma",
+   "faction": "rajian",
+   "phase": 1,
+   "row": "military",
+   "prereqs": [
+    "r_quantum_shipyards",
+    "r_interceptor"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "corvette"
+    ]
+   }
+  },
+  {
+   "id": "r_self_sustaining_colonies",
+   "name": "Self-sustaining colonies",
+   "faction": "rajian",
+   "phase": 1,
+   "row": "expansion",
+   "prereqs": [
+    "r_nano_terraforming"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "rations_store",
+     "supply_depot"
+    ]
+   }
+  },
+  {
+   "id": "r_fortified_outposts",
+   "name": "Fortified outposts",
+   "faction": "rajian",
+   "phase": 1,
+   "row": "expansion",
+   "prereqs": [
+    "r_self_sustaining_colonies"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "military_recruitment",
+     "lane_relay"
+    ]
+   }
+  },
+  {
+   "id": "r_science_ship",
+   "name": "Science ship",
+   "faction": "rajian",
+   "phase": 1,
+   "row": "expansion",
+   "prereqs": [
+    "r_survey_beacons"
+   ],
+   "source": "new",
+   "unlocks": {
+    "reconLine": "science_ship"
+   },
+   "does": "Recon ships upgrade to science ships"
+  },
+  {
+   "id": "r_precision_armor_foundries",
+   "name": "Precision armor foundries",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "development",
+   "prereqs": [
+    "r_light_hull_production"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "foundry",
+     "thermal_reactor"
+    ]
+   }
+  },
+  {
+   "id": "r_larger_shipyards",
+   "name": "Larger shipyards and material throughput",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "development",
+   "prereqs": [
+    "r_precision_armor_foundries"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "trade_exchange"
+    ]
+   }
+  },
+  {
+   "id": "r_ai_maneuvering",
+   "name": "AI-assisted maneuvering",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "military",
+   "prereqs": [
+    "r_light_warships"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "frigate"
+    ],
+    "buildings": [
+     "fleet_academy"
+    ]
+   }
+  },
+  {
+   "id": "r_early_cloaking",
+   "name": "Early cloaking",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "military",
+   "prereqs": [
+    "r_light_warships"
+   ],
+   "source": "source",
+   "gate": "first_cloak"
+  },
+  {
+   "id": "r_reinforced_hulls",
+   "name": "Reinforced hulls",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "military",
+   "prereqs": [
+    "r_ai_maneuvering",
+    "r_precision_armor_foundries"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "destroyer"
+    ],
+    "versionCap": {
+     "warship": 2,
+     "spacecraft": 4
+    }
+   },
+   "does": "Warships V2, spacecraft V4"
+  },
+  {
+   "id": "r_adaptive_shielding",
+   "name": "Adaptive shielding",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "military",
+   "prereqs": [
+    "r_reinforced_hulls"
+   ],
+   "source": "source",
+   "shields": true,
+   "unlocks": {
+    "units": [
+     "cruiser"
+    ],
+    "buildings": [
+     "defense_platform"
+    ],
+    "versionCap": {
+     "warship": 3
+    }
+   },
+   "does": "Warships V3"
+  },
+  {
+   "id": "r_gravitic_displacement",
+   "name": "Gravitic displacement",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "military",
+   "prereqs": [
+    "r_adaptive_shielding"
+   ],
+   "source": "source",
+   "gate": "gravitic_break",
+   "does": "Breaks the barrier stalemate"
+  },
+  {
+   "id": "r_frontier_relays",
+   "name": "Frontier relays",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "expansion",
+   "prereqs": [
+    "r_fortified_outposts"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "colony_support_hub"
+    ]
+   }
+  },
+  {
+   "id": "r_distress_relays",
+   "name": "Distress and dispatch relays",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "expansion",
+   "prereqs": [
+    "r_frontier_relays"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "trade_line_port",
+     "tranquilizer_array"
+    ]
+   }
+  },
+  {
+   "id": "r_secure_outpost_links",
+   "name": "Secure outpost links",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "expansion",
+   "prereqs": [
+    "r_distress_relays"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "supplyLinkLy": 400
+    }
+   },
+   "does": "Supply hops 400 ly farther"
+  },
+  {
+   "id": "r_research_ship",
+   "name": "Research ship",
+   "faction": "rajian",
+   "phase": 2,
+   "row": "expansion",
+   "prereqs": [
+    "r_science_ship",
+    "r_frontier_relays"
+   ],
+   "source": "new",
+   "unlocks": {
+    "reconLine": "research_ship"
+   },
+   "does": "Science ships upgrade to research ships"
+  },
+  {
+   "id": "r_heavy_foundries",
+   "name": "Heavy foundries",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "development",
+   "prereqs": [
+    "r_larger_shipyards"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "capital_foundry",
+     "research_institute"
+    ]
+   }
+  },
+  {
+   "id": "r_capital_shipyards",
+   "name": "Capital shipyards",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "development",
+   "prereqs": [
+    "r_heavy_foundries"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "capital_shipyard",
+     "antimatter_plant"
+    ]
+   }
+  },
+  {
+   "id": "r_overhaul_docks",
+   "name": "Distributed overhaul docks",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "development",
+   "prereqs": [
+    "r_capital_shipyards"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "overhaul_dock"
+    ]
+   }
+  },
+  {
+   "id": "r_battleship",
+   "name": "Battleship",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "r_capital_shipyards",
+    "r_gravitic_displacement"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "battleship"
+    ]
+   }
+  },
+  {
+   "id": "r_hyperwave_scanners",
+   "name": "Long-range hyperwave scanners",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "r_survey_beacons",
+    "r_battleship"
+   ],
+   "source": "source",
+   "unlocks": {
+    "effects": {
+     "sensorShare": 0.25
+    }
+   },
+   "does": "Sensors reach 25% farther"
+  },
+  {
+   "id": "r_carrier",
+   "name": "Carrier",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "r_battleship"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "carrier"
+    ]
+   }
+  },
+  {
+   "id": "r_quantum_density_shields",
+   "name": "Quantum-density shields",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "r_adaptive_shielding",
+    "r_battleship"
+   ],
+   "source": "source",
+   "shields": true,
+   "unlocks": {
+    "buildings": [
+     "planetary_shield"
+    ],
+    "versionCap": {
+     "warship": 4,
+     "spacecraft": 5
+    }
+   },
+   "does": "Warships V4, spacecraft V5"
+  },
+  {
+   "id": "r_cloaked_dreadnoughts",
+   "name": "Cloaked dreadnoughts",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "r_hyperwave_scanners",
+    "r_early_cloaking",
+    "r_carrier"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "dreadnought"
+    ]
+   }
+  },
+  {
+   "id": "r_mothership",
+   "name": "Mothership",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "r_cloaked_dreadnoughts"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "mothership"
+    ]
+   }
+  },
+  {
+   "id": "r_observation_stations",
+   "name": "Outer-system observation stations",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "expansion",
+   "prereqs": [
+    "r_secure_outpost_links"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "sensorShare": 0.1
+    }
+   },
+   "does": "Sensors reach 10% farther"
+  },
+  {
+   "id": "r_route_markers",
+   "name": "Protected route markers",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "expansion",
+   "prereqs": [
+    "r_observation_stations"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "supplyLinkLy": 400
+    }
+   },
+   "does": "Supply hops 400 ly farther"
+  },
+  {
+   "id": "r_supply_corridors",
+   "name": "Supply corridors",
+   "faction": "rajian",
+   "phase": 3,
+   "row": "expansion",
+   "prereqs": [
+    "r_route_markers"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "forward_depot"
+    ]
+   }
+  },
+  {
+   "id": "r_lattice_materials",
+   "name": "Lattice-material production",
+   "faction": "rajian",
+   "phase": 4,
+   "row": "development",
+   "prereqs": [
+    "r_overhaul_docks",
+    "r_autonomous_nanites"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "automated_industry"
+    ]
+   }
+  },
+  {
+   "id": "r_automated_field_repair",
+   "name": "Automated field repair",
+   "faction": "rajian",
+   "phase": 4,
+   "row": "development",
+   "prereqs": [
+    "r_lattice_materials"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "repairRate": 0.5
+    }
+   },
+   "does": "Repairs 50% faster"
+  },
+  {
+   "id": "r_quantum_lattice_armor",
+   "name": "Quantum-lattice armor",
+   "faction": "rajian",
+   "phase": 4,
+   "row": "military",
+   "prereqs": [
+    "r_reinforced_hulls",
+    "r_lattice_materials"
+   ],
+   "source": "source",
+   "unlocks": {
+    "versionCap": {
+     "warship": 5
+    }
+   },
+   "does": "Warships V5"
+  },
+  {
+   "id": "r_neural_link",
+   "name": "Neural link interfaces",
+   "faction": "rajian",
+   "phase": 4,
+   "row": "military",
+   "prereqs": [
+    "r_hyperwave_scanners"
+   ],
+   "source": "source",
+   "unlocks": {
+    "effects": {
+     "groundLevel": 1
+    }
+   },
+   "does": "New ground troops start a level higher"
+  },
+  {
+   "id": "r_autonomous_colony_support",
+   "name": "Autonomous colony support",
+   "faction": "rajian",
+   "phase": 4,
+   "row": "expansion",
+   "prereqs": [
+    "r_nano_terraforming",
+    "r_supply_corridors"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "terraforming_works"
+    ]
+   }
+  },
+  {
+   "id": "r_quantum_locked_comms",
+   "name": "Quantum-locked communication",
+   "faction": "rajian",
+   "phase": 4,
+   "row": "expansion",
+   "prereqs": [
+    "r_quantum_computing",
+    "r_frontier_relays"
+   ],
+   "source": "source",
+   "gate": "rajian_qlc",
+   "unlocks": {
+    "buildings": [
+     "quantum_node"
+    ],
+    "effects": {
+     "commsLy": 1000
+    }
+   },
+   "does": "Instant communications across 1,000 ly"
+  },
+  {
+   "id": "r_sector_reserves",
+   "name": "Sector reserves and coordinated repairs",
+   "faction": "rajian",
+   "phase": 5,
+   "row": "development",
+   "prereqs": [
+    "r_automated_field_repair"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "sector_reserve"
+    ],
+    "effects": {
+     "repairRate": 0.5
+    }
+   }
+  },
+  {
+   "id": "r_multi_theater_command",
+   "name": "Fleet command across theaters",
+   "faction": "rajian",
+   "phase": 5,
+   "row": "military",
+   "prereqs": [
+    "r_quantum_locked_comms",
+    "r_mothership"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "armada_command"
+    ]
+   }
+  },
+  {
+   "id": "r_ceasefire_channels",
+   "name": "Authenticated ceasefire channels",
+   "faction": "rajian",
+   "phase": 5,
+   "row": "expansion",
+   "prereqs": [
+    "r_quantum_locked_comms"
+   ],
+   "source": "new"
+  }
+ ],
+ "helian": [
+  {
+   "id": "h_conduit_reactors",
+   "name": "Conduit-linked reactors",
+   "faction": "helian",
+   "phase": 0,
+   "row": "development",
+   "prereqs": [],
+   "source": "source",
+   "start": true,
+   "unlocks": {
+    "buildings": [
+     "fusion_reactor",
+     "extraction_works"
+    ]
+   }
+  },
+  {
+   "id": "h_orbital_energy_platforms",
+   "name": "Orbital energy platforms",
+   "faction": "helian",
+   "phase": 0,
+   "row": "development",
+   "prereqs": [],
+   "source": "source",
+   "start": true
+  },
+  {
+   "id": "h_cosmic_propulsion",
+   "name": "Early cosmic propulsion",
+   "faction": "helian",
+   "phase": 0,
+   "row": "military",
+   "prereqs": [],
+   "source": "source",
+   "start": true,
+   "unlocks": {
+    "units": [
+     "recon",
+     "fighter",
+     "dropship"
+    ],
+    "buildings": [
+     "light_shipyard",
+     "garrison",
+     "barracks"
+    ]
+   }
+  },
+  {
+   "id": "h_deep_space_transmitters",
+   "name": "Deep-space transmitters",
+   "faction": "helian",
+   "phase": 0,
+   "row": "expansion",
+   "prereqs": [],
+   "source": "source",
+   "start": true,
+   "unlocks": {
+    "buildings": [
+     "survey_station",
+     "communication_line"
+    ]
+   }
+  },
+  {
+   "id": "h_reserve_power",
+   "name": "Protected distribution and reserve power",
+   "faction": "helian",
+   "phase": 0,
+   "row": "development",
+   "prereqs": [
+    "h_conduit_reactors",
+    "h_orbital_energy_platforms"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "energyShare": 0.1
+    }
+   },
+   "does": "Energy yields 10% more"
+  },
+  {
+   "id": "h_navigation_references",
+   "name": "Navigation references and emergency recovery",
+   "faction": "helian",
+   "phase": 0,
+   "row": "military",
+   "prereqs": [
+    "h_cosmic_propulsion"
+   ],
+   "source": "new",
+   "unlocks": {
+    "versionCap": {
+     "spacecraft": 2
+    }
+   },
+   "does": "Spacecraft V2"
+  },
+  {
+   "id": "h_orbital_maneuvering",
+   "name": "Stable orbital maneuvering and crew support",
+   "faction": "helian",
+   "phase": 0,
+   "row": "expansion",
+   "prereqs": [
+    "h_deep_space_transmitters"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "sensorShare": 0.15
+    }
+   },
+   "does": "Sensors reach 15% farther"
+  },
+  {
+   "id": "h_compact_power_units",
+   "name": "Standardized compact power units",
+   "faction": "helian",
+   "phase": 1,
+   "row": "development",
+   "prereqs": [
+    "h_reserve_power"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "fabrication_plant"
+    ],
+    "versionCap": {
+     "spacecraft": 3
+    }
+   },
+   "does": "Spacecraft V3"
+  },
+  {
+   "id": "h_orbital_yards",
+   "name": "Orbital yards and command relays",
+   "faction": "helian",
+   "phase": 1,
+   "row": "development",
+   "prereqs": [
+    "h_compact_power_units"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "shipyard"
+    ]
+   }
+  },
+  {
+   "id": "h_interceptor",
+   "name": "Interceptor",
+   "faction": "helian",
+   "phase": 1,
+   "row": "military",
+   "prereqs": [
+    "h_navigation_references"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "interceptor"
+    ]
+   }
+  },
+  {
+   "id": "h_bomber",
+   "name": "Bomber",
+   "faction": "helian",
+   "phase": 1,
+   "row": "military",
+   "prereqs": [
+    "h_interceptor"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "bomber"
+    ]
+   }
+  },
+  {
+   "id": "h_swarm_fighters",
+   "name": "Maneuverable swarm-fighters",
+   "faction": "helian",
+   "phase": 1,
+   "row": "military",
+   "prereqs": [
+    "h_bomber"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "swarm_drone"
+    ]
+   }
+  },
+  {
+   "id": "h_command_mothership",
+   "name": "Command mothership with fleet relay",
+   "faction": "helian",
+   "phase": 1,
+   "row": "military",
+   "prereqs": [
+    "h_orbital_yards",
+    "h_interceptor"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "corvette"
+    ]
+   }
+  },
+  {
+   "id": "h_orbital_survey_stations",
+   "name": "Orbital survey stations",
+   "faction": "helian",
+   "phase": 1,
+   "row": "expansion",
+   "prereqs": [
+    "h_orbital_maneuvering"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "rations_store"
+    ]
+   }
+  },
+  {
+   "id": "h_staging_worlds",
+   "name": "Surveyed staging worlds",
+   "faction": "helian",
+   "phase": 1,
+   "row": "expansion",
+   "prereqs": [
+    "h_orbital_survey_stations"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "supply_depot",
+     "lane_relay"
+    ]
+   }
+  },
+  {
+   "id": "h_forward_outposts",
+   "name": "Forward outposts",
+   "faction": "helian",
+   "phase": 1,
+   "row": "expansion",
+   "prereqs": [
+    "h_staging_worlds"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "military_recruitment"
+    ]
+   }
+  },
+  {
+   "id": "h_science_ship",
+   "name": "Science ship",
+   "faction": "helian",
+   "phase": 1,
+   "row": "expansion",
+   "prereqs": [
+    "h_orbital_survey_stations"
+   ],
+   "source": "new",
+   "unlocks": {
+    "reconLine": "science_ship"
+   },
+   "does": "Recon ships upgrade to science ships"
+  },
+  {
+   "id": "h_propulsion_industry",
+   "name": "Higher-output propulsion industry",
+   "faction": "helian",
+   "phase": 2,
+   "row": "development",
+   "prereqs": [
+    "h_compact_power_units"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "foundry",
+     "thermal_reactor"
+    ]
+   }
+  },
+  {
+   "id": "h_energy_reserves",
+   "name": "Energy reserves",
+   "faction": "helian",
+   "phase": 2,
+   "row": "development",
+   "prereqs": [
+    "h_propulsion_industry"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "trade_exchange"
+    ],
+    "effects": {
+     "energyShare": 0.1
+    }
+   }
+  },
+  {
+   "id": "h_carrier_servicing",
+   "name": "Standardized carrier servicing",
+   "faction": "helian",
+   "phase": 2,
+   "row": "development",
+   "prereqs": [
+    "h_energy_reserves"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "repairRate": 0.25
+    }
+   },
+   "does": "Repairs 25% faster"
+  },
+  {
+   "id": "h_faster_drives",
+   "name": "Upgraded FTL drives",
+   "faction": "helian",
+   "phase": 2,
+   "row": "military",
+   "prereqs": [
+    "h_command_mothership"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "frigate"
+    ],
+    "buildings": [
+     "fleet_academy"
+    ]
+   }
+  },
+  {
+   "id": "h_warp_interdiction",
+   "name": "Gravitic warp interdiction",
+   "faction": "helian",
+   "phase": 2,
+   "row": "military",
+   "prereqs": [
+    "h_faster_drives"
+   ],
+   "source": "source"
+  },
+  {
+   "id": "h_hull_penetrating_missiles",
+   "name": "Hull-penetrating missiles",
+   "faction": "helian",
+   "phase": 2,
+   "row": "military",
+   "prereqs": [
+    "h_faster_drives",
+    "h_propulsion_industry"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "destroyer"
+    ],
+    "versionCap": {
+     "warship": 2,
+     "spacecraft": 4
+    }
+   },
+   "does": "Warships V2, spacecraft V4"
+  },
+  {
+   "id": "h_adaptive_shielding",
+   "name": "Adaptive shielding",
+   "faction": "helian",
+   "phase": 2,
+   "row": "military",
+   "prereqs": [
+    "h_hull_penetrating_missiles"
+   ],
+   "source": "source",
+   "shields": true,
+   "unlocks": {
+    "units": [
+     "cruiser"
+    ],
+    "buildings": [
+     "defense_platform"
+    ],
+    "versionCap": {
+     "warship": 3
+    }
+   },
+   "does": "Warships V3"
+  },
+  {
+   "id": "h_sheltered_staging",
+   "name": "Sheltered staging stations",
+   "faction": "helian",
+   "phase": 2,
+   "row": "expansion",
+   "prereqs": [
+    "h_forward_outposts"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "colony_support_hub",
+     "tranquilizer_array"
+    ]
+   }
+  },
+  {
+   "id": "h_redundant_relays",
+   "name": "Redundant relay coverage",
+   "faction": "helian",
+   "phase": 2,
+   "row": "expansion",
+   "prereqs": [
+    "h_sheltered_staging"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "trade_line_port"
+    ]
+   }
+  },
+  {
+   "id": "h_research_ship",
+   "name": "Research ship",
+   "faction": "helian",
+   "phase": 2,
+   "row": "expansion",
+   "prereqs": [
+    "h_science_ship",
+    "h_sheltered_staging"
+   ],
+   "source": "new",
+   "unlocks": {
+    "reconLine": "research_ship"
+   },
+   "does": "Science ships upgrade to research ships"
+  },
+  {
+   "id": "h_colossus_yards",
+   "name": "Colossus-capable construction yards",
+   "faction": "helian",
+   "phase": 3,
+   "row": "development",
+   "prereqs": [
+    "h_energy_reserves"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "capital_foundry",
+     "capital_shipyard",
+     "research_institute"
+    ]
+   }
+  },
+  {
+   "id": "h_capital_servicing",
+   "name": "Capital-ship servicing",
+   "faction": "helian",
+   "phase": 3,
+   "row": "development",
+   "prereqs": [
+    "h_colossus_yards"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "antimatter_plant",
+     "overhaul_dock"
+    ]
+   }
+  },
+  {
+   "id": "h_siege_cannons",
+   "name": "Planetary siege cannons",
+   "faction": "helian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "h_colossus_yards",
+    "h_adaptive_shielding"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "battleship"
+    ]
+   }
+  },
+  {
+   "id": "h_expedition_drives",
+   "name": "Expedition drives",
+   "faction": "helian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "h_siege_cannons"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "carrier"
+    ]
+   }
+  },
+  {
+   "id": "h_warp_disruptors",
+   "name": "Energy warp disruptors",
+   "faction": "helian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "h_warp_interdiction",
+    "h_siege_cannons"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "planetary_shield"
+    ],
+    "versionCap": {
+     "warship": 4,
+     "spacecraft": 5
+    }
+   },
+   "does": "Warships V4, spacecraft V5"
+  },
+  {
+   "id": "h_dreadnought",
+   "name": "Heavy escort dreadnoughts",
+   "faction": "helian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "h_warp_disruptors",
+    "h_expedition_drives"
+   ],
+   "source": "new",
+   "unlocks": {
+    "units": [
+     "dreadnought"
+    ]
+   }
+  },
+  {
+   "id": "h_colossus",
+   "name": "Colossus-class motherships",
+   "faction": "helian",
+   "phase": 3,
+   "row": "military",
+   "prereqs": [
+    "h_capital_servicing",
+    "h_dreadnought"
+   ],
+   "source": "source",
+   "unlocks": {
+    "units": [
+     "mothership"
+    ]
+   }
+  },
+  {
+   "id": "h_forward_depots",
+   "name": "Forward depots",
+   "faction": "helian",
+   "phase": 3,
+   "row": "expansion",
+   "prereqs": [
+    "h_redundant_relays"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "forward_depot"
+    ]
+   }
+  },
+  {
+   "id": "h_navigation_checkpoints",
+   "name": "Navigation checkpoints",
+   "faction": "helian",
+   "phase": 3,
+   "row": "expansion",
+   "prereqs": [
+    "h_forward_depots"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "sensorShare": 0.1
+    }
+   },
+   "does": "Sensors reach 10% farther"
+  },
+  {
+   "id": "h_expedition_supply",
+   "name": "Expedition supply network",
+   "faction": "helian",
+   "phase": 3,
+   "row": "expansion",
+   "prereqs": [
+    "h_navigation_checkpoints"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "repairRate": 0.25
+    }
+   },
+   "does": "Repairs 25% faster"
+  },
+  {
+   "id": "h_conduit_grids",
+   "name": "Conduit power grids",
+   "faction": "helian",
+   "phase": 4,
+   "row": "development",
+   "prereqs": [
+    "h_capital_servicing"
+   ],
+   "source": "source",
+   "unlocks": {
+    "buildings": [
+     "automated_industry"
+    ]
+   }
+  },
+  {
+   "id": "h_portable_energy",
+   "name": "Portable energy and storage",
+   "faction": "helian",
+   "phase": 4,
+   "row": "development",
+   "prereqs": [
+    "h_conduit_grids"
+   ],
+   "source": "new",
+   "unlocks": {
+    "effects": {
+     "energyShare": 0.15
+    }
+   },
+   "does": "Energy yields 15% more"
+  },
+  {
+   "id": "h_colony_processing",
+   "name": "Resilient colony resource processing",
+   "faction": "helian",
+   "phase": 4,
+   "row": "development",
+   "prereqs": [
+    "h_portable_energy"
+   ],
+   "source": "new"
+  },
+  {
+   "id": "h_hyperwave_propulsion",
+   "name": "Hyperwave propulsion",
+   "faction": "helian",
+   "phase": 4,
+   "row": "military",
+   "prereqs": [
+    "h_expedition_drives"
+   ],
+   "source": "source"
+  },
+  {
+   "id": "h_wave_tunneling_cannons",
+   "name": "Wave-tunneling cannons",
+   "faction": "helian",
+   "phase": 4,
+   "row": "military",
+   "prereqs": [
+    "h_warp_disruptors"
+   ],
+   "source": "source",
+   "unlocks": {
+    "versionCap": {
+     "warship": 5
+    }
+   },
+   "does": "Warships V5"
+  },
+  {
+   "id": "h_conduit_ground_equipment",
+   "name": "Conduit-infused ground equipment",
+   "faction": "helian",
+   "phase": 4,
+   "row": "military",
+   "prereqs": [
+    "h_portable_energy"
+   ],
+   "source": "codex",
+   "unlocks": {
+    "effects": {
+     "groundLevel": 1
+    }
+   },
+   "does": "New ground troops start a level higher"
+  },
+  {
+   "id": "h_colony_grids",
+   "name": "Colony grids",
+   "faction": "helian",
+   "phase": 4,
+   "row": "expansion",
+   "prereqs": [
+    "h_expedition_supply"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "terraforming_works"
+    ]
+   }
+  },
+  {
+   "id": "h_colonial_research_stations",
+   "name": "Colonial research stations",
+   "faction": "helian",
+   "phase": 4,
+   "row": "expansion",
+   "prereqs": [
+    "h_colony_grids"
+   ],
+   "source": "source"
+  },
+  {
+   "id": "h_evacuation_links",
+   "name": "Emergency evacuation links",
+   "faction": "helian",
+   "phase": 4,
+   "row": "expansion",
+   "prereqs": [
+    "h_colony_grids"
+   ],
+   "source": "new"
+  },
+  {
+   "id": "h_multi_theater_resupply",
+   "name": "Multi-theater resupply and reserve swarms",
+   "faction": "helian",
+   "phase": 5,
+   "row": "development",
+   "prereqs": [
+    "h_colony_processing"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "sector_reserve"
+    ],
+    "effects": {
+     "repairRate": 0.5
+    }
+   }
+  },
+  {
+   "id": "h_multi_theater_swarm_command",
+   "name": "Multi-theater swarm command",
+   "faction": "helian",
+   "phase": 5,
+   "row": "military",
+   "prereqs": [
+    "h_quantum_locked_comms"
+   ],
+   "source": "new",
+   "unlocks": {
+    "buildings": [
+     "armada_command"
+    ]
+   }
+  },
+  {
+   "id": "h_quantum_locked_comms",
+   "name": "Helian quantum-locked communication",
+   "faction": "helian",
+   "phase": 5,
+   "row": "expansion",
+   "prereqs": [
+    "h_colonial_research_stations"
+   ],
+   "source": "source",
+   "gate": "helian_parity",
+   "unlocks": {
+    "buildings": [
+     "quantum_node"
+    ],
+    "effects": {
+     "commsLy": 1000
+    }
+   },
+   "does": "Communications parity: instant across 1,000 ly"
+  }
+ ],
+ "progression": {
+  "_doc": "Proposed values for the five gates (spec: Progression). Reputation is a standing that only crosses thresholds; influence is a currency (spec open question, taken as written). Each phase's paths (one row of one phase) open for influence once reputation reaches that phase's threshold. Pre-war paths start open.",
+  "startReputation": 50,
+  "startInfluence": 10,
+  "pathReputation": [
+   0,
+   40,
+   120,
+   260,
+   450,
+   650
+  ],
+  "pathInfluence": [
+   0,
+   8,
+   20,
+   45,
+   90,
+   180
+  ],
+  "influencePerYear": {
+   "base": 2,
+   "perReputation": 0.02,
+   "perLaneKey": 1
+  },
+  "reputation": {
+   "victory": 5,
+   "victoryPerEnemyLoss": 0.02,
+   "victoryMax": 25,
+   "defeat": -6,
+   "frontClaimed": 4,
+   "frontLost": -6,
+   "laneKeyPerYear": 1,
+   "nestPerThreat": 3,
+   "guardian": 5,
+   "roamer": 10,
+   "min": 0,
+   "max": 1000
+  },
+  "experience": {
+   "victory": 20,
+   "victoryPerEnemyLoss": 0.1,
+   "victoryMax": 250,
+   "defeat": -10,
+   "nestPerThreat": 10,
+   "guardian": 25,
+   "roamer": 60,
+   "frontClaimed": 30
+  },
+  "ranks": [
+   "Commander",
+   "Captain",
+   "Commodore",
+   "Rear Admiral",
+   "Admiral",
+   "Fleet Admiral",
+   "Grand Admiral"
+  ],
+  "rankXp": [
+   0,
+   100,
+   300,
+   700,
+   1500,
+   3000,
+   6000
+  ],
+  "rankCeiling": [
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9,
+   1.0
+  ],
+  "_rankDoc": "Share of the phase's fleet ceiling a rank opens. The ceiling itself (fleets and ships per fleet) is enforced with the fleet designer in milestone 8.",
+  "fleetCeiling": [
+   {
+    "fleets": 5,
+    "warships": 30,
+    "spacecraft": 30
+   },
+   {
+    "fleets": 5,
+    "warships": 30,
+    "spacecraft": 30
+   },
+   {
+    "fleets": 15,
+    "warships": 200,
+    "spacecraft": 1000
+   },
+   {
+    "fleets": 50,
+    "warships": 1200,
+    "spacecraft": 6000
+   },
+   {
+    "fleets": 85,
+    "warships": 1800,
+    "spacecraft": 9000
+   },
+   {
+    "fleets": 100,
+    "warships": 2000,
+    "spacecraft": 10000
+   }
+  ],
+  "victoryCapitalShare": 0.05,
+  "salvage": {
+   "_doc": "Per enemy ship destroyed in a won battle: research points by class, and materials as a share of its cost.",
+   "researchSpacecraft": 0.2,
+   "researchWarship": 2,
+   "materialsShare": 0.02
+  },
+  "defeatCapitalShare": 0.02,
+  "emergencyFunds": {
+   "influence": 10,
+   "capitalPerYearOfIncome": 0.5,
+   "_doc": "Influence buys half a year of capital income at once."
+  },
+  "capturedMap": {
+   "influence": 6,
+   "_doc": "Reveals one unexplored front's systems to the buyer."
+  },
+  "reinforcements": {
+   "influence": 15,
+   "_doc": "Delivers the phase's starting squadron at the homeworld: 12 of the best spacecraft in service."
+  }
+ },
+ "research": {
+  "_doc": "Where research points come from before institutes (Phase 3). All proposed.",
+  "homeworldPerYear": 20,
+  "scienceShipPerYear": 6,
+  "scienceShipEnergyPerYear": 300,
+  "researchShipPerYear": 14,
+  "avCoreShareOfPhaseCost": 0.5,
+  "studyCycles": 1,
+  "studyByPhase": [
+   5,
+   10,
+   30,
+   80,
+   200,
+   500
+  ],
+  "studyTypes": {
+   "volcanic": 1.4,
+   "rocky": 1,
+   "desert": 0.9,
+   "terran": 1.2,
+   "ocean": 1.1,
+   "ice": 1,
+   "gas": 1.2,
+   "ice_giant": 1.3,
+   "belt": 0.7,
+   "station": 0
+  }
+ },
+ "versions": {
+  "_doc": "Version upgrade projects (spec: Upgrade versions; Fleet-wide retrofit). Cost per hull for each step to V(n): research = researchBase \u00d7 4^(n\u22122); materials, capital and energy = the hull's V1 capital cost \u00d7 hullCostMultiple \u00d7 (n\u22121), converted like a ship. The rollout spreads from the credited settlement as a sphere over 5 to 10 years: 5 + 5 \u00d7 (farthest holding \u00f7 spreadRefLy), less 0.25 year per shipyard-class building (yards and overhaul docks), never under 5 or over 10.",
+  "researchBase": 40,
+  "hullCostMultiple": 30,
+  "minYears": 5,
+  "maxYears": 10,
+  "spreadRefLy": 14000,
+  "yardYears": 0.25,
+  "reconLine": {
+   "science_ship": {
+    "name": "Science ship",
+    "sensorShare": 1.5,
+    "researchCost": 60,
+    "capitalUC": 400000000.0
+   },
+   "research_ship": {
+    "name": "Research ship",
+    "sensorShare": 2,
+    "researchCost": 500,
+    "capitalUC": 3000000000.0
+   }
+  }
+ },
+ "repair": {
+  "_doc": "Spec: Repair and replacement. Cost: 10% of a ship's cost times its damage share; replacing a lost ship 50%; a lost fleet 90%. Time and yard classes proposed: a yard restores 15% of each ship's health per cycle (overhaul dock doubles it); replacements and rebuilt fleets arrive after half the hull's build time.",
+  "repairShare": 0.1,
+  "replaceShare": 0.5,
+  "rebuildShare": 0.9,
+  "healPerCycle": 0.15,
+  "overhaulMultiplier": 2,
+  "replaceTimeShare": 0.5,
+  "yards": {
+   "light_shipyard": [
+    "spacecraft"
+   ],
+   "shipyard": [
+    "corvette",
+    "frigate",
+    "destroyer",
+    "cruiser",
+    "spacecraft"
+   ],
+   "capital_shipyard": [
+    "battleship",
+    "carrier",
+    "dreadnought",
+    "mothership"
+   ]
+  },
+  "lostFleetMemory": 20
+ }
+}

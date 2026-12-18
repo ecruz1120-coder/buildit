@@ -5,7 +5,8 @@ import balanceJson from '../../data/balance.json';
 import combatJson from '../../data/combat.json';
 import economyJson from '../../data/economy.json';
 import astrovalentsJson from '../../data/astrovalents.json';
-import type { AstrovalentData, BalanceData, CalendarData, CombatData, EconomyData, MapData, UnitsData } from './types';
+import techJson from '../../data/tech.json';
+import type { AstrovalentData, BalanceData, CalendarData, CombatData, EconomyData, MapData, TechData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -127,6 +128,7 @@ export function checkEconomyData(d: EconomyData, units: UnitsData): EconomyData 
     for (const u of x.builds ?? []) if (!ids.has(u)) fail(f, `building ${x.id} builds unknown unit ${u}`);
   }
   const ground = new Set(units.ground.units.map((u) => u.id));
+  for (const id of [units.ground.branch.building, units.ground.garrisonBuilding.id, units.ground.builtBy]) if (!b.has(id)) fail(f, `ground forces refer to unknown building ${id}`);
   for (const x of d.buildings) for (const u of x.buildsGround ?? []) if (!ground.has(u)) fail(f, `building ${x.id} trains unknown ground unit ${u}`);
   for (const id of Object.keys(d.buildHours)) if (!id.startsWith('_') && !ids.has(id)) fail(f, `build time for unknown unit ${id}`);
   for (const u of units.units) if (!(d.buildHours[u.id] > 0)) fail(f, `no build time for ${u.id}`);
@@ -152,3 +154,54 @@ export function checkAstrovalentData(d: AstrovalentData): AstrovalentData {
 }
 
 export const ASTROVALENT_DATA: AstrovalentData = checkAstrovalentData(astrovalentsJson as unknown as AstrovalentData);
+
+/** Both research trees: ids, prerequisites, phases and every unlock must point at something real. */
+export function checkTechData(d: TechData, units: UnitsData, economy: EconomyData): TechData {
+  const f = 'tech.json';
+  if (d.firstCost.length !== 6) fail(f, 'firstCost needs Pre-war and five phases');
+  for (let i = 1; i < 6; i++) if (d.firstCost[i] !== d.firstCost[i - 1] * 4) fail(f, 'each phase starts at four times the phase before');
+  const unitIds = new Set(units.units.map((u) => u.id));
+  const bIds = new Set(economy.buildings.map((b) => b.id));
+  for (const side of ['rajian', 'helian'] as const) {
+    const nodes = d[side];
+    const ids = new Map(nodes.map((n) => [n.id, n]));
+    if (ids.size !== nodes.length) fail(f, `${side}: duplicate tech ids`);
+    const built = new Set<string>(), hulls = new Set<string>();
+    for (const n of nodes) {
+      if (n.faction !== side) fail(f, `${n.id} is filed under ${side} but belongs to ${n.faction}`);
+      if (!(n.phase >= 0 && n.phase <= 5)) fail(f, `${n.id}: phase must be 0 to 5`);
+      if (!['development', 'military', 'expansion'].includes(n.row)) fail(f, `${n.id}: unknown row ${n.row}`);
+      if (n.start && (n.phase !== 0 || n.prereqs.length)) fail(f, `${n.id}: starting nodes are pre-war with no prerequisites`);
+      if (n.gate && !d.storyGates[n.gate]) fail(f, `${n.id}: unknown story gate ${n.gate}`);
+      for (const p of n.prereqs) {
+        const q = ids.get(p);
+        if (!q) fail(f, `${n.id} needs unknown ${p}`);
+        if (q.phase > n.phase) fail(f, `${n.id} needs ${p} from a later phase`);
+      }
+      for (const b of n.unlocks?.buildings ?? []) {
+        if (!bIds.has(b)) fail(f, `${n.id} unlocks unknown building ${b}`);
+        if (built.has(b)) fail(f, `${side}: building ${b} is unlocked twice`);
+        built.add(b);
+      }
+      for (const u of n.unlocks?.units ?? []) {
+        if (!unitIds.has(u)) fail(f, `${n.id} unlocks unknown unit ${u}`);
+        const def = units.units.find((x) => x.id === u)!;
+        if (def.faction && def.faction !== side) fail(f, `${n.id} unlocks the other empire's ${u}`);
+        hulls.add(u);
+      }
+      for (const v of Object.values(n.unlocks?.versionCap ?? {})) if (!(v >= 2 && v <= units.versions)) fail(f, `${n.id}: version cap ${v} out of range`);
+    }
+    for (const b of bIds) if (!built.has(b)) fail(f, `${side}: no technology unlocks building ${b}`);
+    for (const u of units.units) if ((!u.faction || u.faction === side) && !hulls.has(u.id)) fail(f, `${side}: no technology unlocks ${u.id}`);
+    for (const g of Object.keys(d.storyGates)) if (!g.startsWith('_') && side === 'rajian' && !nodes.some((n) => n.gate === g) && !d.helian.some((n) => n.gate === g)) fail(f, `story gate ${g} gates nothing`);
+  }
+  const p = d.progression;
+  if (p.ranks.length !== 7 || p.rankXp.length !== 7 || p.rankCeiling.length !== 7) fail(f, 'seven player ranks, each with XP and a ceiling share');
+  for (let i = 1; i < 7; i++) if (!(p.rankXp[i] > p.rankXp[i - 1])) fail(f, 'rank XP must rise');
+  if (p.pathReputation.length !== 6 || p.pathInfluence.length !== 6) fail(f, 'path thresholds need Pre-war and five phases');
+  if (d.research.studyByPhase.length !== 6) fail(f, 'study research needs Pre-war and five phases');
+  for (const y of Object.keys(d.repair.yards)) if (!bIds.has(y)) fail(f, `repair yard ${y} is not a building`);
+  return d;
+}
+
+export const TECH_DATA: TechData = checkTechData(techJson as unknown as TechData, UNITS_DATA, ECONOMY_DATA);

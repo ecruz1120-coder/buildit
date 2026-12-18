@@ -1,6 +1,8 @@
 import './fonts';
 import './style.css';
-import { ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, ECONOMY_DATA, MAP_DATA, UNITS_DATA } from './data/load';
+import { ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, ECONOMY_DATA, MAP_DATA, TECH_DATA, UNITS_DATA } from './data/load';
+import { Research } from './sim/research';
+import { ResearchView } from './ui/researchView';
 import { Frontier } from './sim/frontier';
 import { Economy } from './sim/economy';
 import { SystemView } from './ui/systemView';
@@ -39,6 +41,8 @@ interface Session {
   battleView: BattleView;
   economy: Economy;
   frontier: Frontier;
+  research: Research;
+  researchView: ResearchView;
   systemView: SystemView;
   fogKey: string;
   uiTimer: number;
@@ -94,6 +98,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   economy.setupStart();
   const frontier = new Frontier(economy, forces, UNITS_DATA.ground, ASTROVALENT_DATA);
   frontier.seed();
+  const research = new Research(economy, forces, frontier, TECH_DATA);
   theater.forces = forces;
   refog(forces, fog, economy);
   theater.refreshFog();
@@ -110,15 +115,20 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   debug.forces = forces;
   const cmd = new CommandController(theater, forces, clock, faction, ui);
   const fleetPanel = new FleetPanel(forces, cmd);
+  fleetPanel.research = research;
   const fleetList = new FleetList(forces, faction, cmd, theater);
   const card = new CommandCard(cmd, faction);
   const log = new EventLog(forces, faction, cmd, economy);
   log.frontier = frontier;
+  log.research = research;
   session?.battleView.dispose();
   const battleView = new BattleView(forces, clock, faction);
   session?.systemView.dispose();
   const systemView = new SystemView(economy, forces, faction, MAP_DATA);
   systemView.frontier = frontier;
+  systemView.research = research;
+  const researchView = new ResearchView(research, economy, forces, frontier, faction);
+  researchView.onClose = () => refreshPanels();
   const openSystem = (node: string, sys: number) => {
     if (battleView.open) return;
     const own = node === (faction === 'rajian' ? 'rajia' : 'helio');
@@ -141,15 +151,19 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
     help: () => help.classList.toggle('hidden'),
     debug: () => debug.toggle(),
     menu: () => showStart(seed),
+    research: () => {
+      if (systemView.open || battleView.open) return;
+      researchView.toggle();
+    },
   });
-  ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, systemView.root, battleView.root, debug.root, help);
+  ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, systemView.root, researchView.root, battleView.root, debug.root, help);
   theater.onSelect = (p) => {
     selection.show(p, map, fog, theater.viewSide);
     refreshPanels();
   };
   theater.onRegion = () => selection.show(theater.selected, map, fog, theater.viewSide);
   cmd.onChange = () => refreshPanels();
-  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, systemView, fogKey: '', uiTimer: 0 };
+  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, research, researchView, systemView, fogKey: '', uiTimer: 0 };
   refreshPanels();
   // Open on the first fleet, so the player starts with something in hand.
   const first = forces.fleets.find((f) => f.side === faction);
@@ -197,6 +211,7 @@ window.addEventListener('keydown', (e) => {
     case 'Escape':
       if (!session.help.classList.contains('hidden')) session.help.classList.add('hidden');
       else if (session.battleView.key(e)) break;
+      else if (session.researchView.key(e)) break;
       else if (session.systemView.key(e)) break;
       else if (!session.cmd.key(e)) theater.select(null);
       break;
@@ -206,7 +221,12 @@ window.addEventListener('keydown', (e) => {
     case 'F1':
       session.help.classList.toggle('hidden');
       break;
+    case 'KeyR':
+      if (session.battleView.open || session.systemView.open || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      session.researchView.toggle();
+      break;
     default:
+      if (session.researchView.open) return;
       if (session.systemView.open && !session.battleView.open) {
         if (e.code === 'Backspace' && session.systemView.key(e)) break;
         return;
@@ -238,6 +258,7 @@ function stepWorld(s: Session): void {
     f.advance(t);
     s.economy.advance(t);
     s.frontier.advance(t);
+    s.research.advance(t);
     if (!s.battleView.open && alerts() > before) {
       s.clock.hours = t;
       if (!s.clock.paused) s.clock.togglePause();
@@ -279,9 +300,10 @@ function loop(now: number): void {
     if (s.uiTimer <= 0) {
       s.uiTimer = 0.2;
       refreshPanels();
+      s.researchView.update();
     }
   }
-  const overlay = !!(session?.battleView.open || session?.systemView.open);
+  const overlay = !!(session?.battleView.open || session?.systemView.open || session?.researchView.open);
   const mapLabels = document.querySelector<HTMLElement>('.theater-labels');
   if (mapLabels) mapLabels.style.visibility = overlay ? 'hidden' : '';
   if (session?.battleView.open) session.battleView.frame();

@@ -25,7 +25,7 @@ export class TopBar {
 
   private stocksEl: HTMLElement;
   private lastStocks = '';
-  constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, private frontier: Frontier | null, handlers: { help: () => void; debug: () => void; menu: () => void }) {
+  constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, private frontier: Frontier | null, handlers: { help: () => void; debug: () => void; menu: () => void; research?: () => void }) {
     this.root = el(`
       <div class="topbar">
         <div class="side">
@@ -38,6 +38,7 @@ export class TopBar {
         </div>
         <div class="side right">
           <div class="stocks"></div>
+          ${handlers.research ? '<button class="btn icon rnd" data-a="research" title="Research, upgrades, standing and yards (R)">R&amp;D</button>' : ''}
           <span class="seed-chip">SEED <b>${escapeHtml(seed)}</b></span>
           <button class="btn icon" data-a="debug" title="Debug (F9)">DBG</button>
           <button class="btn icon" data-a="help" title="Controls (F1)">?</button>
@@ -57,6 +58,7 @@ export class TopBar {
     this.root.querySelector('[data-a=help]')!.addEventListener('click', handlers.help);
     this.root.querySelector('[data-a=debug]')!.addEventListener('click', handlers.debug);
     this.root.querySelector('[data-a=menu]')!.addEventListener('click', handlers.menu);
+    if (handlers.research) this.root.querySelector('[data-a=research]')!.addEventListener('click', handlers.research);
     this.stocksEl.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-a=sellcore]')) this.frontier?.sellCores(this.faction, 1);
     });
@@ -79,9 +81,9 @@ export class TopBar {
         `<div class="stock ${st[k] <= 0 && k !== 'research' ? 'empty' : ''}" title="${title} · income ${big(r.income[k])}/yr · upkeep ${big(r.upkeep[k])}/yr"><span class="k">${label}</span><span class="v mono">${big(st[k])}</span><span class="d mono ${r.net[k] < 0 ? 'neg' : ''}">${r.net[k] >= 0 ? '+' : ''}${big(r.net[k])}/yr</span></div>`;
       const cores = this.frontier ? this.frontier.avCores[this.faction] : 0;
       const coreHtml = this.frontier
-        ? `<div class="stock cores" data-a="sellcore" title="AV cores from cleared Astrovalents: spent on research from milestone 6. Click to sell one for ${big(this.economy.cost({ materials: 0, capital: this.frontier.data.rewards.avCoreSellUC, energy: 0 }).capital)} UC."><span class="k">AV core</span><span class="v mono">${cores}</span><span class="d mono">${cores ? 'sell 1' : '&nbsp;'}</span></div>`
+        ? `<div class="stock cores" data-a="sellcore" title="AV cores from cleared Astrovalents: break one down for research in the Research panel (R), or click to sell one for ${big(this.economy.cost({ materials: 0, capital: this.frontier.data.rewards.avCoreSellUC, energy: 0 }).capital)} UC."><span class="k">AV core</span><span class="v mono">${cores}</span><span class="d mono">${cores ? 'sell 1' : '&nbsp;'}</span></div>`
         : '';
-      const html = item('materials', 'Materials', 'Materials (kt)') + item('capital', 'Capital', 'Capital (UC)') + item('energy', 'Energy', 'Energy (TJ)') + item('research', 'Research', 'Research points (spent from milestone 6)') + coreHtml;
+      const html = item('materials', 'Materials', 'Materials (kt)') + item('capital', 'Capital', 'Capital (UC)') + item('energy', 'Energy', 'Energy (TJ)') + item('research', 'Research', 'Research points: spent in the Research panel (R)') + coreHtml;
       if (html !== this.lastStocks) {
         this.stocksEl.innerHTML = html;
         this.lastStocks = html;
@@ -381,6 +383,7 @@ export function helpOverlay(onClose: () => void): HTMLElement {
           <tr><td>Control groups</td><td><kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> set, <kbd>1</kbd>–<kbd>9</kbd> recall, double tap to center</td></tr>
           <tr><td>Region map of a front</td><td>Zoom in, <kbd>Double click</kbd> or <kbd>Enter</kbd>; <kbd>Backspace</kbd> back out</td></tr>
           <tr><td>Jump to the last report</td><td><kbd>Space</kbd></td></tr>
+          <tr><td>Research, upgrades, standing and yards</td><td><kbd>R</kbd> or the Research button</td></tr>
           <tr><td>Pan</td><td><kbd>Right drag</kbd>, <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> or screen edge</td></tr>
           <tr><td>Zoom</td><td><kbd>Mouse wheel</kbd></td></tr>
           <tr><td>Orbit and tilt</td><td><kbd>Middle drag</kbd> or <kbd>Alt</kbd>+<kbd>Left drag</kbd>, <kbd>Q</kbd><kbd>E</kbd> to turn</td></tr>

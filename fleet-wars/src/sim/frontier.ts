@@ -167,6 +167,8 @@ export class Frontier implements FrontierHooks {
   readonly scouted: Record<FactionId, Set<string>> = { rajian: new Set(), helian: new Set() };
   readonly avCores: Record<FactionId, number> = { rajian: 0, helian: 0 };
   readonly events: FrontierEvent[] = [];
+  /** Research installs this (milestone 6): experience and reputation for clearing Astrovalents. */
+  onReward: (side: FactionId, kind: 'nest' | 'guardian' | 'roamer', threat: number) => void = () => {};
   /** Energy surge near each nebula front (TJ, decaying). */
   readonly surge = new Map<string, number>();
   /** Where surges came from in the last while: swarms head for the biggest. */
@@ -692,6 +694,7 @@ export class Frontier implements FrontierHooks {
         const materials = rw.nestMaterialsPerThreat * sp.threat * (1 + scattered.length * 0.5);
         this.avCores[side] += Math.round(cores);
         this.economy.credit(side, { materials });
+        this.onReward(side, 'nest', sp.threat * (1 + scattered.length * 0.5));
         const lost = this.reembark(side, b.attacker.fleet, b.node, b.sys, survivors(b.attacker));
         tell(side, `${sp.name} nest on ${b.name} cleared${scattered.length ? `; the Hive falls and ${scattered.length} more scatter` : ''}. Control ${Math.round(this.controlOf(b.node, b.sys) * 100)}%. +${Math.round(materials).toLocaleString('en-US')} kt${cores >= 1 ? `, +${Math.round(cores)} AV core${Math.round(cores) === 1 ? '' : 's'}` : ''}.${lost ? ` ${lost.toLocaleString('en-US')} troops stranded for want of troop space.` : ''}`);
       } else {
@@ -848,6 +851,7 @@ export class Frontier implements FrontierHooks {
       if (g.health <= 0) {
         const side: FactionId = g.dealt.rajian >= g.dealt.helian ? 'rajian' : 'helian';
         this.avCores[side] += this.data.rewards.guardianAvCores;
+        this.onReward(side, 'guardian', this.species(g.species).threat);
         for (const s of SIDES) if (g.dealt[s] > 0) this.log(s, `The ${this.species(g.species).name} guarding ${this.forces.placeName(g)} are destroyed${s === side ? `. +${this.data.rewards.guardianAvCores} AV cores` : ''}.`, { node: g.node, sys: g.sys });
       }
     }
@@ -1014,6 +1018,7 @@ export class Frontier implements FrontierHooks {
         this.roamers.splice(this.roamers.indexOf(r), 1);
         const side: FactionId = r.dealt.rajian >= r.dealt.helian ? 'rajian' : 'helian';
         this.avCores[side] += d.avCores;
+        this.onReward(side, 'roamer', 5);
         for (const s of SIDES) if (r.dealt[s] > 0) this.log(s, `The ${r.name} is destroyed${s === side ? `. +${d.avCores} AV cores` : ''}.`, { node: r.node, sys: r.sys });
       }
     }

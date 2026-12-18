@@ -59,6 +59,17 @@ export interface FrontierHooks {
   yieldShare(s: Settlement): number;
 }
 
+/** What research installs on the economy (milestone 6). */
+export interface ResearchHooks {
+  /** Why research blocks this building or hull for a side, or null. */
+  buildingBlock(side: FactionId, id: string): string | null;
+  unitBlock(side: FactionId, unit: string): string | null;
+  /** The version new ships of a type leave this yard at (the retrofit sphere may not have reached it). */
+  deliverVersion(side: FactionId, type: number, place: Place): number;
+  /** A summed technology effect for a side. */
+  effect(side: FactionId, key: 'energyShare' | 'supplyLinkLy' | 'groundLevel'): number;
+}
+
 export interface Settlement {
   id: number;
   side: FactionId;
@@ -135,6 +146,8 @@ export class Economy {
   frontier: FrontierHooks | null = null;
   /** Ground forces data (units.json), set with the frontier. */
   ground: GroundData | null = null;
+  /** Installed by research (milestone 6). */
+  research: ResearchHooks | null = null;
 
   constructor(
     readonly map: GameMap,
@@ -325,7 +338,7 @@ export class Economy {
 
   /** Fronts (and the homeworld) connected to the homeworld through held fronts. */
   supplied(side: FactionId): Set<string> {
-    const key = `${this.settlements.length}|${this.map.fronts.map((f) => f.owner[0]).join('')}|${Math.floor(this.now / 24)}`;
+    const key = `${this.research?.effect('rajian', 'supplyLinkLy') ?? 0}|${this.settlements.length}|${this.map.fronts.map((f) => f.owner[0]).join('')}|${Math.floor(this.now / 24)}`;
     if (this.supplyCache && this.supplyCache.key === key) return this.supplyCache.sets[side];
     const sets = { rajian: this.supplyNet('rajian'), helian: this.supplyNet('helian') };
     this.supplyCache = { at: this.now, key, sets };
@@ -350,7 +363,7 @@ export class Economy {
       } else {
         // Held fronts each within fold range of the next.
         const p = this.nodePos.get(n)!;
-        for (const m of held) if (dist(p, this.nodePos.get(m)!) <= this.data.supply.rajianLinkLy) next.push(m);
+        for (const m of held) if (dist(p, this.nodePos.get(m)!) <= this.data.supply.rajianLinkLy + (this.research?.effect(side, 'supplyLinkLy') ?? 0)) next.push(m);
       }
       for (const m of next) if (held.has(m) && !out.has(m)) {
         out.add(m);
@@ -397,6 +410,7 @@ export class Economy {
     }
     // Taxes on the population.
     out.capital += this.data.taxes.perPerson * s.population * this.ratingFactor(s.ratings.E);
+    out.energy *= 1 + (this.research?.effect(s.side, 'energyShare') ?? 0);
     const share = this.frontier?.yieldShare(s) ?? 1;
     for (const k of Object.keys(out) as StockKey[]) out[k] = scaleOutput(out[k] * boost * share, this.length);
     return out;
@@ -487,6 +501,8 @@ export class Economy {
   /** Why a building cannot go on this settlement now, or null if it can. */
   buildingBlock(s: Settlement, id: string): string | null {
     const b = this.building(id);
+    const tech = this.research?.buildingBlock(s.side, id);
+    if (tech) return tech;
     if (b.phase > this.phase()) return `Needs ${this.data.phases.list.find((p) => p.phase === b.phase)?.label ?? `phase ${b.phase}`}.`;
     if (b.helianPhase && s.side === 'helian' && this.phase() < b.helianPhase) return `Helians reach this in phase ${b.helianPhase}.`;
     if (s.kind === 'station') {
@@ -534,6 +550,8 @@ export class Economy {
     const d = this.forces.types.def(this.forces.types.idx(unit));
     if (d.faction && d.faction !== s.side) return 'The other empire builds this.';
     if (d.firstYear !== null && this.year() < d.firstYear) return `Not in service until ${d.firstYear}.`;
+    const tech = this.research?.unitBlock(s.side, unit);
+    if (tech) return tech;
     if (!this.lines(s, unit)) return 'No yard here builds it.';
     for (const [b, hulls] of Object.entries(this.data.hullMaterials)) {
       if (b.startsWith('_') || !hulls.includes(unit)) continue;
@@ -800,7 +818,7 @@ export class Economy {
         const batch = Math.min(q.count - q.built, Math.max(1, Math.floor(q.progress / each)));
         q.progress = 0;
         q.built += batch;
-        addStack(s.troops, unit, batch * this.ground!.companySize);
+        addStack(s.troops, unit, batch * this.ground!.companySize, 1 + (this.research?.effect(s.side, 'groundLevel') ?? 0));
         if (q.built >= q.count) {
           s.training.shift();
           this.log(s.side, `${q.count} ${q.count === 1 ? 'company' : 'companies'} of ${this.groundDef(unit).name.toLowerCase()}s trained on ${s.name}.`, { node: s.node, sys: s.sys });
@@ -849,7 +867,8 @@ export class Economy {
     const name = `${s.name} Yard`;
     let fleet = this.forces.fleets.find((f) => f.side === s.side && f.name === name && !f.transit && f.battle === null && f.legs.length === 0 && f.at.node === s.node && f.at.sys === s.sys);
     if (!fleet) fleet = this.forces.createFleet(s.side, name, place);
-    this.forces.addUnits(fleet, this.forces.types.idx(unit), n);
+    const t = this.forces.types.idx(unit);
+    this.forces.addUnits(fleet, t, n, this.research?.deliverVersion(s.side, t, place) ?? 1);
   }
 
   private stepExpeditions(dtH: number): void {

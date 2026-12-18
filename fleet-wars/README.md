@@ -4,7 +4,21 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 5 of 11 — ground war and Astrovalents
+## Status: milestone 6 of 11 — research and upgrades
+
+Milestone 6 adds progression. Each empire researches its own tree of five phase columns and three rows, gated by the story, by reputation and influence, by research and by capital. Science and research ships fly out to a system's bodies to study them, and ships climb from V1 to V5 through upgrades that spread across the empire as a growing sphere. Yards repair ships and replace losses. Milestones 1 to 5 are below it.
+
+| Built in milestone 6 | Where |
+| --- | --- |
+| Both research trees (99 technologies), the point scale (25 to 25,600 a phase, +15% a step), story gates, Phase 4 stagnation; what every technology unlocks: buildings, hulls, version caps, the recon line and effects | `data/tech.json`, `src/data/load.ts` (`checkTechData`) |
+| Research, paths opened with influence at a reputation threshold, the unlock rule; experience and the seven player ranks; reputation and influence from battles, fronts, lane keys and Astrovalents; emergency funds, captured charts, reinforcements | `src/sim/research.ts` |
+| Hulls and buildings locked until researched; energy, supply-range and ground-level effects | `src/sim/economy.ts` |
+| Version upgrade projects and the retrofit sphere (5 to 10 years from the credited yard; fleets outside it keep the old version); new ships built at the version that has reached their yard | `src/sim/research.ts` |
+| The recon line (recon → science ship → research ship) with wider views; science ships' research and energy; research ships reverse-engineering what the enemy has, shields first; body studies (flight, then a cycle of study); AV cores broken down for research | `src/sim/research.ts`, `src/sim/forces.ts` |
+| Victory payouts and salvage, defeat costs; repairs (10% × damage), replacements (50%), rebuilt fleets (90%) by yard class, overhaul docks doubling repair speed | `src/sim/research.ts` |
+| Research command (R or the R&D button): tree, upgrades, standing, yards; Study in the system view with science ships drawn flying out; Repair and Replace in the fleet panel | `src/ui/researchView.ts`, `src/ui/systemView.ts`, `src/ui/command.ts` |
+
+### Milestone 5 — ground war and Astrovalents
 
 Milestone 5 adds the ground war and the third force. Barracks train scouts, infiltrators and defenders; dropships and warships carry them; landings clear Astrovalent nests or take enemy worlds in a round-by-round fight on the world panel, and a beaten world is held 6 cycles before it changes hands. Astrovalents nest on most unowned worlds, guard debris fields and nebulae, and roam: the Quicksilver Lepidex swarm answers energy surges and strips fleets and stations until tranquilizer beams disperse it. Milestones 1 to 4 are below it.
 
@@ -104,6 +118,11 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Ground war (in a system's world panel) | Train at the barracks; **Embark** troops onto a fleet with troop space; **Scout world**; **Land** on a nest, **Assault** an enemy world or **Counter-land** an occupied one; the fight plays out on the panel |
 | Lure Lepidex swarms | **Energy surge** on a fleet in the world panel's In orbit list |
 | Sell an AV core | Click AV cores in the top bar |
+| Research command: tree, upgrades, standing, yards | R or the R&D button in the top bar; R or Esc closes |
+| Research a technology · open a path · start an upgrade | Research, Open path and → V*n* buttons in the research command |
+| Study a body with a science ship | Select the body in a system view; **Study with** a fleet carrying a science or research ship |
+| Repair a fleet · replace its losses | **Repair** and **Replace** in the fleet panel at your own world or station with a fitting yard |
+| Rebuild a lost fleet | Yards tab of the research command |
 | In a system: select a body; orbit and zoom | Left click a body or a row of the list; drag, wheel |
 | Jump to the last battle alert or report | Space |
 | Fleet stance: aggressive, defensive, hold fire, evade | Command card stance buttons |
@@ -120,6 +139,11 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Controls | F1 |
 
 ## Tests
+
+Milestone 6:
+
+- `tests/research.test.ts`: both trees with six phase columns (Pre-war to 5) and three rows, starting nodes researched; each building and hull unlocked by exactly one technology, no prerequisite from a later phase; the point scale (25, 100, 400, 1,600, 6,400, 25,600; +15% a step) and campaign-length scaling; stagnation tripling Phase 4 costs from 2870 until a breakthrough; researching; 20 points a year from the homeworld; phase, hull-date and story gates (first cloak 2425, gravitic break 2390, 2915 and 2925); cross-row prerequisites; paths opened for influence at a reputation threshold; buildings and hulls locked until researched; seven ranks and the experience floor; the rank's share of the fleet ceiling; influence and lane-key reputation per year; a won battle's experience, reputation, capital, salvage and research, a defeat's cost; lost fleets remembered; Astrovalent rewards; emergency funds, captured charts and reinforcements; version caps; all five conditions of the unlock rule in order; upgrade costs; rollout years (5 to 10, less for yards); the sphere reaching near fleets first, health shares kept, yard deliveries at the new version; one rollout per hull; the recon line and its wider view; science ships' research and energy; research ships working shields first and completing a technology; a study's flight, cycle and points; AV cores at half the phase's first cost; repair at 10% × damage (9% at 90% damage), 15% a cycle, double with an overhaul dock, refunds on leaving; yard classes; replacements at 50% and rebuilt fleets at 90%; the energy and ground-level effects.
+- `scripts/e2e.cjs` also opens the research command with R, researches Fold navigation from the tree, starts the fighter V2 upgrade from the Upgrades tab and closes it with R.
 
 Milestone 5:
 
@@ -166,6 +190,27 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 8. **Calendar.** The two transition weeks fall at the end of the year (`transitionPosition`). The simulation steps in one-hour ticks.
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
+
+## Milestone 6 interpretations
+
+Every value is in `data/tech.json` and marked proposed there unless the spec fixes it.
+
+1. **The trees.** Every technology in the spec's tables and the tech tree document is a node. The document's proposed ([New]) items fill the gaps, among them three researchable pre-war nodes a side (Rajian: orbital docking, fold navigation, survey beacons; Helian: reserve power, navigation references, orbital maneuvering). Hulls get a node each so nothing is researched before its date. Starting nodes unlock the fighter, recon ship, dropship and the opening buildings.
+2. **What unlocks what.** Every building and hull belongs to exactly one technology per side (the loader checks it). Version caps: pre-war navigation gives spacecraft V2; Phase 1 light-hull production (Rajian) or compact power units (Helian) V3; Phase 2 reinforced hulls or hull-penetrating missiles warships V2 and spacecraft V4, adaptive shielding warships V3; Phase 3 quantum-density shields or energy warp disruptors warships V4 and spacecraft V5; Phase 4 quantum-lattice armor or wave-tunneling cannons warships V5. The science ship is Phase 1 Expansion, the research ship Phase 2 (spec open question: their dates).
+3. **Story gates by year until the acts.** First cloak 2425, gravitic break 2390, Rajian quantum-locked communication 2915, Helian parity 2925. Milestone 10 moves them to the acts.
+4. **Stagnation** runs from 2870 for up to 50 years, ending when either side completes its quantum-locked communication.
+5. **Research needs its path open.** Research needs the phase, its date or gate, its prerequisites and its row's path for that phase. Paths open for influence (8, 20, 45, 90, 180 for Phases 1–5) once reputation reaches 40, 120, 260, 450, 650. Pre-war paths start open. A path is one row of one phase (spec).
+6. **The unlock rule for upgrades** checks, in order: the act's tier (the phase of the technology granting the version), the reputation threshold, the opened path, the technology itself and the money on hand. An upgrade also needs its hull researched.
+7. **Reputation and influence** (spec open question: taken as a threshold and a currency). Reputation starts at 50 and is kept between 0 and 1,000: +5 a victory (plus 0.02 per enemy ship lost, up to 25), −6 a defeat, +4 a claimed front, −6 a lost one, +1 a year per lane key held, +3 per nest threat level, +5 a guardian, +10 a roamer. Influence starts at 10 and accrues 2 + 0.02 × reputation + 1 per lane key a year. It buys emergency funds (10: half a year of capital income), captured charts (6: the nearest uncharted front) and reinforcements (15: twelve of the best strike craft in service at the homeworld).
+8. **Experience and ranks.** Commander 0, Captain 100, Commodore 300, Rear Admiral 700, Admiral 1,500, Fleet Admiral 3,000, Grand Admiral 6,000. +20 a victory (plus 0.1 per enemy ship, up to 250), −10 a defeat (never below the rank's floor), +30 a claimed front, +10 per nest threat level. Rank opens 40% to 100% of the phase's fleet ceiling; the ceiling is shown now and enforced with the fleet designer (milestone 8). Command abilities arrive with commanders (milestone 7).
+9. **Battle payouts.** The winner takes 5% of the enemy's lost ship value in capital, salvage of 2% in materials, and 0.2 research points per spacecraft and 2 per warship destroyed. The loser pays 2% of its own losses. Battle morale arrives in milestone 7.
+10. **Research sources before institutes.** The homeworld gives 20 points a year. A science ship gives 6 a year where the enemy holds nothing and has no fleet, or 300 TJ of energy a year where it does. A research ship adds 14 a year toward the cheapest technology the enemy has and the player lacks, shields first, while enemy territory is in its view. It needs no path or points. An AV core is worth half the current phase's first cost (12.5 points pre-war, 12,800 in Phase 5).
+11. **Studies.** A science or research ship flies to a body at in-system speed, studies it for a cycle and earns 5, 10, 30, 80, 200 or 500 points (Pre-war to Phase 5), times 0.7 to 1.4 by body type. Each body once per side; leaving abandons the study.
+12. **Version projects.** A step to V*n* costs 40 × 4^(n−2) research points and 30 × the hull's V1 price × (n−1), paid as a ship is (materials, capital, energy). The recon line costs 60 points and 400 million UC (science ship), then 500 and 3 billion (research ship); the science ship sees 1.5 times as far, the research ship twice. One rollout per hull at a time.
+13. **The retrofit sphere** starts at the credited settlement: the supplied one with the most yards (the spec's "contributed most"). It spreads at a steady rate and reaches the farthest holding or fleet in 5 + 5 × (reach ÷ 14,000 ly) years, a quarter year less per yard or overhaul dock, kept to 5 to 10 years. Ships keep their health share as they change version. Yards build at the newest version that has reached them.
+14. **Repairs and replacements.** Repairs restore 15% of a ship's health per cycle (30% with an overhaul dock, more with repair technologies) and are paid up front; leaving the yard refunds what was not restored. Replacements and rebuilt fleets arrive after half the hull's build time. Yard classes from the spec: light shipyards spacecraft, shipyards corvettes to cruisers (and spacecraft), capital shipyards battleships and larger. Crew grades from replacements arrive with training (milestone 7).
+15. **Effects.** Sensor technologies widen fleet and survey views; Helian energy technologies raise energy yields by 10–15%; Rajian outpost links lengthen the fold-range supply chain by 400 ly each; neural links and conduit ground equipment train troops a level higher; repair technologies speed repairs. Quantum-locked communication's 1,000 ly range is recorded for the communications rules of milestone 7.
+16. **The Helian side** researches nothing on its own until the enemy AI (milestone 9).
 
 ## Milestone 5 interpretations
 
@@ -273,6 +318,8 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 
 ## Open questions for the designer
 
+- **Research pace.** At 20 points a year plus studies and salvage, the pre-war nodes take a few years and Phase 1 a few decades. Institutes (Phase 3, 400 a year each) take over later. These rates are the first to tune.
+- **Upgrade price.** A fleet-wide version step costs 30 V1 hulls' worth per step. Confirm it should be an empire project of that size.
 - **Astrovalent roster** (spec open question). The ten species are built as listed; their numbers are the first to tune.
 - **Ground war scale.** Militia at 0.1% makes a 100-million colony a 100,000-strong garrison, against 1,800 troops a dropship. Taking settled worlds is therefore a late, large-fleet affair, while nests (1,000 to 8,000 creatures) are within reach early. Confirm that is the intended balance.
 - **The economy's scale.** The starting stocks, taxes and building outputs are first guesses: a homeworld earns about 260 billion UC a year, enough for some 800 fighters or 17 corvettes. These are the first numbers to tune in play.

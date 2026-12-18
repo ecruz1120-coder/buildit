@@ -41,6 +41,7 @@ import type { Economy, Settlement } from '../sim/economy';
 import type { Fleet, Forces } from '../sim/forces';
 import type { Frontier, GroundBattle, GroundForce } from '../sim/frontier';
 import { glow } from '../render/icons';
+import type { Research } from '../sim/research';
 import { el, escapeHtml, fmt } from './dom';
 
 const SURFACE: Record<string, string> = {
@@ -86,6 +87,8 @@ export class SystemView {
   private toastTimer = 0;
   /** Ground war and Astrovalents (milestone 5). */
   frontier: Frontier | null = null;
+  /** Science-ship studies (milestone 6). */
+  research: Research | null = null;
   onClose: () => void = () => {};
 
   constructor(
@@ -309,6 +312,21 @@ export class SystemView {
         this.shipMarks.add(new Line(g, new LineBasicMaterial({ color: SIDE_COLOR[e.side], transparent: true, opacity: 0.3 })));
       }
     }
+    // Science ships flying out to a body, then holding over it while they study it.
+    for (const st of this.research?.sides[this.side].studies ?? []) {
+      if (st.node !== this.node || st.sys !== this.sys) continue;
+      const d = this.drawn.find((x) => x.body.index === st.body);
+      if (!d) continue;
+      const start = new Vector3(-30, 4, 60);
+      const fly = Math.max(1, st.arrive - st.start);
+      const u = Math.max(0, Math.min(1, 1 - (st.arrive - now) / fly));
+      const m = new Mesh(new OctahedronGeometry(0.7), new MeshBasicMaterial({ color: '#9effc9' }));
+      if (u >= 1) {
+        const a = now * 0.05;
+        m.position.copy(d.mesh.position).add(new Vector3(Math.cos(a) * (d.size + 2), 1, Math.sin(a) * (d.size + 2)));
+      } else m.position.copy(start.clone().lerp(d.mesh.position, u));
+      this.shipMarks.add(m);
+    }
   }
 
   private pick(e: MouseEvent): void {
@@ -366,6 +384,15 @@ export class SystemView {
     else if (act === 'ship' && s) res = this.eco.queueShips(s, a.dataset.id!, Number(a.dataset.n ?? 1));
     else if (act === 'cancel' && s) this.eco.cancel(s, a.dataset.q as 'construction' | 'production', Number(a.dataset.i));
     else if (act === 'demolish' && s) this.eco.demolish(s, Number(a.dataset.i));
+    else if (act === 'study' && this.research) {
+      const f = this.forces.fleet(Number(a.dataset.fleet));
+      res = f ? this.research.study(this.side, f, this.selected) : { ok: false, reason: 'No fleet.' };
+      if (res.ok) {
+        this.toast('Science ship on its way.', true);
+        this.lastPanel = '';
+        return;
+      }
+    }
     else if (this.frontier) res = this.groundAction(act, a, s ?? null);
     if (res && !res.ok) this.toast(res.reason ?? 'Not possible.');
     else if (res?.ok) this.toast(act === 'outpost' ? 'Expedition launched.' : act === 'station' ? 'Station crew launched.' : (DONE[act] ?? 'Queued.'), true);
@@ -420,13 +447,39 @@ export class SystemView {
     const head = `<div class="head"><div class="title">${escapeHtml(b.name)}<span class="id">${b.kind === 'site' ? eco.data.stations.siteKinds[b.site!].label : b.kind === 'belt' ? 'Asteroid belt' : `${b.type.replace('_', ' ')} ${b.kind}`}</span></div>
       <div class="tags">${s ? `<span class="tag ${s.side}">${escapeHtml(eco.classOf(s).name)}</span>` : ''}${b.world || b.kind === 'planet' || b.kind === 'moon' ? `<span class="tag ${eco.maxClass(b.habitability) < 0 ? 'warn' : ''}">${b.habitability} · ${escapeHtml(eco.habitabilityDef(b.habitability).label)}</span>` : ''}</div></div>`;
     if (!b.world && !b.site) {
-      return `${head}<div class="effect">${b.kind === 'belt' ? 'Rock and ice. Its wealth is worked from the system\'s mining station.' : `Orbit ${fmt(b.orbitAU, 2)} AU. Not a site for settlement: the system's ${b.kind === 'planet' ? 'habitable world or station site' : 'settlement'} is listed in bold.`}</div><div class="ratings">${ratings}</div>`;
+      return `${head}${this.studyHtml(b)}<div class="effect">${b.kind === 'belt' ? 'Rock and ice. Its wealth is worked from the system\'s mining station.' : `Orbit ${fmt(b.orbitAU, 2)} AU. Not a site for settlement: the system's ${b.kind === 'planet' ? 'habitable world or station site' : 'settlement'} is listed in bold.`}</div><div class="ratings">${ratings}</div>`;
     }
     const ground = this.groundBattleHtml();
     const orbit = this.orbitHtml(s ?? null);
-    if (!s) return head + ground + (b.world ? this.astroHtml(b) : this.guardianHtml()) + this.unsettledHtml(b, ratings) + orbit;
-    if (s.side !== this.side) return head + ground + this.enemyHtml(s) + (b.world ? this.astroHtml(b) : '') + orbit;
-    return head + ground + this.occupiedHtml(s) + this.settledHtml(s, ratings) + this.garrisonHtml(s) + (b.world ? this.astroHtml(b) : this.guardianHtml()) + orbit;
+    const study = this.studyHtml(b);
+    if (!s) return head + ground + (b.world ? this.astroHtml(b) : this.guardianHtml()) + study + this.unsettledHtml(b, ratings) + orbit;
+    if (s.side !== this.side) return head + ground + this.enemyHtml(s) + (b.world ? this.astroHtml(b) : '') + study + orbit;
+    return head + ground + this.occupiedHtml(s) + this.settledHtml(s, ratings) + this.garrisonHtml(s) + (b.world ? this.astroHtml(b) : this.guardianHtml()) + study + orbit;
+  }
+
+  /** Science and research ships in this system can fly to a body and study it for research points. */
+  private studyHtml(b: Body): string {
+    const r = this.research;
+    if (!r || b.kind === 'site') return '';
+    const sp = r.sides[this.side];
+    const key = `${this.node}:${this.sys}:${b.index}`;
+    if (sp.studied.has(key)) return `<div class="effect study">Studied by your science ships.</div>`;
+    const busy = sp.studies.find((x) => x.node === this.node && x.sys === this.sys && x.body === b.index);
+    if (busy) {
+      const now = this.forces.now;
+      return `<div class="effect study">${now < busy.arrive ? `Science ship en route · arrives in ${fmt(busy.arrive - now, 0)} h` : `Under study · ${fmt((busy.done - now) / this.eco.hoursPerCycle, 2)} cycles left`}</div>`;
+    }
+    const ships = this.forces.fleets.filter((f) => f.side === this.side && !f.transit && f.at.node === this.node && f.at.sys === this.sys && r.reconVersion(f) >= 2);
+    if (!ships.length) return '';
+    const value = r.studyValue(this.node, this.sys, b.index);
+    const fly = this.eco.flightHours(this.node, this.sys, b.index);
+    const btns = ships
+      .map((f) => {
+        const block = r.studyBlock(this.side, f, b.index);
+        return `<button class="btn ${block ? '' : 'primary'}" data-a="study" data-fleet="${f.id}" ${block ? `disabled title="${escapeHtml(block)}"` : ''}>Study with ${escapeHtml(f.name)}</button>`;
+      })
+      .join('');
+    return `<div class="study-box"><div class="k">Science survey</div><div class="small">${fly} h out, a cycle of study: about <b>${fmt(value, 0)} research points</b>.</div><div class="actions">${btns}</div></div>`;
   }
 
   private unsettledHtml(b: Body, ratings: string): string {

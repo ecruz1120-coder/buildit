@@ -81,7 +81,7 @@ describe('garrisons (spec: Ground forces)', () => {
   it('a military recruitment center fields 1% as trained defenders; built defenders are added on top', () => {
     const s = setup();
     const c = colony(s, 'rajian');
-    c.buildings.push('military_recruitment_center');
+    c.buildings.push(G.branch.building);
     c.troops.push({ unit: 'defender', count: 5000, level: 2 });
     const g = s.fr.garrison(c);
     expect(g.stacks[0]).toMatchObject({ unit: 'defender', levy: true });
