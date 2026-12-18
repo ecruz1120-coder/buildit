@@ -7,7 +7,7 @@
  * Ctrl+1..9 sets a control group, 1..9 recalls it and a double tap centres on it.
  */
 import { Vector3 } from 'three';
-import type { FactionId } from '../data/types';
+import type { FactionId, Stance } from '../data/types';
 import type { GameClock } from '../sim/clock';
 import { sensorSources } from '../sim/fog';
 import type { Fleet, Forces, OrderKind, Place } from '../sim/forces';
@@ -33,6 +33,8 @@ export class CommandController {
   private toastEl: HTMLDivElement;
   private toastTimer = 0;
   onChange: () => void = () => {};
+  /** Take command of a battle (opens the battle view). */
+  onBattle: (id: number) => void = () => {};
 
   constructor(
     private theater: Theater,
@@ -139,6 +141,11 @@ export class CommandController {
 
   /** Left click: a fleet, else a front, homeworld or system. */
   clickAt(x: number, y: number, shift = false): void {
+    const battle = this.theater.fleetView.pickBattle(x, y, (v) => this.theater.project(v));
+    if (battle !== null && this.forces.battle(battle)?.fleets && [...this.forces.battle(battle)!.fleets.values()].some((f) => f.side === this.side && !f.left)) {
+      this.onBattle(battle);
+      return;
+    }
     const fleet = this.theater.pickFleet(x, y);
     if (fleet !== null) {
       const f = this.forces.fleet(fleet)!;
@@ -224,6 +231,15 @@ export class CommandController {
     this.onChange();
   }
 
+  /** Set the stance of every own selected fleet (also inside battles). */
+  stance(s: Stance): void {
+    const own = this.ownSelection;
+    if (!own.length) return;
+    for (const f of own) this.forces.setStance(f, s);
+    this.toast(`Stance: ${STANCE_LABEL[s]}`, true);
+    this.onChange();
+  }
+
   stop(): void {
     for (const f of this.ownSelection) this.forces.stop(f);
     this.onChange();
@@ -281,8 +297,13 @@ export class CommandController {
         this.theater.exitRegion();
         return true;
       case 'Space': {
-        const ev = this.forces.events.filter((x) => x.side === this.side).pop();
-        if (ev) this.centerOn([ev.fleet]);
+        // Jump to the latest alert (a battle) if there is one, else the latest report.
+        const mine = this.forces.events.filter((x) => x.side === this.side);
+        const ev = [...mine].reverse().find((x) => x.alert && x.battle !== undefined && this.forces.battle(x.battle)) ?? mine[mine.length - 1];
+        if (ev?.battle !== undefined && this.forces.battle(ev.battle)) {
+          const b = this.forces.battle(ev.battle)!;
+          this.theater.focusPoint(toThree(this.forces.placePos({ node: b.node, sys: b.sys })));
+        } else if (ev) this.centerOn([ev.fleet]);
         return true;
       }
       case 'Escape':
@@ -311,6 +332,10 @@ export class CommandController {
     this.theater.focusPoint(c);
   }
 
+  focusPlace(p: Place): void {
+    this.theater.focusPoint(toThree(this.forces.placePos(p)));
+  }
+
   toast(text: string, good = false): void {
     this.toastEl.textContent = text;
     this.toastEl.classList.toggle('good', good);
@@ -331,6 +356,7 @@ export class CommandController {
 // ───────────────────────────── panels ─────────────────────────────
 
 const STATUS = (forces: Forces, f: Fleet): string => {
+  if (f.battle !== null) return 'In battle';
   if (f.transit) return f.transit.kind === 'lane' ? 'In hyperspace' : 'Cruising';
   if (forces.recalibrating(f)) return f.legs.length ? 'Recalibrating to jump' : 'Recalibrating';
   if (f.orders[0]?.kind === 'patrol') return 'Patrolling';
@@ -338,6 +364,8 @@ const STATUS = (forces: Forces, f: Fleet): string => {
   if (f.holding) return 'Holding';
   return 'Idle';
 };
+
+const STANCE_LABEL: Record<Stance, string> = { aggressive: 'Aggressive', defensive: 'Defensive', holdFire: 'Hold fire', evade: 'Evade' };
 
 /** Bottom-centre fleet panel: health, cooldowns, communications and orders of the selection. */
 export class FleetPanel {
@@ -351,6 +379,8 @@ export class FleetPanel {
       if (a === 'close') cmd.selectFleets([]);
       if (a === 'center') cmd.centerOn(cmd.selection.map((f) => f.id));
       if (a === 'only' && id) cmd.selectFleets([id]);
+      const b = Number((e.target as HTMLElement).closest<HTMLElement>('[data-battle]')?.dataset.battle);
+      if (a === 'command' && b) cmd.onBattle(b);
     });
   }
 
@@ -414,7 +444,7 @@ export class FleetPanel {
       </div>
       <table class="units"><tr><th>Ship</th><th>Count</th><th>Ver.</th><th>Health</th><th>Sensor</th></tr>${rows.join('')}</table>
       <ul class="orders">${orders}</ul>${note}
-      <div class="actions"><button class="btn" data-a="center">Center view</button></div>`;
+      <div class="actions">${f.battle !== null ? `<button class="btn primary" data-a="command" data-battle="${f.battle}">Take command</button>` : ''}<button class="btn" data-a="center">Center view</button><span class="stance-now">Stance · ${STANCE_LABEL[f.stance]}</span></div>`;
   }
 
   private manyHtml(fleets: Fleet[]): string {
@@ -474,7 +504,7 @@ export class FleetList {
 /** Bottom right: order buttons for the selection. */
 export class CommandCard {
   readonly root: HTMLElement;
-  constructor(private cmd: CommandController, side: FactionId) {
+  constructor(private cmd: CommandController, private side: FactionId) {
     this.root = el(`
       <div class="command-card panel">
         <div class="pending mono"></div>
@@ -486,6 +516,12 @@ export class CommandCard {
           <button class="btn" data-o="patrol" title="Patrol (P)">Patrol<kbd>P</kbd></button>
           <button class="btn" data-o="jump" title="${side === 'rajian' ? 'Fold jump' : 'Enter lane'} (J)">${side === 'rajian' ? 'Fold' : 'Lane'}<kbd>J</kbd></button>
         </div>
+        <div class="buttons stances">
+          <button class="btn" data-st="aggressive" title="Aggressive: hunt anything in the system">Aggr.</button>
+          <button class="btn" data-st="defensive" title="Defensive: hold the line, answer any fire">Def.</button>
+          <button class="btn" data-st="holdFire" title="Hold fire: never shoot, start no battle">Hold fire</button>
+          <button class="btn" data-st="evade" title="Evade: keep away and slip out of battles">Evade</button>
+        </div>
       </div>`);
     this.root.addEventListener('click', (e) => {
       const o = (e.target as HTMLElement).closest<HTMLElement>('[data-o]')?.dataset.o;
@@ -493,6 +529,8 @@ export class CommandCard {
       else if (o === 'hold') cmd.hold();
       else if (o === 'attackMove' || o === 'patrol' || o === 'jump') cmd.arm(o);
       else if (o === 'move') cmd.toast('Right click a front, system or homeworld');
+      const st = (e.target as HTMLElement).closest<HTMLElement>('[data-st]')?.dataset.st as Stance | undefined;
+      if (st) cmd.stance(st);
     });
   }
   update(hasOwn: boolean): void {
@@ -502,6 +540,9 @@ export class CommandCard {
     p.textContent = label ?? (hasOwn ? 'Orders · Shift queues' : 'Select a fleet');
     p.classList.toggle('armed', !!label);
     this.root.querySelectorAll<HTMLButtonElement>('[data-o]').forEach((b) => b.classList.toggle('active', b.dataset.o === this.cmd.pending));
+    const own = this.cmd.selection.filter((f) => f.side === this.side);
+    const st = own.length && own.every((f) => f.stance === own[0].stance) ? own[0].stance : null;
+    this.root.querySelectorAll<HTMLButtonElement>('[data-st]').forEach((b) => b.classList.toggle('active', b.dataset.st === st));
   }
 }
 
@@ -511,6 +552,19 @@ export class EventLog {
   private shown = -1;
   constructor(private forces: Forces, private side: FactionId, private cmd: CommandController) {
     this.root = el(`<div class="event-log panel"><h3>Reports</h3><div class="items"></div></div>`);
+    this.root.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      const item = t.closest<HTMLElement>('.item');
+      if (!item) return;
+      const battle = item.dataset.battle !== undefined ? Number(item.dataset.battle) : null;
+      if (t.closest('[data-a="command"]') && battle !== null) {
+        cmd.onBattle(battle);
+        return;
+      }
+      const b = battle !== null ? forces.battle(battle) : undefined;
+      if (b) cmd.focusPlace({ node: b.node, sys: b.sys });
+      else if (forces.fleet(Number(item.dataset.fleet))) cmd.centerOn([Number(item.dataset.fleet)]);
+    });
   }
   update(): void {
     const mine = this.forces.events.filter((e) => e.side === this.side);
@@ -520,7 +574,10 @@ export class EventLog {
     this.root.querySelector('.items')!.innerHTML = mine
       .slice(-6)
       .reverse()
-      .map((e) => `<div class="item"><span class="mono">${this.cmd.dateOf(e.hours)}</span>${escapeHtml(e.text)}</div>`)
+      .map((e) => {
+        const live = e.alert && e.battle !== undefined && !!this.forces.battle(e.battle);
+        return `<div class="item${e.alert ? ' alert' : ''}" data-fleet="${e.fleet}"${e.battle !== undefined ? ` data-battle="${e.battle}"` : ''}><span class="mono">${this.cmd.dateOf(e.hours)}</span>${escapeHtml(e.text)}${live ? ` <button class="btn mini" data-a="command">Take command</button>` : ''}</div>`;
+      })
       .join('');
   }
 }

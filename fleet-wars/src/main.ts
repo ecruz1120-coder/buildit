@@ -1,10 +1,11 @@
 import './fonts';
 import './style.css';
-import { BALANCE_DATA, CALENDAR_DATA, MAP_DATA, UNITS_DATA } from './data/load';
+import { BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, MAP_DATA, UNITS_DATA } from './data/load';
 import type { CampaignLength, FactionId } from './data/types';
 import { GameClock } from './sim/clock';
 import { initialFog, updateFog, type FogOfWar } from './sim/fog';
 import { Forces } from './sim/forces';
+import { BattleView } from './ui/battleView';
 import { CommandCard, CommandController, EventLog, FleetList, FleetPanel, visibleFleets } from './ui/command';
 import { generateMap, GenerationError } from './sim/mapgen';
 import type { GameMap } from './sim/mapTypes';
@@ -32,6 +33,7 @@ interface Session {
   fleetList: FleetList;
   card: CommandCard;
   log: EventLog;
+  battleView: BattleView;
   fogKey: string;
   uiTimer: number;
 }
@@ -80,7 +82,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   theater.rig.enabled = true;
 
   const clock = new GameClock(CALENDAR_DATA, length);
-  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, clock.calendar.hoursPerYear, fog, CALENDAR_DATA.campaignStartYear, clock.calendar.solsPerCycle * clock.calendar.hoursPerSol);
+  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, clock.calendar.hoursPerYear, fog, CALENDAR_DATA.campaignStartYear, clock.calendar.solsPerCycle * clock.calendar.hoursPerSol, COMBAT_DATA);
   forces.spawnStartForces();
   theater.forces = forces;
   refog(forces, fog);
@@ -100,19 +102,24 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   const fleetList = new FleetList(forces, faction, cmd, theater);
   const card = new CommandCard(cmd, faction);
   const log = new EventLog(forces, faction, cmd);
+  session?.battleView.dispose();
+  const battleView = new BattleView(forces, clock, faction);
+  cmd.onBattle = (id) => {
+    if (!battleView.show(id)) cmd.toast('That battle is over.');
+  };
   const topbar = new TopBar(clock, CALENDAR_DATA, faction, seed, {
     help: () => help.classList.toggle('hidden'),
     debug: () => debug.toggle(),
     menu: () => showStart(seed),
   });
-  ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, debug.root, help);
+  ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, battleView.root, debug.root, help);
   theater.onSelect = (p) => {
     selection.show(p, map, fog, theater.viewSide);
     refreshPanels();
   };
   theater.onRegion = () => selection.show(theater.selected, map, fog, theater.viewSide);
   cmd.onChange = () => refreshPanels();
-  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, fogKey: '', uiTimer: 0 };
+  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, fogKey: '', uiTimer: 0 };
   refreshPanels();
   // Open on the first fleet, so the player starts with something in hand.
   const first = forces.fleets.find((f) => f.side === faction);
@@ -159,6 +166,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'Escape':
       if (!session.help.classList.contains('hidden')) session.help.classList.add('hidden');
+      else if (session.battleView.key(e)) break;
       else if (!session.cmd.key(e)) theater.select(null);
       break;
     case 'F9':
@@ -168,10 +176,39 @@ window.addEventListener('keydown', (e) => {
       session.help.classList.toggle('hidden');
       break;
     default:
+      if (session.battleView.open) {
+        if (e.altKey || e.repeat || !session.battleView.key(e)) return;
+        break;
+      }
       if (e.altKey || e.repeat || !session.cmd.key(e)) return;
   }
   e.preventDefault();
 });
+
+/**
+ * Advance the world to the clock in short slices. When a battle involving the player's forces
+ * begins, the world stops at that hour and the clock pauses, so the player can take command
+ * before the automatic commander settles it (designer's choice, proposed).
+ */
+const SLICE_HOURS = 2;
+function stepWorld(s: Session): void {
+  const target = s.clock.hours;
+  const f = s.forces;
+  const alerts = () => f.events.reduce((n, e) => n + (e.side === s.faction && e.alert ? 1 : 0), 0);
+  const before = alerts();
+  let t = f.now;
+  while (t < target) {
+    t = Math.min(target, t + SLICE_HOURS);
+    f.advance(t);
+    if (!s.battleView.open && alerts() > before) {
+      s.clock.hours = t;
+      if (!s.clock.paused) s.clock.togglePause();
+      const ev = [...f.events].reverse().find((e) => e.side === s.faction && e.alert);
+      s.cmd.toast(`${ev?.text ?? 'Battle!'} Paused · Take command from Reports, or Tab to let it run.`);
+      return;
+    }
+  }
+}
 
 let last = performance.now();
 function loop(now: number): void {
@@ -180,7 +217,7 @@ function loop(now: number): void {
   if (session) {
     const s = session;
     s.clock.advance(dt);
-    s.forces.advance(s.clock.hours);
+    stepWorld(s);
     refog(s.forces, s.fog);
     // Re-dress the map only when what the viewing side sees has changed.
     const side = theater.viewSide;
@@ -200,7 +237,8 @@ function loop(now: number): void {
       refreshPanels();
     }
   }
-  theater.frame(dt);
+  if (session?.battleView.open) session.battleView.frame();
+  else theater.frame(dt);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

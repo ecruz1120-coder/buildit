@@ -100,6 +100,9 @@ export class FleetView {
   private routes = new Map<number, { line: Line2; key: string }>();
   private routeMats: Record<FactionId, LineMaterial>;
   private flashes: Flash[] = [];
+  private battleMarks = new Map<number, { glow: Sprite; obj: CSS2DObject; el: HTMLDivElement }>();
+  /** Screen anchors of battle markers, for clicks. */
+  readonly battleAnchors = new Map<number, Vector3>();
   private lastNode = new Map<number, { node: string; pos: Vec3; moving: boolean }>();
   private markerCache = new Map<number, { key: string; markers: Marker[] }>();
   private q = new Quaternion();
@@ -252,6 +255,60 @@ export class FleetView {
     this.updateSelection(ctx);
     this.updateRoutes(ctx);
     this.updateFlashes(ctx);
+    this.updateBattles(ctx);
+  }
+
+  /** A pulsing marker where each battle the viewing side knows of is being fought. */
+  private updateBattles(ctx: FleetViewContext): void {
+    const { forces } = ctx;
+    this.battleAnchors.clear();
+    for (const b of forces.battles) {
+      if (b.outcome) continue;
+      const known = [...b.fleets.values()].some((f) => !f.left && (ctx.visible.has(f.id) || f.side === ctx.viewSide));
+      if (!known) continue;
+      let m = this.battleMarks.get(b.id);
+      if (!m) {
+        const glowS = new Sprite(new SpriteMaterial({ map: glow(), color: '#ff6a3d', transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending }));
+        glowS.renderOrder = 60;
+        const el = document.createElement('div');
+        el.className = 'label battle-mark';
+        const obj = new CSS2DObject(el);
+        obj.center.set(0.5, 1.9);
+        this.group.add(glowS, obj);
+        m = { glow: glowS, obj, el };
+        this.battleMarks.set(b.id, m);
+      }
+      const at = toThree(forces.placePos({ node: b.node, sys: b.sys }));
+      this.battleAnchors.set(b.id, at);
+      const pulse = 0.5 + 0.5 * Math.sin(ctx.time * 5 + b.id);
+      m.glow.position.copy(at);
+      m.glow.scale.setScalar(ctx.pxToWorld(at, 46 + pulse * 26));
+      (m.glow.material as SpriteMaterial).opacity = 0.45 + pulse * 0.4;
+      m.obj.position.copy(at);
+      const own = [...b.fleets.values()].some((f) => !f.left && f.side === ctx.viewSide);
+      const html = `<span class="name">⚔ Battle${b.manual ? ' · in command' : ''}</span><span class="sub">${own ? 'your forces engaged' : 'enemy contact'}</span>`;
+      if (m.el.innerHTML !== html) m.el.innerHTML = html;
+      m.el.dataset.battle = String(b.id);
+    }
+    for (const [id, m] of this.battleMarks)
+      if (!this.battleAnchors.has(id)) {
+        this.group.remove(m.glow, m.obj);
+        m.obj.element.remove();
+        m.glow.material.dispose();
+        this.battleMarks.delete(id);
+      }
+  }
+
+  /** The battle marker nearest a screen point. */
+  pickBattle(x: number, y: number, project: (v: Vector3) => { x: number; y: number } | null): number | null {
+    let best: number | null = null, bestD = 28;
+    for (const [id, at] of this.battleAnchors) {
+      const s = project(at);
+      if (!s) continue;
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < bestD) (bestD = d), (best = id);
+    }
+    return best;
   }
 
   private fleetLabel(ctx: FleetViewContext, fleet: Fleet, anchor: Vector3, unit: number, rows: number): void {
@@ -417,6 +474,8 @@ export class FleetView {
     this.selRings = [];
     this.routes.clear();
     this.flashes = [];
+    this.battleMarks.clear();
+    this.battleAnchors.clear();
     this.lastNode.clear();
     this.markerCache.clear();
     this.anchors.clear();

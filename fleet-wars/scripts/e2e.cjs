@@ -209,6 +209,52 @@ const { chromium } = require('playwright');
   await page.keyboard.press('Tab');
   if (await page.evaluate(() => window.fleetWars.session.clock.paused)) failures.push('Tab did not resume');
 
+  // Battles: two fleets meet; the player takes command, fights by hand, hands back.
+  const battle = await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    const f = s.forces;
+    const front = s.map.fronts.find((x) => x.systems.length >= 20) ?? s.map.fronts[0];
+    const [a, b] = front.localLanes[0];
+    s.fog.helian.set(front.id, 'visible');
+    const r = f.createFleet('rajian', 'E2E Guard', { node: front.id, sys: a });
+    f.addUnits(r, f.types.idx('fighter'), 24);
+    f.addUnits(r, f.types.idx('bomber'), 6);
+    const h = f.createFleet('helian', 'E2E Raid', { node: front.id, sys: b });
+    f.addUnits(h, f.types.idx('fighter'), 30);
+    const res = f.issue(h, { kind: 'move', target: { node: front.id, sys: a } });
+    if (!res.ok) return { error: res.reason };
+    let guard = 0;
+    while (!f.battles.length && guard++ < 2000) f.advance(f.now + 6);
+    s.clock.hours = f.now;
+    if (!s.clock.paused) s.clock.togglePause();
+    const bt = f.battles[0];
+    return bt ? { id: bt.id, alert: f.events.some((e) => e.side === 'rajian' && e.alert && e.battle === bt.id) } : null;
+  });
+  if (!battle || battle.error) failures.push(`no battle started when two fleets met ${battle?.error ?? ''}`);
+  else {
+    if (!battle.alert) failures.push('no battle alert in the Rajian reports');
+    await page.waitForTimeout(400);
+    const btn = await page.$('.event-log .item.alert [data-a="command"]');
+    if (!btn) failures.push('no Take command button on the battle alert');
+    else await btn.click();
+    await page.waitForTimeout(500);
+    const open = await page.evaluate(() => ({ open: window.fleetWars.session.battleView.open, mode: window.fleetWars.session.clock.mode }));
+    if (!open.open) failures.push('Take command did not open the battle view');
+    if (open.mode !== 'battle') failures.push(`clock in ${open.mode} mode during a commanded battle`);
+    await page.keyboard.press('Tab'); // run the battle clock
+    await page.keyboard.press('Control+KeyA');
+    await page.keyboard.press('KeyQ');
+    await page.waitForTimeout(1500);
+    const st = await page.evaluate((id) => window.fleetWars.session.forces.battle(id)?.squads.filter((q) => q.side === 'rajian' && q.units.length).map((q) => q.stance), battle.id);
+    if (st && st.length && !st.every((x) => x === 'aggressive')) failures.push(`stance hotkey did not reach every squad: ${st.join(',')}`);
+    await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/battle.png` : '/tmp/fw-battle.png' });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    const closed = await page.evaluate(() => ({ open: window.fleetWars.session.battleView.open, mode: window.fleetWars.session.clock.mode }));
+    if (closed.open || closed.mode !== 'world') failures.push('Escape did not hand the battle back');
+  }
+
   console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians; recon folded to ${fold}.`);
   if (errors.length) failures.push(...errors.map((e) => `page error: ${e}`));
   await browser.close();

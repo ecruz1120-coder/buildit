@@ -4,11 +4,23 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 2 of 11 — fleets and movement
+## Status: milestone 3 of 11 — space combat
 
-Milestone 2 adds the designer's star clusters, fleets, movement for both empires, recon and communications, and the standard RTS orders. Milestone 1 (map and time) is below it.
+Milestone 3 adds battles: every hit lands on one ship's record, the counter circle holds in equal-cost fights, carried craft launch from their carriers, and a commander can take any battle by hand on the battle clock. Milestones 1 and 2 are below it.
+
+| Built in milestone 3 | Where |
+| --- | --- |
+| `combat.json`: battle space, cadence, damage floor, version step, craft rules, counters, point defense, launch steps, stances, hidden bonuses | `data/combat.json` |
+| One battle sim for both auto-resolved and commanded battles: squads from the fleet markers, detection, targeting, movement, volleys, deterministic results | `src/sim/battle.ts` |
+| Damage: attack − resistance, never under 10% of attack; +25% per version on each stat whose system may upgrade | `Battle.hit`, `Forces.stat` |
+| Swarm drones split into five; stealth fighters seen at half range; interceptors twice as fast with half the range; a bomber's kill gives 10% speed for 2.5 s of Standard battle time | `src/sim/battle.ts` |
+| Counter circle, point defense on corvettes and frigates, carried craft launching one squad per step and lost with their carriers | `data/combat.json`, `src/sim/battle.ts` |
+| Contact rules (who starts a battle), joining battles in progress, retreat (Rajians not while recalibrating), evading, losses removing ships and empty fleets | `src/sim/forces.ts` |
+| Hidden group bonuses for every warship formation in the spec, never shown in the interface | `Battle.bonusCondition` |
+| Battle view: take command, select squads, attack and move orders, stances, hand back to auto; battle markers on the map, battle alerts, Space to the last alert | `src/ui/battleView.ts`, `src/render/fleetView.ts`, `src/ui/command.ts` |
 
 | Built in milestone 2 | Where |
+
 | --- | --- |
 | Fronts as star clusters: 24–48 named systems each, 100–500 ly across, with 2–6 entry systems onto the main lane, local hyperlanes, and a region map to zoom into | `src/sim/clusters.ts`, `src/render/clusterStars.ts`, `Theater.enterRegion` |
 | `units.json`: the full ship roster from the spec (V1 stats, costs, crew, troops, craft carried, sensors) | `data/units.json` |
@@ -62,7 +74,11 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Queue orders | Shift + order |
 | Control groups | Ctrl+1–9 set, 1–9 recall, double tap to center |
 | Region map of a front | Zoom in, double click the front, or Enter; Backspace to leave |
-| Jump to the last report | Space |
+| Jump to the last battle alert or report | Space |
+| Fleet stance: aggressive, defensive, hold fire, evade | Command card stance buttons |
+| Take command of a battle | Take command (Reports or the fleet panel), or click the ⚔ marker |
+| In a battle: select squads, attack, move | Left click or drag; right click an enemy; right click space |
+| In a battle: stances; select all; hand back | Q W E R; Ctrl+A; Esc |
 | Pan | Right drag, arrow keys, or the screen edge |
 | Zoom | Mouse wheel (zooms toward the cursor) |
 | Orbit and tilt | Middle drag, or Alt + left drag; Q and E turn |
@@ -73,6 +89,11 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Controls | F1 |
 
 ## Tests
+
+Milestone 3:
+
+- `tests/combat.test.ts`: the damage rule and its 10% floor; the version step on upgradable stats only; contact (arrivals meet defenders, passing recon and hold-fire fleets start nothing, attack-move always fights); orders held during a battle and the winner carrying on; losses on individual records with fleet counts and markers following; identical results on a rerun; the counter circle in equal-cost battles both ways round (bombers beat swarm drones, interceptors beat stealth fighters, fighters beat interceptors, stealth fighters beat fighters, bombers beat warships, corvettes and frigates beat massed strike craft); bomber blast and pierce; interceptors seeing stealth at full range; defensive squads answering fire; drone splitting; stealth detection at half range; interceptor speed and range; the bomber's speed boost; carried craft launching in steps and lost with their carriers; Rajians unable to retreat while recalibrating; recon evading; hold fire; every hidden bonus rule for corvette packs.
+- `scripts/e2e.cjs` also starts a battle, takes command from the alert, sets a stance for every squad by hotkey and hands the battle back.
 
 Milestone 2:
 
@@ -105,6 +126,23 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
 
+## Milestone 3 interpretations
+
+Every value is in `data/combat.json` and marked proposed there unless the spec fixes it.
+
+1. **Battle space.** A battle is fought in the system where the fleets meet, in battle units (BU): range 1 = 4 BU, speed 1 = 4 BU per in-world hour. Fleets already there hold the centre; an arriving fleet deploys 30 BU out along its approach. Squads see 24 BU; stealth fighters are seen at half that.
+2. **Squads are the markers.** A fleet fights as its markers: one squad per ship up to 50, then the stacks. A hand-made group fights as one squad (so its size is what the hidden bonus counts). Every hit still lands on one ship's record.
+3. **Volleys.** Every live ship in a squad fires once per in-world hour at its squad's target, after a quarter-hour lock (1.5 h for stealth fighters, which strike from farther out). The counter multiplier applies after the damage rule.
+4. **Who starts a battle.** Fleets meet when one arrives where the other is at rest. A battle starts if either side is ready to fight: attack-move, aggressive, or defensive while not just passing through. Two hold-fire or evading fleets pass each other. A fleet arriving at a battle in progress joins it.
+5. **Stances (proposed defaults).** Defensive is the default (recon ships evade). Aggressive hunts anything in the system. Defensive holds within 12 BU of its line but answers any enemy squad that has fired in the last two volleys, wherever it is. A fleet that arrived to attack closes on the enemy whatever its stance. Hold fire never shoots. Evade keeps away and slips out after 2 h clear of enemies, if its drive allows.
+6. **Settling the counter circle (proposed).** The fixed counters needed rules as well as multipliers. A bomber's hit on swarm drones blasts on through the squad (damage beyond a kill carries to the next drone). A bomber's payload ignores warship and station resistance. Interceptors see stealth fighters at full detection range. Strike craft kite slower enemies they outrange; warships hold their line. Each counter is tested in an equal-cost battle both ways round.
+7. **Point defense.** Corvettes fire 12 and frigates 16 extra shots per volley at strike craft, each at 10% of the main attack.
+8. **Carried craft** stay docked at the start of a battle and launch one squad every quarter hour. Docked craft are lost with their carriers.
+9. **Ending.** A battle ends when one side has no ships left, has withdrawn, or no damage has been done for 24 hours (a stalemate; 240 hours at most). Fleets that lose every ship are removed.
+10. **Pause on battle (designer's call needed).** At world speed a skirmish is settled in a fraction of a second. So when a battle involving your forces begins, the world stops at that hour and pauses, and the alert offers Take command. Tab lets the automatic commander settle it.
+11. **The battle clock** runs while you command a battle; the rest of the world moves at battle pace with it.
+12. **Hidden bonuses** start at 5% when a formation's condition holds and grow to 25% with time held, ships alive and kills (10 for the full share). Losing a ship halves the time held. They last one battle and never appear in the interface.
+
 ## Milestone 2 interpretations
 
 Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json → clusters`.
@@ -120,8 +158,8 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 9. **Communications.** Sources are the homeworld and recon ships, at 2,200 ly ("one front away"). Relays and command ships join with the structures and hulls that carry them. The out-of-comms combat penalty arrives with combat in milestone 3.
 10. **Sensor radii per ship** are proposed (recon 2,500 ly, fighters 700 ly, larger hulls more). Recon sees past the longest lane hop, so a recon ship always sees the next lane front.
 11. **Stop in hyperspace.** A Helian fleet already on a lane or mid-cruise finishes that hop before it stops.
-12. **Attack-move** is stored as its own order but moves like a move order until combat exists (milestone 3). Stances and formations wait for combat and the fleet designer (milestones 3 and 8).
-13. **Ship health at higher versions** is left for upgrades (milestone 6): the spec raises "every stat that ship is allowed to upgrade" by 25%, but the upgradable list names systems (weapons, armor…) rather than stats.
+12. **Attack-move** always fights at its destination (milestone 3). Formations wait for the fleet designer (milestone 8).
+13. **Versions raise stats by system** (milestone 3): weapons raise attack, engines speed, shields resistance, armor health and navigation range, each by 25% per version, only where the ship may upgrade that system.
 14. **The test armada** in the debug panel (2,000 cruisers, 10,000 fighters, a pack of 4 corvettes) exists only to show the marker display at full size. Its corvettes count as fielded warships, so they start the carrier rule for that side.
 15. **System roles (designer: 3 to 5 habitable worlds; the others hold stations, listening posts and the like).** The primary system is always a habitable world; the others go to sun-like stars (F, G and K weighted highest, never O or white dwarfs). Station sites match the front's orbital station slots. One listening-post site sits at the cluster's edge, two on listening-post fronts. Every other system is a resource system. The star weights and site counts are proposed (`data/map.json → clusters.roles`). Roles show on labels and panels once a system is explored.
 16. **Front claims (designer).** Owning 65% or more of a front's habitable worlds and station sites claims it (`data/map.json → control.claimShare`). Taking worlds and stations arrives with colonies and conquest (milestone 4 on); the rule and its tests are in `src/sim/control.ts`.
@@ -142,6 +180,9 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 - Fronts with proper names keep their type; numbered working names draw a new type each playthrough (confirmed).
 
 ## Open questions for the designer
+
+- **Pausing for battles.** Should the world pause when your forces enter a battle (built that way now), only slow down, or carry on unless you take command?
+- **Communications in battle.** The spec's out-of-comms combat penalty needs a size. Proposed for milestone 7 with morale.
 
 - **Inside a system.** The system view (milestone 4) needs travel times between a system's bodies, whether those flights cost energy, and how many planets, moons and belts each kind of system holds. Answered: Rajian moves inside a system recalibrate in cycles; how many is open (proposed: 1, as inside a front).
 - **Command ships.** "A fleet is a group under one command ship or mothership", but no command-ship hull exists in Phase 1. Which ship commands a fighter fleet, for the Rajian command range and the Helian swarm link?

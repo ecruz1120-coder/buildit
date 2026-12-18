@@ -2,7 +2,8 @@ import mapJson from '../../data/map.json';
 import calendarJson from '../../data/calendar.json';
 import unitsJson from '../../data/units.json';
 import balanceJson from '../../data/balance.json';
-import type { BalanceData, CalendarData, MapData, UnitsData } from './types';
+import combatJson from '../../data/combat.json';
+import type { BalanceData, CalendarData, CombatData, MapData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -86,3 +87,19 @@ export const MAP_DATA: MapData = checkMapData(mapJson as unknown as MapData);
 export const CALENDAR_DATA: CalendarData = checkCalendarData(calendarJson as unknown as CalendarData);
 export const UNITS_DATA: UnitsData = checkUnitsData(unitsJson as unknown as UnitsData);
 export const BALANCE_DATA: BalanceData = checkBalanceData(balanceJson as unknown as BalanceData, UNITS_DATA, MAP_DATA);
+
+export function checkCombatData(d: CombatData, units: UnitsData): CombatData {
+  const f = 'combat.json';
+  const ids = new Set(units.units.map((u) => u.id));
+  if (!(d.damage.minShare > 0 && d.damage.minShare < 1)) fail(f, 'damage.minShare must be in (0, 1)');
+  if (!(d.cadence.stepHours > 0 && d.cadence.volleyHours >= d.cadence.stepHours)) fail(f, 'cadence must step no slower than it fires');
+  for (const c of d.counters.list) {
+    if (!ids.has(c.attacker)) fail(f, `counter attacker ${c.attacker} is not a unit`);
+    for (const t of c.target) if (!t.startsWith('@') && !ids.has(t)) fail(f, `counter target ${t} is not a unit`);
+  }
+  for (const id of Object.keys(d.pointDefense.shots)) if (!ids.has(id)) fail(f, `point defense on unknown unit ${id}`);
+  if (!(d.hiddenBonus.start < d.hiddenBonus.max)) fail(f, 'hidden bonus must grow');
+  return d;
+}
+
+export const COMBAT_DATA: CombatData = checkCombatData(combatJson as unknown as CombatData, UNITS_DATA);

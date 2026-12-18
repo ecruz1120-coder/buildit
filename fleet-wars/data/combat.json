@@ -1,0 +1,113 @@
+{
+ "_doc": "Space combat (spec: Military, Ship details, Time and clocks). The damage rule, the version step, the drone split, the stealth detection rule, the bomber kill boost and the hidden-bonus range (5% to 25%) are fixed by the spec. Everything else here is proposed: battle-space scale, cadence, counter multipliers, point defense, launch timing and the way the bonus grows.",
+ "space": {
+  "_doc": "Battles are fought in battle space around the system, measured in battle units (BU). The spec gives range and speed relative to the fighter; a fighter reaches 4 BU and flies 2 BU per in-world hour (proposed).",
+  "rangeBU": 4,
+  "speedBUPerHour": 4,
+  "deployBU": 30,
+  "detectBU": 24,
+  "spreadBU": 2.5
+ },
+ "cadence": {
+  "_doc": "Every armed unit fires one shot per volley; the sim steps a quarter hour at a time (proposed).",
+  "volleyHours": 1,
+  "stepHours": 0.25,
+  "lockHours": 0.25,
+  "idleEndHours": 24,
+  "maxHours": 240
+ },
+ "damage": {
+  "_doc": "Spec: a hit does its attack minus the target's resistance, and never less than 10% of its attack.",
+  "minShare": 0.1
+ },
+ "versions": {
+  "_doc": "Spec: each step from V1 to V5 raises every stat that ship is allowed to upgrade by 25%. The ship lists name systems; each system raises one stat (proposed): weapons attack, engines speed, shields resistance, armor health, navigation range.",
+  "systemStat": {
+   "weapons": "attack",
+   "engines": "speed",
+   "shields": "resistance",
+   "armor": "health",
+   "navigation": "range"
+  }
+ },
+ "craft": {
+  "_doc": "Strike-craft behaviour from the ship details. Fixed: the drone split into five sharing health and attack; the stealth fighter seen at half the usual distance; the bomber's 10% speed boost for 2 to 3 seconds after a kill (2.5 s at Standard, scaled with the battle clock), not stacking. Proposed: the stealth fighter needs a longer lock before firing, which interceptors, twice as fast, exploit by closing first.",
+  "droneSplit": 5,
+  "stealthDetectShare": 0.5,
+  "stealthLockHours": 1.5,
+  "bomberBoost": 0.1,
+  "bomberBoostSeconds": 2.5
+ },
+ "counters": {
+  "_doc": "Damage multipliers that settle the counter circle (spec: Counters). Bombers beat swarm drones and interceptors beat stealth fighters (fixed); the rest are proposed. Each is tested in an equal-cost battle. Proposed: a bomber's hit on swarm drones blasts on through the squad (damage beyond a kill carries to the next drone), and its payload ignores warship and station resistance (pierce 1). Defensive squads answer any enemy squad that has fired in the last two volleys, even beyond their leash. Interceptors are built to hunt stealth fighters: their sensors see them at the full detection range (reveals).",
+  "list": [
+   {
+    "attacker": "bomber",
+    "target": [
+     "swarm_drone"
+    ],
+    "mult": 2,
+    "blast": true
+   },
+   {
+    "attacker": "interceptor",
+    "target": [
+     "stealth_fighter"
+    ],
+    "mult": 3,
+    "reveals": true
+   },
+   {
+    "attacker": "fighter",
+    "target": [
+     "interceptor"
+    ],
+    "mult": 1.5
+   },
+   {
+    "attacker": "stealth_fighter",
+    "target": [
+     "fighter"
+    ],
+    "mult": 2
+   },
+   {
+    "attacker": "bomber",
+    "target": [
+     "@warship",
+     "@station"
+    ],
+    "mult": 4,
+    "pierce": 1
+   }
+  ]
+ },
+ "pointDefense": {
+  "_doc": "Corvettes and frigates beat massed strike craft with overlapping fire (proposed counter): extra shots per volley against spacecraft only, at this share of their attack.",
+  "shots": {
+   "corvette": 12,
+   "frigate": 16
+  },
+  "attackShare": 0.1
+ },
+ "carriers": {
+  "_doc": "Carried wings launch in battle (spec). Proposed: one squad of craft launches per carrier step, the first at once; docked craft are lost with their carrier.",
+  "launchHours": 0.25
+ },
+ "stances": {
+  "_doc": "Stances from the controls table. Proposed behaviour: aggressive chases any target; defensive engages within a leash of its start and starts battles where it stands; hold fire never shoots and holds position; evade keeps away and leaves the battle when it can. Recon ships default to evade.",
+  "default": "defensive",
+  "reconDefault": "evade",
+  "defensiveLeashBU": 12,
+  "evadeLeaveHours": 2
+ },
+ "hiddenBonus": {
+  "_doc": "Spec: starts at 5% and grows to at most 25% on the ships in the formation, how long they hold it and how well it does in kills; losing a ship sets it back; it lasts one battle. Proposed: the three count equally: the share of the formation still alive, the share of the battle it has held the formation, and kills toward 10. Proposed effects: corvette, destroyer and cruiser rush raise damage; frigate and cruiser artillery raise range; battleship raises defense; carrier raises its craft's damage; dreadnought raises damage and defense. Escort and proximity distances are proposed.",
+  "start": 0.05,
+  "max": 0.25,
+  "fullKills": 10,
+  "minHoldHours": 2,
+  "escortBU": 6,
+  "carrierLineShare": 1.5
+ }
+}

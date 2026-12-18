@@ -11,14 +11,15 @@
  * point within jump range, and the drive then recalibrates; inside a cluster they make short
  * jumps with a short recalibration. Strike craft without a carrier hop one front per order.
  */
-import type { BalanceData, FactionId, MapData, UnitsData } from '../data/types';
+import type { BalanceData, CombatData, FactionId, MapData, Stance, StatKey, UnitDef, UnitsData } from '../data/types';
+import { Battle, type BattleHost } from './battle';
 import type { GameMap, StarSystem } from './mapTypes';
 import type { FogOfWar, SensorSource } from './fog';
 import { HOME_OF } from './fog';
 import { nearestSystem } from './clusters';
 import { fleetMarkers, type Marker } from './markers';
 import { UnitStore, UnitTypes } from './units';
-import { dist, norm, sub, type Vec3 } from './vec';
+import { dist, norm, scale, sub, type Vec3 } from './vec';
 import { cumulative, nearestOnPath, pointAlong, subPath } from './lanePaths';
 
 export interface Place {
@@ -75,6 +76,11 @@ export interface Fleet {
   jumpUsed: number;
   /** Hours up to which this fleet has been stepped. */
   time: number;
+  stance: Stance;
+  /** The battle this fleet is fighting, if any. */
+  battle: number | null;
+  /** The place it last left: where an evading fleet falls back to. */
+  cameFrom: Place | null;
   heading: Vec3;
 }
 
@@ -83,6 +89,10 @@ export interface ForcesEvent {
   side: FactionId;
   fleet: number;
   text: string;
+  /** The battle this report is about, if any. */
+  battle?: number;
+  /** An alert: a battle has begun involving this side. */
+  alert?: boolean;
 }
 
 export type OrderResult = { ok: true } | { ok: false; reason: string };
@@ -90,7 +100,7 @@ export type OrderResult = { ok: true } | { ok: false; reason: string };
 const NEBULA_TYPES = new Set(['nebula', 'nebula_debris']);
 export const ENEMY: Record<FactionId, FactionId> = { rajian: 'helian', helian: 'rajian' };
 
-export class Forces {
+export class Forces implements BattleHost {
   readonly types: UnitTypes;
   readonly stores: Record<FactionId, UnitStore> = { rajian: new UnitStore(), helian: new UnitStore() };
   readonly fleets: Fleet[] = [];
@@ -101,6 +111,10 @@ export class Forces {
   /** Fronts that have been inside a surveying ship's view, per side (Rajian warp designation points). */
   readonly surveyed: Record<FactionId, Set<string>> = { rajian: new Set(), helian: new Set() };
   readonly events: ForcesEvent[] = [];
+  readonly battles: Battle[] = [];
+  private nextBattle = 1;
+  /** Battles that ended, newest last, for reports (the last 50). */
+  readonly finished: { battle: Battle; endedAt: number }[] = [];
   now = 0;
   /** Campaign phase for travel rates. Phases arrive with the campaign (milestone 10); until then Phase 1. */
   phase = 1;
@@ -124,6 +138,7 @@ export class Forces {
     readonly startYear: number,
     /** Hours in a calendar cycle (Rajian recalibrations are counted in cycles). */
     readonly hoursPerCycle: number,
+    readonly combat: CombatData,
   ) {
     this.types = new UnitTypes(units);
     this.warshipYear = Math.min(...units.units.filter((u) => u.category === 'warship').map((u) => u.firstYear ?? Infinity));
@@ -173,6 +188,9 @@ export class Forces {
       driveReadyAt: this.now,
       jumpUsed: 0,
       time: this.now,
+      stance: this.combat.stances.default,
+      battle: null,
+      cameFrom: null,
       heading: [1, 0, 0],
     };
     this.fleets.push(fleet);
@@ -182,7 +200,8 @@ export class Forces {
 
   addUnits(fleet: Fleet, type: number, n: number, version = 1, group = 0): void {
     const store = this.stores[fleet.side];
-    for (let i = 0; i < n; i++) store.add(type, version, this.types.baseHealth(type), fleet.id, group);
+    const health = this.stat(type, version, 'health');
+    for (let i = 0; i < n; i++) store.add(type, version, health, fleet.id, group);
     if (group) {
       const g = fleet.groups.get(group) ?? new Map<number, number>();
       g.set(type, (g.get(type) ?? 0) + n);
@@ -496,6 +515,10 @@ export class Forces {
   }
 
   issue(fleet: Fleet, order: Order, queue = false): OrderResult {
+    if (fleet.battle !== null && !queue) {
+      const can = this.canRetreat(fleet);
+      if (!can.ok) return can;
+    }
     if (fleet.orders.some((o) => o.kind === 'patrol') && queue) return { ok: false, reason: 'A patrol never ends; give a new order instead of queueing.' };
     const from = queue ? this.endOfQueue(fleet) : this.planStart(fleet);
     const full: Order = order.kind === 'patrol' ? { ...order, origin: order.origin ?? from } : order;
@@ -513,6 +536,7 @@ export class Forces {
       if (fleet.orders.length === 1) fleet.legs = plan.legs;
     }
     fleet.holding = false;
+    if (fleet.battle !== null && !queue) this.leaveBattle(fleet, `${fleet.name} withdraws from battle.`);
     return { ok: true };
   }
 
@@ -643,12 +667,17 @@ export class Forces {
   /** Advance every fleet to `hours`. */
   advance(hours: number): void {
     if (hours < this.now) return;
-    for (const fleet of this.fleets) this.stepFleet(fleet, hours);
+    for (const fleet of this.fleets.slice()) this.stepFleet(fleet, hours);
+    this.stepBattles(hours);
     this.now = hours;
     this.refreshSurvey();
   }
 
   private stepFleet(fleet: Fleet, until: number): void {
+    if (fleet.battle !== null) {
+      fleet.time = Math.max(fleet.time, until);
+      return;
+    }
     for (let guard = 0; guard < 1000; guard++) {
       const t = fleet.transit;
       if (t) {
@@ -657,6 +686,7 @@ export class Forces {
         fleet.at = t.to;
         fleet.time = t.arrive;
         this.markExplored(fleet, t.to);
+        if (this.contact(fleet)) break;
         continue;
       }
       if (fleet.legs.length === 0) {
@@ -695,6 +725,7 @@ export class Forces {
         }
         fleet.legs.shift();
         fleet.heading = norm(sub(this.placePos(leg.to), this.placePos(fleet.at)));
+        fleet.cameFrom = fleet.at;
         fleet.at = leg.to;
         fleet.time = at;
         fleet.jumpUsed += d;
@@ -706,6 +737,7 @@ export class Forces {
         } else fleet.driveReadyAt = at;
         this.energySpent[fleet.side] += leg.kind === 'fold' ? r.foldEnergy : r.clusterJumpEnergy;
         this.markExplored(fleet, leg.to);
+        if (this.contact(fleet)) break;
         continue;
       }
       // Lane or cruise: departs now, arrives later.
@@ -728,6 +760,7 @@ export class Forces {
         this.energySpent[fleet.side] += h.clusterMoveEnergy;
       }
       fleet.heading = norm(sub(path[Math.min(2, path.length - 1)], path[0]));
+      fleet.cameFrom = fleet.at;
       fleet.transit = { kind: leg.kind, from: fleet.at, to: leg.to, depart: start, arrive: start + Math.max(1, Math.round(duration)), link, path, cum: cumulative(path) };
     }
     if (!fleet.transit && fleet.time < until) fleet.time = until;
@@ -750,8 +783,8 @@ export class Forces {
     return true;
   }
 
-  private log(fleet: Fleet, hours: number, text: string): void {
-    this.events.push({ hours, side: fleet.side, fleet: fleet.id, text });
+  private log(fleet: Fleet, hours: number, text: string, extra: { battle?: number; alert?: boolean } = {}): void {
+    this.events.push({ hours, side: fleet.side, fleet: fleet.id, text, ...extra });
     if (this.events.length > 200) this.events.splice(0, this.events.length - 200);
   }
 
@@ -777,6 +810,211 @@ export class Forces {
         if (dist(p, pos) <= r) this.surveyed[fleet.side].add(node);
       }
     }
+  }
+
+  // ───────────────────────────── combat ─────────────────────────────
+
+  def(type: number): UnitDef {
+    return this.types.def(type);
+  }
+
+  /** A stat at a version: each step from V1 raises every stat the ship may upgrade by 25% (spec). */
+  stat(type: number, version: number, stat: StatKey, split = false): number {
+    const d = this.types.def(type);
+    const base = d.stats[stat] ?? 0;
+    const map = this.combat.versions.systemStat;
+    const upgrades = d.upgradable.some((sys) => map[sys] === stat);
+    const v = upgrades ? base * (1 + this.units.versionStep * (Math.max(1, Math.min(version, this.units.versions)) - 1)) : base;
+    return split && stat === 'attack' ? v / this.combat.craft.droneSplit : v;
+  }
+
+  record(side: FactionId, i: number) {
+    const st = this.stores[side];
+    return { type: st.type[i], version: st.version[i], health: st.health[i], split: st.split[i] === 1, alive: st.isAlive(i) };
+  }
+
+  setHealth(side: FactionId, i: number, h: number): void {
+    this.stores[side].health[i] = h;
+  }
+
+  kill(side: FactionId, fleetId: number, i: number): void {
+    const st = this.stores[side];
+    if (!st.isAlive(i)) return;
+    const fleet = this.fleet(fleetId);
+    const type = st.type[i], group = st.group[i];
+    st.remove(i);
+    if (!fleet) return;
+    fleet.counts[type]--;
+    if (group) {
+      const g = fleet.groups.get(group);
+      if (g) {
+        g.set(type, (g.get(type) ?? 1) - 1);
+        if ((g.get(type) ?? 0) <= 0) g.delete(type);
+        if (g.size === 0) fleet.groups.delete(group);
+      }
+    }
+  }
+
+  splitDrone(side: FactionId, fleetId: number, i: number, parts: number): number[] {
+    const st = this.stores[side];
+    const fleet = this.fleet(fleetId)!;
+    const share = st.health[i] / parts;
+    st.health[i] = share;
+    st.split[i] = 1;
+    const out: number[] = [];
+    for (let k = 1; k < parts; k++) {
+      const j = st.add(st.type[i], st.version[i], share, fleetId, st.group[i]);
+      st.split[j] = 1;
+      out.push(j);
+    }
+    fleet.counts[st.type[i]] += parts - 1;
+    if (st.group[i]) {
+      const g = fleet.groups.get(st.group[i])!;
+      g.set(st.type[i], (g.get(st.type[i]) ?? 0) + parts - 1);
+    }
+    return out;
+  }
+
+  battle(id: number | null): Battle | undefined {
+    return id === null ? undefined : this.battles.find((b) => b.id === id);
+  }
+
+  battleAt(node: string, sys: number): Battle | undefined {
+    return this.battles.find((b) => !b.outcome && b.node === node && b.sys === sys);
+  }
+
+  /** Squads for a fleet: one per marker, each holding the unit records it stands for. */
+  squadsFor(fleet: Fleet): { type: number; group: number; units: number[] }[] {
+    const st = this.stores[fleet.side];
+    const pool = new Map<number, number[]>();
+    for (const i of st.unitsOf(fleet.id)) pool.set(st.type[i], [...(pool.get(st.type[i]) ?? []), i]);
+    const out: { type: number; group: number; units: number[] }[] = [];
+    const markers = this.markers(fleet);
+    // Hand-made groups first, then the loose stacks from what is left of each type.
+    // A hand-made group fights as one squad, however many markers draw it.
+    for (const m of markers.filter((x) => x.group)) {
+      const list = pool.get(m.type) ?? [];
+      const mine = list.filter((i) => st.group[i] === m.group).slice(0, m.count);
+      pool.set(m.type, list.filter((i) => !mine.includes(i)));
+      const same = out.find((q) => q.group === m.group && q.type === m.type);
+      if (same) same.units.push(...mine);
+      else out.push({ type: m.type, group: m.group, units: mine });
+    }
+    for (const m of markers.filter((x) => !x.group)) {
+      const list = pool.get(m.type) ?? [];
+      out.push({ type: m.type, group: 0, units: list.splice(0, m.count) });
+    }
+    // Anything the markers did not cover (rounding) joins the last squad of its type.
+    for (const [type, rest] of pool) if (rest.length) {
+      const last = [...out].reverse().find((q) => q.type === type);
+      if (last) last.units.push(...rest);
+      else out.push({ type, group: 0, units: rest });
+    }
+    return out.filter((q) => q.units.length);
+  }
+
+  /** Does this fleet start fights where it meets the enemy? */
+  private fights(fleet: Fleet, passing: boolean): boolean {
+    if (fleet.orders[0]?.kind === 'attackMove') return true;
+    if (fleet.stance === 'aggressive') return true;
+    return fleet.stance === 'defensive' && !passing && this.has(fleet, (t) => (this.types.def(t).stats.attack ?? 0) > 0);
+  }
+
+  /**
+   * A fleet arrives somewhere: an existing battle there takes it in; otherwise a battle starts when
+   * enemy fleets are present and either side is ready to fight (attack-move, aggressive, or
+   * defensive while not merely passing through). Returns true if the fleet is now in battle.
+   */
+  private contact(fleet: Fleet): boolean {
+    const here = fleet.at;
+    const existing = this.battleAt(here.node, here.sys);
+    if (existing) {
+      this.joinBattle(existing, fleet, true);
+      return true;
+    }
+    const enemies = this.fleets.filter(
+      (o) => o.side !== fleet.side && !o.transit && o.battle === null && o.at.node === here.node && o.at.sys === here.sys && this.size(o) > 0,
+    );
+    if (!enemies.length || this.size(fleet) === 0) return false;
+    const passing = fleet.legs.length > 0;
+    if (!this.fights(fleet, passing) && !enemies.some((e) => this.fights(e, e.legs.length > 0))) return false;
+    const b = new Battle(this.nextBattle++, this, here.node, here.sys, fleet.time);
+    this.battles.push(b);
+    // Those already here hold the centre; the newcomer deploys along its approach.
+    for (const e of enemies) this.joinBattle(b, e, false);
+    for (const f of this.fleets)
+      if (f !== fleet && f.side === fleet.side && !f.transit && f.battle === null && f.at.node === here.node && f.at.sys === here.sys && this.size(f) > 0) this.joinBattle(b, f, false);
+    this.joinBattle(b, fleet, true);
+    this.log(fleet, fleet.time, `Battle at ${this.placeName(here)}: ${fleet.name} meets ${enemies.length === 1 ? 'an enemy fleet' : `${enemies.length} enemy fleets`}.`, { battle: b.id, alert: true });
+    this.log(enemies[0], fleet.time, `Battle at ${this.placeName(here)}: ${enemies.map((e) => e.name).join(', ')} under attack.`, { battle: b.id, alert: true });
+    return true;
+  }
+
+  private joinBattle(b: Battle, fleet: Fleet, arriving: boolean): void {
+    fleet.battle = b.id;
+    const from = arriving ? scale(fleet.heading, -1) : null;
+    b.join({ id: fleet.id, side: fleet.side, stance: fleet.stance, attacking: arriving }, this.squadsFor(fleet), from, !this.isUncarried(fleet));
+  }
+
+  /** Spec: Rajians cannot retreat while recalibrating. */
+  canRetreat(fleet: Fleet): OrderResult {
+    if (fleet.side === 'rajian' && this.recalibrating(fleet)) return { ok: false, reason: 'Cannot retreat while the warp core recalibrates.' };
+    return { ok: true };
+  }
+
+  private leaveBattle(fleet: Fleet, text: string): void {
+    const b = this.battle(fleet.battle);
+    if (b) b.withdraw(fleet.id);
+    fleet.battle = null;
+    this.log(fleet, this.now, text);
+  }
+
+  setStance(fleet: Fleet, stance: Stance): void {
+    fleet.stance = stance;
+    this.battle(fleet.battle)?.setStance(fleet.id, stance);
+  }
+
+  /** Step every battle up to world hour `hours`, then settle withdrawals and endings. */
+  private stepBattles(hours: number): void {
+    for (const b of this.battles.slice()) {
+      if (b.outcome) continue;
+      const at = b.startedAt + b.time;
+      if (hours > at) b.advance(hours - at);
+      // Evading fleets slip away once they have kept clear long enough, if their drive allows.
+      for (const bf of b.fleets.values()) {
+        if (bf.left || !b.evadeReady(bf.id)) continue;
+        const fleet = this.fleet(bf.id);
+        if (!fleet || !this.canRetreat(fleet).ok) continue;
+        const back = fleet.cameFrom && !(fleet.cameFrom.node === fleet.at.node && fleet.cameFrom.sys === fleet.at.sys) ? fleet.cameFrom : null;
+        fleet.battle = null;
+        b.withdraw(fleet.id);
+        this.log(fleet, b.startedAt + b.time, `${fleet.name} evades the battle at ${this.placeName(fleet.at)}.`);
+        if (back && fleet.orders.length === 0) this.issue(fleet, { kind: 'move', target: back });
+      }
+      if (b.outcome) this.endBattle(b);
+    }
+  }
+
+  private endBattle(b: Battle): void {
+    const end = b.startedAt + b.time;
+    const o = b.outcome!;
+    const names = (side: FactionId) => [...b.fleets.values()].filter((f) => f.side === side).map((f) => this.fleet(f.id)?.name ?? `fleet ${f.id}`);
+    const text =
+      o.reason === 'stalemate'
+        ? `Battle at ${this.placeName({ node: b.node, sys: b.sys })} ends in a stalemate.`
+        : `Battle at ${this.placeName({ node: b.node, sys: b.sys })}: ${o.winner === 'rajian' ? 'Rajian' : 'Helian'} victory. Losses: Rajian ${b.losses.rajian.toLocaleString('en-US')}, Helian ${b.losses.helian.toLocaleString('en-US')}.`;
+    for (const bf of b.fleets.values()) {
+      const fleet = this.fleet(bf.id);
+      if (!fleet) continue;
+      if (fleet.battle === b.id) fleet.battle = null;
+      fleet.time = Math.max(fleet.time, end);
+    }
+    for (const side of ['rajian', 'helian'] as FactionId[]) if (names(side).length) this.events.push({ hours: end, side, fleet: [...b.fleets.values()].find((f) => f.side === side)!.id, text, battle: b.id });
+    // Fleets that lost every ship are gone.
+    for (let i = this.fleets.length - 1; i >= 0; i--) if (this.size(this.fleets[i]) === 0 && b.fleets.has(this.fleets[i].id)) this.fleets.splice(i, 1);
+    this.battles.splice(this.battles.indexOf(b), 1);
+    this.finished.push({ battle: b, endedAt: end });
+    if (this.finished.length > 50) this.finished.shift();
   }
 
   // ───────────────────────────── sensors and communications ─────────────────────────────

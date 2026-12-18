@@ -235,3 +235,30 @@ export interface CalendarData {
   lengths: CampaignLength[];
   defaultLength: string;
 }
+
+export type Stance = 'aggressive' | 'defensive' | 'holdFire' | 'evade';
+
+export interface CombatData {
+  space: { rangeBU: number; speedBUPerHour: number; deployBU: number; detectBU: number; spreadBU: number };
+  cadence: { volleyHours: number; stepHours: number; lockHours: number; idleEndHours: number; maxHours: number };
+  damage: { minShare: number };
+  versions: { systemStat: Record<string, StatKey> };
+  craft: { droneSplit: number; stealthDetectShare: number; stealthLockHours: number; bomberBoost: number; bomberBoostSeconds: number };
+  counters: {
+    list: {
+      attacker: string;
+      target: string[];
+      mult: number;
+      /** Share of the target's resistance the hit ignores (0–1). */
+      pierce?: number;
+      /** Damage beyond a kill carries on to the next ship of the same squad. */
+      blast?: boolean;
+      /** The attacker sees these targets at full detection range, stealth or not. */
+      reveals?: boolean;
+    }[];
+  };
+  pointDefense: { shots: Record<string, number>; attackShare: number };
+  carriers: { launchHours: number };
+  stances: { default: Stance; reconDefault: Stance; defensiveLeashBU: number; evadeLeaveHours: number };
+  hiddenBonus: { start: number; max: number; fullKills: number; minHoldHours: number; escortBU: number; carrierLineShare: number };
+}

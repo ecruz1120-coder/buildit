@@ -41,6 +41,8 @@ export class UnitStore {
   fleet: Uint16Array;
   /** Hand-made group inside the fleet; 0 = none. */
   group: Uint16Array;
+  /** 1 for a swarm drone that has split (it carries a fifth of the attack). */
+  split: Uint8Array;
   private free: number[] = [];
   private top = 0;
   alive = 0;
@@ -51,6 +53,7 @@ export class UnitStore {
     this.health = new Float32Array(capacity);
     this.fleet = new Uint16Array(capacity).fill(NO_FLEET);
     this.group = new Uint16Array(capacity);
+    this.split = new Uint8Array(capacity);
   }
 
   get capacity(): number {
@@ -64,6 +67,7 @@ export class UnitStore {
     const h = new Float32Array(n); h.set(this.health); this.health = h;
     const f = new Uint16Array(n).fill(NO_FLEET); f.set(this.fleet); this.fleet = f;
     const g = new Uint16Array(n); g.set(this.group); this.group = g;
+    const sp = new Uint8Array(n); sp.set(this.split); this.split = sp;
   }
 
   add(type: number, version: number, health: number, fleet: number, group = 0): number {
@@ -77,6 +81,7 @@ export class UnitStore {
     this.health[i] = health;
     this.fleet[i] = fleet;
     this.group[i] = group;
+    this.split[i] = 0;
     this.alive++;
     return i;
   }

@@ -225,3 +225,34 @@ button, input, select { font: inherit; color: inherit; }
 .label.system.role-station .role { color: #9cc4ff; }
 .label.system.role-listening .role { color: #e6c27a; }
 .label.system.entry .name::before { content: '⇌ '; color: #9fe3ff; }
+
+/* ── battles ───────────────────────────── */
+.label.battle-mark .name { color: #ff8a5c; font-size: 12px; letter-spacing: 0.14em; }
+.label.battle-mark .sub { display: block; color: #ffb59a; }
+.event-log .item.alert { border-left: 2px solid #ff6a3d; padding-left: 8px; color: #ffd9cb; }
+.event-log .item { cursor: pointer; }
+.btn.mini { padding: 1px 7px; font-size: 10.5px; margin-left: 4px; border-color: #ff6a3d; color: #ffd0bd; }
+.fleet-panel .stance-now { margin-left: auto; align-self: center; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+.command-card .buttons.stances { margin-top: 6px; }
+.command-card .buttons.stances .btn { font-size: 11px; padding: 4px 8px; }
+
+.battle-view { position: absolute; top: 58px; left: 0; right: 0; bottom: 0; z-index: 30; background: #03050c; }
+.battle-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+.battle-top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; padding: 10px 16px; }
+.battle-top .k, .battle-top .side .k { display: block; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-dim); }
+.battle-top .v { font-size: 17px; font-weight: 600; letter-spacing: 0.06em; }
+.battle-top .sub { font-size: 11px; color: var(--ink-faint); }
+.battle-top .strength { display: flex; align-items: center; gap: 14px; }
+.battle-top .side { display: flex; flex-direction: column; align-items: center; min-width: 82px; }
+.battle-top .side.rajian .v { color: var(--rajian); }
+.battle-top .side.helian .v { color: var(--helian); }
+.battle-top .vs { color: var(--ink-faint); font-size: 12px; letter-spacing: 0.2em; }
+.battle-bottom { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; min-width: 560px; }
+.battle-bottom .sel { font-size: 13px; color: var(--ink); }
+.battle-bottom .stances { display: flex; gap: 6px; }
+.battle-bottom .hint { font-size: 10.5px; color: var(--ink-faint); }
+.battle-bottom kbd, .command-card kbd { margin-left: 6px; font-family: var(--mono); font-size: 10px; color: var(--ink-faint); }
+.battle-end { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); padding: 24px 34px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.battle-end .title { font-size: 34px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; }
+.battle-end .title.good { color: #9ff0a8; }
+.battle-end .title.bad { color: #ff8a7a; }

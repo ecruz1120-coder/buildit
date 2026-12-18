@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE_DATA, CALENDAR_DATA, MAP_DATA, UNITS_DATA } from '../src/data/load';
+import { BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, MAP_DATA, UNITS_DATA } from '../src/data/load';
 import { Calendar } from '../src/sim/calendar';
 import { initialFog, updateFog } from '../src/sim/fog';
 import { Forces, type Fleet } from '../src/sim/forces';
@@ -18,7 +18,7 @@ const mv = BALANCE_DATA.movement;
 function setup(seed = 'forces-a', startYear = 2210) {
   const map = generateMap(seed, MAP_DATA);
   const fog = initialFog(map, MAP_DATA);
-  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, Y, fog, startYear, C);
+  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, Y, fog, startYear, C, COMBAT_DATA);
   forces.spawnStartForces();
   const refog = () => {
     for (const side of ['rajian', 'helian'] as FactionId[]) updateFog(fog, map, MAP_DATA, side, forces.sensorSources(side));
