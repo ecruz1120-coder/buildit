@@ -16,7 +16,7 @@ The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the tec
 | Campaign-length cost and output scaling, in one place | `src/sim/scaling.ts` |
 | Fog of war: unknown, surveyed and visible per front per side | `src/sim/fog.ts` |
 | 3D theater: fronts at height with drop lines, reference plane, lanes, spurs, the Void Rift, gas-cloud boundary, starfield, homeworlds and home territory, volumetric fog | `src/render/*` |
-| RTS camera: arrow-key and edge pan, wheel zoom to cursor, middle-drag orbit and tilt | `src/render/cameraRig.ts` |
+| RTS camera: right-drag, arrow-key and edge pan, wheel zoom to cursor, middle-drag orbit and tilt | `src/render/cameraRig.ts` |
 | Front selection and data panel, top bar with date and speeds, debug panel, start screen | `src/ui/*` |
 
 The simulation (`src/sim`) never imports the renderer and runs headless under the tests.
@@ -39,7 +39,7 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Action | Input |
 | --- | --- |
 | Select a front or homeworld | Left click |
-| Pan | Arrow keys or the screen edge |
+| Pan | Right drag, arrow keys, or the screen edge |
 | Zoom | Mouse wheel (zooms toward the cursor) |
 | Orbit and tilt | Middle drag, or Alt + left drag; Q and E turn |
 | Pause | Tab (the Pause key also works) or the II button |
@@ -74,6 +74,7 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 
 - Arrow keys pan the camera; WASD stays free for unit orders (A attack-move, S stop). This replaces the spec's "WASD or edge scroll".
 - Tab pauses and resumes.
+- Right-drag pans the camera (the map stays under the cursor). A right-click without dragging is left for move and attack orders from milestone 2.
 - Fronts with proper names keep their type; numbered working names draw a new type each playthrough (confirmed).
 
 ## Open questions for the designer

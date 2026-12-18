@@ -11,7 +11,7 @@ export interface CameraLimits {
 }
 
 /**
- * Strategy-game camera (spec: Controls → Camera). arrow keys or screen-edge scroll pan, the mouse wheel
+ * Strategy-game camera (spec: Controls → Camera). arrow keys, right-drag or screen-edge scroll pan, the mouse wheel
  * zooms toward the cursor, middle-drag orbits and tilts. Motion is damped so it glides.
  */
 export class CameraRig {
@@ -22,6 +22,13 @@ export class CameraRig {
   private goal = { target: new Vector3(), yaw: 0.6, pitch: 0.7, distance: 9000 };
   private keys = new Set<string>();
   private dragging = false;
+  /** Right button held: a drag pans; a click without movement is left for orders. */
+  private rightDown = false;
+  private rightStart = new Vector2();
+  /** True while the current right-button press has turned into a pan. */
+  panning = false;
+  /** Set when a right-button press ended as a pan, so a later right-click order can ignore it. */
+  lastRightWasPan = false;
   private lastPointer = new Vector2();
   private pointer = new Vector2(-1, -1);
   private pointerInside = false;
@@ -37,6 +44,7 @@ export class CameraRig {
     dom.addEventListener('pointerleave', () => (this.pointerInside = false));
     dom.addEventListener('pointerenter', () => (this.pointerInside = true));
     dom.addEventListener('auxclick', (e) => e.preventDefault());
+    dom.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', this.onKey);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', () => this.keys.clear());
@@ -76,13 +84,31 @@ export class CameraRig {
       this.dragging = true;
       this.lastPointer.set(e.clientX, e.clientY);
       e.preventDefault();
+    } else if (e.button === 2) {
+      this.rightDown = true;
+      this.panning = false;
+      this.rightStart.set(e.clientX, e.clientY);
+      this.lastPointer.set(e.clientX, e.clientY);
+      e.preventDefault();
     }
   };
-  private onUp = () => {
+  private onUp = (e: PointerEvent) => {
     this.dragging = false;
+    if (e.button === 2 && this.rightDown) {
+      this.lastRightWasPan = this.panning;
+      this.rightDown = false;
+      this.panning = false;
+    }
   };
   private onMove = (e: PointerEvent) => {
     this.pointer.set(e.clientX, e.clientY);
+    if (this.rightDown) {
+      // A few pixels of slack so a plain right-click is never mistaken for a pan.
+      if (!this.panning && this.rightStart.distanceTo(this.pointer) > 5) this.panning = true;
+      if (this.panning) this.grabPan(this.lastPointer.x, this.lastPointer.y, e.clientX, e.clientY);
+      this.lastPointer.set(e.clientX, e.clientY);
+      return;
+    }
     if (!this.dragging) return;
     const dx = e.clientX - this.lastPointer.x;
     const dy = e.clientY - this.lastPointer.y;
@@ -111,6 +137,25 @@ export class CameraRig {
     this.keys.delete(e.code);
   };
 
+  /**
+   * Right-drag pan: the point of the map under the cursor stays under the cursor, measured on the
+   * horizontal plane at the look-at height. Grazing views fall back to a screen-scaled pan.
+   */
+  private grabPan(x0: number, y0: number, x1: number, y1: number): void {
+    const a = this.groundUnderCursor(x0, y0);
+    const b = this.groundUnderCursor(x1, y1);
+    const limit = this.goal.distance * 0.5;
+    if (a && b && a.distanceTo(b) < limit) {
+      this.goal.target.add(a.sub(b).setY(0));
+      return;
+    }
+    const h = this.dom.clientHeight || 1;
+    const perPx = (2 * this.goal.distance * Math.tan((this.camera.fov * Math.PI) / 360)) / h;
+    const fwd = new Vector3(-Math.sin(this.goal.yaw), 0, -Math.cos(this.goal.yaw));
+    const right = new Vector3(Math.cos(this.goal.yaw), 0, -Math.sin(this.goal.yaw));
+    this.goal.target.addScaledVector(right, -(x1 - x0) * perPx).addScaledVector(fwd, (y1 - y0) * perPx);
+  }
+
   private groundUnderCursor(x: number, y: number): Vector3 | null {
     const rect = this.dom.getBoundingClientRect();
     const ndc = new Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
@@ -134,7 +179,7 @@ export class CameraRig {
       if (this.keys.has('ArrowDown')) move.sub(fwd);
       if (this.keys.has('ArrowRight')) move.add(right);
       if (this.keys.has('ArrowLeft')) move.sub(right);
-      if (this.edgeScroll && this.pointerInside && !this.dragging) {
+      if (this.edgeScroll && this.pointerInside && !this.dragging && !this.rightDown) {
         const rect = this.dom.getBoundingClientRect();
         const m = 10;
         if (this.pointer.x <= rect.left + m) move.sub(right);

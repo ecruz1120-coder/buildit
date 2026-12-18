@@ -236,7 +236,7 @@ export function helpOverlay(onClose: () => void): HTMLElement {
         <h3>Controls</h3>
         <table>
           <tr><td>Select a front or homeworld</td><td><kbd>Left click</kbd></td></tr>
-          <tr><td>Pan</td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> or screen edge</td></tr>
+          <tr><td>Pan</td><td><kbd>Right drag</kbd>, <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> or screen edge</td></tr>
           <tr><td>Zoom</td><td><kbd>Mouse wheel</kbd></td></tr>
           <tr><td>Orbit and tilt</td><td><kbd>Middle drag</kbd> or <kbd>Alt</kbd>+<kbd>Left drag</kbd>, <kbd>Q</kbd><kbd>E</kbd> to turn</td></tr>
           <tr><td>Pause</td><td><kbd>Tab</kbd> or the <kbd>II</kbd> button</td></tr>

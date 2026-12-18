@@ -79,6 +79,25 @@ const { chromium } = require('playwright');
   };
   if (!(await panned('ArrowRight'))) failures.push('ArrowRight did not pan');
   if (await panned('KeyD')) failures.push('D still pans');
+  // Right-drag pans; a right-click without movement does not.
+  const target = () => page.evaluate(() => window.fleetWars.theater.rig.target.toArray());
+  const moved = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])) > 1;
+  await page.waitForTimeout(2000);
+  let before = await target();
+  await page.mouse.move(640, 360);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(600);
+  if (moved(before, await target())) failures.push('a plain right-click panned');
+  before = await target();
+  await page.mouse.move(640, 360);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(520, 300, { steps: 8 });
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(600);
+  if (!moved(before, await target())) failures.push('right-drag did not pan');
+  if (!(await page.evaluate(() => window.fleetWars.theater.rig.lastRightWasPan))) failures.push('right-drag not flagged as a pan');
+
   await page.keyboard.press('Tab');
   if (!(await page.evaluate(() => window.fleetWars.session.clock.paused))) failures.push('Tab did not pause');
   await page.keyboard.press('Tab');
