@@ -1,3 +1,4 @@
+import './fonts';
 import './style.css';
 import { CALENDAR_DATA, MAP_DATA } from './data/load';
 import type { CampaignLength, FactionId } from './data/types';
@@ -141,5 +142,25 @@ requestAnimationFrame(loop);
     launch(seed, CALENDAR_DATA.lengths.find((l) => l.id === lengthId)!, faction),
 };
 
-const urlSeed = new URLSearchParams(location.search).get('seed');
-showStart(urlSeed ?? randomSeedString());
+// Keep the running campaign across a page reload when the host supports it (claude.ai artifacts).
+interface Saved {
+  seed?: string;
+  faction?: FactionId;
+  length?: string;
+  hours?: number;
+}
+const hot = (window as unknown as { claude?: { hot?: { snapshot(f: () => Saved): void; ready(f: (d: Saved) => void): void; data?: Saved } } }).claude?.hot;
+hot?.snapshot(() => (session ? { seed: session.map.seed, faction: session.faction, length: session.clock.length.id, hours: session.clock.hours } : {}));
+
+function boot(saved: Saved = {}): void {
+  const length = CALENDAR_DATA.lengths.find((l) => l.id === saved.length);
+  if (saved.seed && saved.faction && length) {
+    launch(saved.seed, length, saved.faction);
+    if (session && typeof saved.hours === 'number') session.clock.hours = saved.hours;
+    return;
+  }
+  const urlSeed = new URLSearchParams(location.search).get('seed');
+  showStart(urlSeed ?? randomSeedString());
+}
+if (hot?.ready) hot.ready(boot);
+else boot(hot?.data ?? {});
