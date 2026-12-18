@@ -1,4 +1,4 @@
-import type { FactionId, FrontTypeId, LaneId, StarClass, Yields } from '../data/types';
+import type { FactionId, FrontTypeId, LaneId, StarClass, SystemRole, Yields } from '../data/types';
 import type { Vec3 } from './vec';
 
 export type HomeworldId = 'rajia' | 'helio' | 'kundal';
@@ -14,6 +14,7 @@ export interface StarSystem {
   pos: Vec3;
   /** The cluster's primary system, which carries the front's own name. */
   primary: boolean;
+  role: SystemRole;
 }
 
 export interface MapFront {
@@ -30,7 +31,9 @@ export interface MapFront {
   owner: FrontOwner;
   /** 0..100 */
   control: number;
+  /** Habitable worlds: the systems with role 'world'. */
   worlds: number;
+  /** Orbital station slots: one station-site system each. */
   stationSlots: number;
   /** Projected yield per in-world year at Standard length. */
   yields: Yields;

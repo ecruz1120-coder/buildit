@@ -11,10 +11,10 @@ import { nearestSystem } from '../src/sim/clusters';
 const Y = new Calendar(CALENDAR_DATA).hoursPerYear;
 const mv = BALANCE_DATA.movement;
 
-function setup(seed = 'forces-a') {
+function setup(seed = 'forces-a', startYear = 2210) {
   const map = generateMap(seed, MAP_DATA);
   const fog = initialFog(map, MAP_DATA);
-  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, Y, fog);
+  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, Y, fog, startYear);
   forces.spawnStartForces();
   const refog = () => {
     for (const side of ['rajian', 'helian'] as FactionId[]) updateFog(fog, map, MAP_DATA, side, forces.sensorSources(side));
@@ -149,8 +149,24 @@ describe('Rajian fold', () => {
     expect(res.legs.length).toBeGreaterThan(1);
   });
 
-  it('strike craft without a carrier hop one front per order; the recon ship travels freely', () => {
+  it('before warships exist, spacecraft jump and fly as they need', () => {
     const s = setup();
+    s.revealAll('rajian');
+    for (const f of s.map.fronts) s.forces.surveyed.rajian.add(f.id);
+    const f = s.fleet('rajian', first);
+    expect(s.forces.year()).toBeLessThan(s.forces.warshipYear);
+    expect(s.forces.carrierRuleActive('rajian')).toBe(false);
+    expect(s.forces.isUncarried(f)).toBe(false);
+    const far = s.map.fronts.find((x) => dist(x.pos, s.nodePos(f.at.node)) > 2 * mv.rajian.jumpRangeLy)!;
+    expect(s.forces.issue(f, { kind: 'move', target: { node: far.id, sys: 0 } }).ok).toBe(true);
+  });
+
+  it('the first warship year is the corvette year, 2303', () => {
+    expect(setup().forces.warshipYear).toBe(2303);
+  });
+
+  it('once warships exist, strike craft without a carrier hop one front per order; the recon ship travels freely', () => {
+    const s = setup('forces-a', 2303);
     s.revealAll('rajian');
     for (const f of s.map.fronts) s.forces.surveyed.rajian.add(f.id);
     const r = s.fleet('rajian', recon), f = s.fleet('rajian', first);
@@ -161,6 +177,23 @@ describe('Rajian fold', () => {
     expect(s.forces.issue(r, { kind: 'move', target: { node: far.id, sys: 0 } }).ok).toBe(true);
     const near = neighbour(s, f);
     expect(s.forces.issue(f, { kind: 'move', target: { node: near.id, sys: 0 } }).ok).toBe(true);
+  });
+
+  it('a side that fields a warship early starts the carrier rule for itself only', () => {
+    const s = setup();
+    const f = s.fleet('rajian', first);
+    s.forces.addUnits(s.forces.createFleet('rajian', 'Escort', f.at), s.forces.types.idx('corvette'), 1);
+    expect(s.forces.carrierRuleActive('rajian')).toBe(true);
+    expect(s.forces.carrierRuleActive('helian')).toBe(false);
+    expect(s.forces.isUncarried(f)).toBe(true);
+  });
+
+  it('the rule starts when the calendar reaches the warship year', () => {
+    const s = setup('forces-a', 2302);
+    expect(s.forces.carrierRuleActive('helian')).toBe(false);
+    s.forces.advance(Y);
+    expect(s.forces.year()).toBe(2303);
+    expect(s.forces.carrierRuleActive('helian')).toBe(true);
   });
 });
 
@@ -230,8 +263,15 @@ describe('Helian hyperlanes', () => {
     expect(s.forces.plan(r, r.at, { node: n2, sys: 0 }).ok).toBe(true);
   });
 
-  it('strike craft without a carrier hop one front per order', () => {
-    const s = setup();
+  it('once warships exist, strike craft without a carrier hop one front per order', () => {
+    const early = setup();
+    const g = early.fleet('helian', first);
+    const gl = early.map.lanes.find((l) => l.order.includes(g.at.node))!;
+    const gi = gl.order.indexOf(g.at.node);
+    early.revealAll('helian');
+    expect(early.forces.plan(g, g.at, { node: gl.order[gi + 2 * (gi === 8 ? -1 : 1)], sys: 0 }).ok).toBe(true);
+
+    const s = setup('forces-a', 2303);
     const f = s.fleet('helian', first);
     const lane = s.map.lanes.find((l) => l.order.includes(f.at.node))!;
     const i = lane.order.indexOf(f.at.node);

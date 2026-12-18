@@ -217,3 +217,10 @@ button, input, select { font: inherit; color: inherit; }
 
 .order-toast { top: auto; bottom: 230px; text-transform: none; letter-spacing: 0.02em; color: #ffcf9a; }
 .order-toast.good { color: var(--ink); }
+.label.system .role { opacity: 0.85; }
+.label.system.uncharted .role { display: none; }
+.label.system.role-world .name { color: #bfe8c4; }
+.label.system.role-world.uncharted .name { color: #7e889c; }
+.label.system.role-world .role { color: #8fd69a; }
+.label.system.role-station .role { color: #9cc4ff; }
+.label.system.role-listening .role { color: #e6c27a; }

@@ -109,7 +109,7 @@ describe('map generator: 1,000 seeds', () => {
     }
   });
 
-  it('fronts have 2 to 5 worlds; named fronts keep their type; unnamed ones vary', () => {
+  it('fronts have 3 to 5 habitable worlds; named fronts keep their type; unnamed ones vary', () => {
     const unnamedTypes = new Set<string>();
     for (const m of maps.slice(0, 200)) {
       for (const f of m.fronts) {

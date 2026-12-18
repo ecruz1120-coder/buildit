@@ -98,6 +98,8 @@ export class Forces {
   now = 0;
   /** Campaign phase for travel rates. Phases arrive with the campaign (milestone 10); until then Phase 1. */
   phase = 1;
+  /** The year the first warship hull (the corvette) enters service. */
+  readonly warshipYear: number;
   private nextId = 1;
   private nodeSystems = new Map<string, StarSystem[]>();
   private nodePos = new Map<string, Vec3>();
@@ -109,8 +111,11 @@ export class Forces {
     readonly balance: BalanceData,
     readonly hoursPerYear: number,
     readonly fog: FogOfWar,
+    /** Calendar year at hour 0 of the campaign. */
+    readonly startYear: number,
   ) {
     this.types = new UnitTypes(units);
+    this.warshipYear = Math.min(...units.units.filter((u) => u.category === 'warship').map((u) => u.firstYear ?? Infinity));
     for (const f of map.fronts) {
       this.nodeSystems.set(f.id, f.systems);
       this.nodePos.set(f.id, f.pos);
@@ -220,8 +225,25 @@ export class Forces {
     return fleet.counts.some((n, t) => n > 0 && pred(t));
   }
 
-  /** Strike craft without enough carrier space can only defend their front or hop to a neighbour. */
+  /** Calendar year at the current sim hour. */
+  year(): number {
+    return this.startYear + Math.floor(this.now / this.hoursPerYear);
+  }
+
+  /**
+   * Designer: until the empires have warships, spacecraft jump and fly as they need. The carrier rule
+   * starts for a side once warships exist: the first warship year arrives, or it fields a warship.
+   */
+  carrierRuleActive(side: FactionId): boolean {
+    if (this.year() >= this.warshipYear) return true;
+    for (const f of this.fleets.values())
+      if (f.side === side && this.has(f, (t) => this.types.def(t).category === 'warship')) return true;
+    return false;
+  }
+
+  /** Strike craft without enough carrier space can only defend their front or hop to a neighbour (once warships exist). */
   isUncarried(fleet: Fleet): boolean {
+    if (!this.carrierRuleActive(fleet.side)) return false;
     let craft = 0, space = 0;
     const byType = new Map<number, number>();
     fleet.counts.forEach((n, t) => {

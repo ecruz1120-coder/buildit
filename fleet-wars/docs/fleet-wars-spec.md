@@ -130,7 +130,7 @@ Rajia Prime is at (600, -6500, 0), Helio Prime at (4900, 0, -4800) and Kundal at
 - **Between fronts:** Helians ride the hyperlanes from front to front. Rajians fold.
 - **Inside a front:** Helians move between systems faster and never recalibrate. Rajians jump between systems and must recalibrate after each jump.
 
-**Each front stores:** owner, control percentage, 2 to 5 worlds, orbital station slots, yields, type, lane, key flag and what each side can currently see.
+**Each front stores:** owner, control percentage, 3 to 5 habitable worlds, orbital station slots, yields, type, lane, key flag and what each side can currently see.
 
 **Start state.** Each side holds its home territory and the gate front nearest it on each lane. The other 29 fronts are unexplored and mostly held by Astrovalents, and neither side knows where the enemy homeworld is.
 
@@ -345,7 +345,7 @@ Proposed make-up: 55% from worlds and stations weighted by population, 25% from 
 
 The economy grows by conquering and developing worlds, so the player has to expand the empire as well as push the military forward.
 
-**Worlds.** Each front is a star system with 2 to 5 worlds, a mix of planets and moons, plus orbital slots for stations. Most unowned worlds are held by Astrovalents and must be cleared first.
+**Worlds.** Each front is a cluster of star systems. 3 to 5 of them hold habitable worlds, ideal to colonize and expand into. The other systems hold space stations, listening posts and the like: one station site per orbital slot, listening-post sites at the cluster's edge, and resource systems for the rest. Most unowned worlds are held by Astrovalents and must be cleared first.
 
 **Taking a world**
 
@@ -395,7 +395,7 @@ The highest class per habitability grade is proposed.
 
 **Stations.** Space stations and outposts fill a system’s orbital slots: they hold any building from the Infrastructure lists that fits a station. Stations grow from S-1 small outposts of up to 5,000 people to S-5 mega stations of 50 million, gaining building slots as they grow (proposed: 1, 2, 4, 6 and 8). They are the main targets of raids.
 
-**Front control.** A side controls a front when it holds more of that system’s worlds and stations than anyone else and no enemy fleet contests it.
+**Front control.** A side controls a front when it holds more of that system’s worlds and stations than anyone else and no enemy fleet contests it. A side that owns 65% or more of a front’s worlds and stations claims the front.
 
 **Cost of growth.** Every colony and station adds upkeep in capital and energy and must be defended. Losing a colony costs its yield and lowers empire morale.
 
@@ -521,7 +521,7 @@ Fleets start small and fragile and grow each phase in size, toughness and killin
 
 Both empires climb the same ladder in the same order. Each hull must be researched, and nothing can be researched before its date.
 
-**Carrying strike craft.** Corvettes and frigates carry interceptors only. Destroyers and larger carry fighters, bombers and interceptors. Carried wings travel with their ship and launch in battle. Wings without a carrier are based at a station or world and can only defend that front or hop to a neighboring one. Recon, science and research ships travel on their own.
+**Carrying strike craft.** Corvettes and frigates carry interceptors only. Destroyers and larger carry fighters, bombers and interceptors. Carried wings travel with their ship and launch in battle. Wings without a carrier are based at a station or world and can only defend that front or hop to a neighboring one. This applies once warships exist: until then, spacecraft jump and fly as they need. Recon, science and research ships travel on their own.
 
 | Hull | Craft carried at V1 | Craft carried at V5 |
 | --- | --- | --- |
@@ -984,8 +984,8 @@ These items still need the designer’s decision. None blocks milestone 1.
 - [ ] **Reputation and influence.** Reputation is treated as a threshold and influence as a currency. Confirm the split.
 - [ ] **Astrovalent roster.** Ten species are drawn from the stories. Add, cut or re-rank them.
 - [ ] **Science and research ships.** Their upgrade dates are not set.
-- [ ] **Worlds in clusters.** A front holds 2 to 5 worlds, but is now a cluster of dozens of systems. Do the worlds sit in a few of those systems, or does every system carry worlds? (Needed by milestone 4.)
-- [ ] **Holding a front.** With systems conquered one by one, does a front's owner and control percentage come from the share of its systems held?
+- [x] **Worlds in clusters.** Answered: 3 to 5 systems hold habitable worlds; the rest hold stations, listening posts and the like.
+- [x] **Holding a front.** Answered: owning 65% or more of a front claims it.
 
 ## Assumptions in force
 

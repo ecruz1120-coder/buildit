@@ -114,6 +114,7 @@ export interface MapData {
   generation: GenerationConfig;
   fog: { homeworldSensor: number; heldFrontSensor: number; listeningPostSensor: number };
   clusters: ClusterConfig;
+  control: { claimShare: number };
 }
 
 export type StarClass = 'O' | 'B' | 'A' | 'F' | 'G' | 'K' | 'M' | 'D';
@@ -128,7 +129,18 @@ export interface ClusterConfig {
   coreBias: number;
   starClasses: Record<StarClass, { weight: number; color: string; label: string }>;
   names: { first: string[]; middle: string[]; last: string[] };
+  roles: {
+    primaryIsWorld: boolean;
+    listeningSites: number;
+    listeningPostFrontBonus: number;
+    habitableStarWeights: Record<StarClass, number>;
+    labels: Record<SystemRole, string>;
+    effects: Record<SystemRole, string>;
+  };
 }
+
+/** What a star system is for: a habitable world, or a site for a station, a listening post or extraction. */
+export type SystemRole = 'world' | 'station' | 'listening' | 'resource';
 
 export type UnitCategory = 'spacecraft' | 'warship';
 export type StatKey = 'health' | 'attack' | 'resistance' | 'range' | 'speed';

@@ -33,7 +33,7 @@ import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRe
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import type { FactionId, MapData } from '../data/types';
+import type { FactionId, MapData, SystemRole } from '../data/types';
 import type { GameMap, MapFront, MapHomeworld } from '../sim/mapTypes';
 import { HOME_OF, sensorSources, type FogOfWar, type FogState } from '../sim/fog';
 import { add, sub } from '../sim/vec';
@@ -117,6 +117,9 @@ function seedNumber(seed: string): number {
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   return h;
 }
+
+/** Short role tags for system labels; shown once a system is explored. */
+const ROLE_SHORT: Record<SystemRole, string> = { world: 'World', station: 'Station', listening: 'Listening', resource: 'Resource' };
 
 export class Theater {
   readonly renderer: WebGLRenderer;
@@ -648,8 +651,8 @@ export class Theater {
       this.rig.limits.minDistance = 60;
       v.front.systems.forEach((s) => {
         const el = document.createElement('div');
-        el.className = `label system ${s.primary ? 'primary' : ''}`;
-        el.innerHTML = `<span class="name">${s.name}</span><span class="sub">${s.star}</span>`;
+        el.className = `label system role-${s.role} ${s.primary ? 'primary' : ''}`;
+        el.innerHTML = `<span class="name">${s.name}</span><span class="sub">${s.star}<span class="role"> · ${ROLE_SHORT[s.role]}</span></span>`;
         const obj = new CSS2DObject(el);
         const pos = toThree(s.pos);
         obj.position.copy(pos);

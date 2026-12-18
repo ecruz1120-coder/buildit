@@ -80,7 +80,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   theater.rig.enabled = true;
 
   const clock = new GameClock(CALENDAR_DATA, length);
-  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, clock.calendar.hoursPerYear, fog);
+  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, clock.calendar.hoursPerYear, fog, CALENDAR_DATA.campaignStartYear);
   forces.spawnStartForces();
   theater.forces = forces;
   refog(forces, fog);

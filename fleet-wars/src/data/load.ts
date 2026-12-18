@@ -33,7 +33,9 @@ export function checkMapData(d: MapData): MapData {
     if (!d.homeworlds.find((h) => h.id === id)) fail(f, `missing homeworld ${id}`);
   }
   for (const id of d.anchorFronts) if (!ids.has(id)) fail(f, `anchor front ${id} unknown`);
+  if (!d.control || !(d.control.claimShare > 0.5 && d.control.claimShare <= 1)) fail(f, 'control.claimShare must be above 0.5 and at most 1');
   const c = d.clusters;
+  if (!c.roles || c.roles.listeningSites < 0) fail(f, 'clusters.roles is missing');
   if (!c || c.systemsPerFront[0] < 2 || c.systemsPerFront[0] > c.systemsPerFront[1]) fail(f, 'clusters.systemsPerFront must be [min, max]');
   if (c.diameterLy[0] <= 0 || c.diameterLy[0] > c.diameterLy[1]) fail(f, 'clusters.diameterLy must be [min, max]');
   return d;

@@ -685,7 +685,7 @@
    "fortress": 0
   },
   "worldsPerFront": [
-   2,
+   3,
    5
   ],
   "stationSlotsBase": [
@@ -894,6 +894,38 @@
     "ar",
     "ius"
    ]
+  },
+  "roles": {
+   "_doc": "What each star system is (designer: each front has 3 to 5 habitable worlds, ideal to colonize and expand into; the other systems hold space stations, listening posts and the like). Habitable worlds number the front's world count; one station site per orbital station slot; listening-post sites sit at the cluster's edge; every other system is a resource system. Counts beyond the designer's 3 to 5 worlds are proposed.",
+   "primaryIsWorld": true,
+   "listeningSites": 1,
+   "listeningPostFrontBonus": 1,
+   "habitableStarWeights": {
+    "O": 0,
+    "B": 0.2,
+    "A": 0.8,
+    "F": 3,
+    "G": 4,
+    "K": 3,
+    "M": 0.8,
+    "D": 0
+   },
+   "labels": {
+    "world": "Habitable world",
+    "station": "Station site",
+    "listening": "Listening post site",
+    "resource": "Resource system"
+   },
+   "effects": {
+    "world": "A habitable world, ideal to colonize and expand into.",
+    "station": "Orbital space for a station: one of the front's station slots.",
+    "listening": "A quiet vantage at the cluster's edge for a listening post.",
+    "resource": "Asteroids, gas giants and dead worlds: ground for extractors."
+   }
   }
+ },
+ "control": {
+  "_doc": "Front claims (designer): a side that owns 65% or more of a front's holdings (its habitable worlds and station sites, the things the spec's front-control rule counts) claims the front.",
+  "claimShare": 0.65
  }
 }

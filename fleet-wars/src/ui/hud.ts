@@ -1,3 +1,4 @@
+import { holdingsOf } from '../sim/control';
 import type { CalendarData, FactionId, MapData } from '../data/types';
 import type { GameClock } from '../sim/clock';
 import type { GameMap } from '../sim/mapTypes';
@@ -125,8 +126,11 @@ export class SelectionPanel {
         <div class="stat" style="grid-column: span 2"><div class="k">Position</div><div class="v">${where}</div></div>
         <div class="stat"><div class="k">Control</div><div class="v">${f.control}%</div></div>
         <div class="stat"><div class="k">Height vs. Rift plane</div><div class="v">${height >= 0 ? '+' : '−'}${fmt(Math.abs(height))} <small>ly</small></div></div>
-        <div class="stat"><div class="k">Worlds</div><div class="v">${f.worlds}</div></div>
-        <div class="stat"><div class="k">Station slots</div><div class="v">${f.stationSlots}</div></div>
+        <div class="stat"><div class="k">Habitable worlds</div><div class="v">${f.worlds}</div></div>
+        <div class="stat"><div class="k">Station sites</div><div class="v">${f.stationSlots}</div></div>
+        <div class="stat"><div class="k">Listening post sites</div><div class="v">${f.systems.filter((x) => x.role === 'listening').length}</div></div>
+        <div class="stat"><div class="k">Resource systems</div><div class="v">${f.systems.filter((x) => x.role === 'resource').length}</div></div>
+        <div class="stat" style="grid-column: span 2"><div class="k">Claim</div><div class="v">Own ${Math.round(this.data.control.claimShare * 100)}% of its ${holdingsOf(f)} worlds and stations to claim it</div></div>
         <div class="stat"><div class="k">From ${escapeHtml(own.name)}</div><div class="v">${fmt(dist(f.pos, own.pos))} <small>ly</small></div></div>
         <div class="stat"><div class="k">Sighting</div><div class="v">R ${this.fogPill(fog.rajian.get(id)!)} · H ${this.fogPill(fog.helian.get(id)!)}</div></div>
         <div class="stat"><div class="k">Star systems</div><div class="v">${f.systems.length} <small>· ${fmt(f.clusterRadius * 2)} ly across</small></div></div>
@@ -148,6 +152,7 @@ export class SelectionPanel {
     const s = f.systems[sys];
     const star = this.data.clusters.starClasses[s.star];
     const explored = this.forces?.explored[side].has(s.id) ?? false;
+    const roles = this.data.clusters.roles;
     const here = this.forces
       ? this.forces.fleets.filter((x) => x.side === side && !x.transit && x.at.node === node && x.at.sys === sys).map((x) => escapeHtml(x.name))
       : [];
@@ -155,7 +160,7 @@ export class SelectionPanel {
     return `
       <div class="head">
         <div class="title">${escapeHtml(s.name)}<span class="id">${escapeHtml(f.name)} · ${s.id}</span></div>
-        <div class="tags">${s.primary ? '<span class="tag key">Primary</span>' : ''}<span class="tag">${escapeHtml(star.label)}</span>
+        <div class="tags">${s.primary ? '<span class="tag key">Primary</span>' : ''}${explored ? `<span class="tag">${escapeHtml(roles.labels[s.role])}</span>` : ''}<span class="tag">${escapeHtml(star.label)}</span>
           <span class="tag ${explored ? '' : 'warn'}">${explored ? 'Explored' : 'Uncharted'}</span>
           <button class="btn icon" data-a="close" title="Deselect (Esc)">✕</button></div>
       </div>
@@ -164,7 +169,7 @@ export class SelectionPanel {
         <div class="stat"><div class="k">From cluster centre</div><div class="v">${fmt(centre)} <small>ly</small></div></div>
         <div class="stat" style="grid-column: span 2"><div class="k">Your fleets here</div><div class="v">${here.length ? here.join(', ') : '—'}</div></div>
       </div>
-      <div class="effect">${explored ? 'Explored. Worlds and conquest arrive with later milestones.' : 'Uncharted: send a ship here, or a recon ship into the front, to explore it.'}</div>
+      <div class="effect">${explored ? `<b>${escapeHtml(roles.labels[s.role])}.</b> ${escapeHtml(roles.effects[s.role])} Colonies, stations and conquest arrive with later milestones.` : 'Uncharted: send a ship here, or a recon ship into the front, to explore it.'}</div>
       <div class="actions"><button class="btn" data-a="center">Center view</button><button class="btn" data-a="theater">Theater view <kbd>⌫</kbd></button></div>`;
   }
 

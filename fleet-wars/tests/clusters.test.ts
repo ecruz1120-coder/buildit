@@ -80,3 +80,40 @@ describe('fronts are star clusters', () => {
     }
   });
 });
+
+describe('what the systems are', () => {
+  const fronts = maps.flatMap((m) => m.fronts);
+  const count = (f: (typeof fronts)[number], role: string) => f.systems.filter((s) => s.role === role).length;
+  it('each front has 3 to 5 habitable worlds, one per world system', () => {
+    for (const f of fronts) {
+      expect(count(f, 'world')).toBe(f.worlds);
+      expect(f.worlds).toBeGreaterThanOrEqual(3);
+      expect(f.worlds).toBeLessThanOrEqual(5);
+    }
+  });
+  it('the primary system is a habitable world', () => {
+    for (const f of fronts) expect(f.systems[0].role).toBe('world');
+  });
+  it('habitable worlds circle sun-like stars: never O or D, mostly F, G and K', () => {
+    const stars = fronts.flatMap((f) => f.systems.filter((s) => s.role === 'world' && !s.primary).map((s) => s.star));
+    expect(stars.filter((x) => x === 'O' || x === 'D')).toEqual([]);
+    expect(stars.filter((x) => 'FGK'.includes(x)).length / stars.length).toBeGreaterThan(0.75);
+  });
+  it('one station site per orbital station slot', () => {
+    for (const f of fronts) expect(count(f, 'station')).toBe(f.stationSlots);
+  });
+  it('listening post sites sit at the cluster edge, one more on listening-post fronts', () => {
+    for (const f of fronts) {
+      const n = c.roles.listeningSites + (f.type === 'listening_post' ? c.roles.listeningPostFrontBonus : 0);
+      expect(count(f, 'listening')).toBe(n);
+      const posts = f.systems.filter((s) => s.role === 'listening');
+      const others = f.systems.filter((s) => s.role !== 'listening' && s.role !== 'world');
+      const edge = Math.min(...posts.map((s) => dist(s.pos, f.pos)));
+      for (const o of others) expect(dist(o.pos, f.pos)).toBeLessThanOrEqual(edge + 1e-6);
+    }
+  });
+  it('every other system is a resource system', () => {
+    for (const f of fronts)
+      expect(count(f, 'resource')).toBe(f.systems.length - f.worlds - f.stationSlots - count(f, 'listening'));
+  });
+});

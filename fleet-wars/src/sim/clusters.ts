@@ -7,7 +7,7 @@
  * filaments inside a squashed, randomly oriented ellipsoid, is centred on the front's position
  * and scaled to the drawn diameter, then shrunk if needed so neighbouring clusters never touch.
  */
-import type { MapData, StarClass } from '../data/types';
+import type { MapData, StarClass, SystemRole } from '../data/types';
 import type { GameMap, MapFront, StarSystem } from './mapTypes';
 import { createRng, type Rng } from './rng';
 import { add, cross, dist, dot, norm, scale, sub, type Vec3 } from './vec';
@@ -22,7 +22,7 @@ export function buildClusters(map: GameMap, data: MapData): void {
   ];
 
   for (const h of map.homeworlds) {
-    h.systems = [{ id: `${h.id}.0`, name: h.system, star: 'G', pos: h.pos, primary: true }];
+    h.systems = [{ id: `${h.id}.0`, name: h.system, star: 'G', pos: h.pos, primary: true, role: 'world' }];
   }
 
   for (const f of map.fronts) {
@@ -56,8 +56,10 @@ export function buildClusters(map: GameMap, data: MapData): void {
       star: classes.weighted(Object.fromEntries(Object.entries(c.starClasses).map(([k, v]) => [k, v.weight])) as Record<StarClass, number>),
       pos: add(f.pos, roundTenth(p)),
       primary: i === 0,
+      role: 'resource' as SystemRole,
     }));
     f.clusterRadius = Math.max(...f.systems.map((s) => dist(s.pos, f.pos)));
+    assignRoles(rng.fork('roles'), f, data);
   }
 
   // Hyperlane termini: each link arrives at the system nearest the far end.
@@ -68,6 +70,38 @@ export function buildClusters(map: GameMap, data: MapData): void {
     link.aSystem = nearestSystem(systemsOf(link.a), posOf(link.b));
     link.bSystem = nearestSystem(systemsOf(link.b), posOf(link.a));
   }
+}
+
+/**
+ * Roles: the front's habitable worlds go to sun-like stars (the primary system first), listening
+ * posts to the cluster's edge, one station site per station slot, and the rest are resource systems.
+ */
+function assignRoles(rng: Rng, f: MapFront, data: MapData): void {
+  const r = data.clusters.roles;
+  const free = new Set(f.systems.map((_, i) => i));
+  const take = (i: number, role: SystemRole) => {
+    f.systems[i].role = role;
+    free.delete(i);
+  };
+  // Weighted draw without replacement.
+  const draw = (weight: (i: number) => number): number => {
+    const pool = [...free];
+    const total = pool.reduce((s, i) => s + weight(i), 0);
+    if (total <= 0) return pool[rng.int(0, pool.length - 1)];
+    let x = rng.next() * total;
+    for (const i of pool) if ((x -= weight(i)) <= 0) return i;
+    return pool[pool.length - 1];
+  };
+  let worlds = f.worlds;
+  if (r.primaryIsWorld) {
+    take(0, 'world');
+    worlds--;
+  }
+  for (let k = 0; k < worlds; k++) take(draw((i) => r.habitableStarWeights[f.systems[i].star] ?? 0), 'world');
+  const listening = r.listeningSites + (f.type === 'listening_post' ? r.listeningPostFrontBonus : 0);
+  const byEdge = [...free].sort((a, b) => dist(f.systems[b].pos, f.pos) - dist(f.systems[a].pos, f.pos));
+  for (const i of byEdge.slice(0, listening)) take(i, 'listening');
+  for (let k = 0; k < f.stationSlots; k++) take(draw(() => 1), 'station');
 }
 
 function growCluster(rng: Rng, diameter: number, count: number, data: MapData): Vec3[] {
@@ -162,6 +196,11 @@ export function validateClusters(map: GameMap, data: MapData): string[] {
     if (across < c.diameterLy[0] - tol || across > c.diameterLy[1] + tol) out.push(`${f.id} is ${across.toFixed(0)} ly across`);
     if (new Set(f.systems.map((s) => s.name)).size !== n) out.push(`${f.id} repeats a system name`);
     if (f.systems.filter((s) => s.primary).length !== 1 || f.systems[0].name !== f.name) out.push(`${f.id} primary system wrong`);
+    const count = (role: string) => f.systems.filter((s) => s.role === role).length;
+    if (count('world') !== f.worlds) out.push(`${f.id} has ${count('world')} habitable worlds, not ${f.worlds}`);
+    if (count('station') !== f.stationSlots) out.push(`${f.id} has ${count('station')} station sites, not ${f.stationSlots}`);
+    const listening = c.roles.listeningSites + (f.type === 'listening_post' ? c.roles.listeningPostFrontBonus : 0);
+    if (count('listening') !== listening) out.push(`${f.id} has ${count('listening')} listening post sites`);
   }
   const all: (MapFront | { id: string; pos: Vec3; clusterRadius: number })[] = [
     ...map.fronts,

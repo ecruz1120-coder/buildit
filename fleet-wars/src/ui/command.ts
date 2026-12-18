@@ -395,7 +395,7 @@ export class FleetPanel {
     const orders = f.orders.length
       ? f.orders.map((o) => `<li>${o.kind === 'attackMove' ? 'Attack-move' : o.kind === 'patrol' ? 'Patrol' : 'Move'} to ${escapeHtml(fo.placeName(o.target))}</li>`).join('')
       : '<li class="muted">No orders</li>';
-    const note = fo.isUncarried(f) ? '<div class="effect">Strike craft without a carrier: one front per order.</div>' : '';
+    const note = fo.isUncarried(f) ? '<div class="effect">Strike craft without a carrier: one front per order (warships are in service).</div>' : '';
     return `
       <div class="head">
         <div class="title">${escapeHtml(f.name)}<span class="id">${f.side === 'rajian' ? 'Warp fold' : 'Hyperlane'}</span></div>

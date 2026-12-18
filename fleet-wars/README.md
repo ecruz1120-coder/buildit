@@ -76,15 +76,16 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 
 Milestone 2:
 
-- `tests/forces.test.ts`: the opening forces and where they stand; folds are instant, recalibrate 10 years and cost 500 energy; no jump while recalibrating; cluster jumps (0.5 years, 20 energy); warp designation points; recon view surveying to 2,500 ly; the hidden enemy homeworld; no targeting of unknown space; 2,200 ly per fold; one hop per order for uncarried strike craft; lane hops at 260 ly a year and 25 energy; spurs at double time; enemy-held fronts blocking; no routing through unknown space; cluster cruising at 1,000 ly a year with no recalibration; Helians faster inside clusters and between fronts; phase speed factors; stop, hold, patrol and queues; fleet sensors in the fog; exploration; 2,200 ly communications; nebula hiding.
+- `tests/forces.test.ts`: the opening forces and where they stand; folds are instant, recalibrate 10 years and cost 500 energy; no jump while recalibrating; cluster jumps (0.5 years, 20 energy); warp designation points; recon view surveying to 2,500 ly; the hidden enemy homeworld; no targeting of unknown space; 2,200 ly per fold; free spacecraft travel before warships, then one hop per order for uncarried strike craft from 2303 (or a side's first warship); lane hops at 260 ly a year and 25 energy; spurs at double time; enemy-held fronts blocking; no routing through unknown space; cluster cruising at 1,000 ly a year with no recalibration; Helians faster inside clusters and between fronts; phase speed factors; stop, hold, patrol and queues; fleet sensors in the fog; exploration; 2,200 ly communications; nebula hiding.
 - `tests/markers.test.ts`: every rule of the 50-marker display, including the 2,000/10,000 example (about 67 and 500 per marker).
-- `tests/clusters.test.ts`: 24–48 systems, 100–500 ly across, 80 ly between clusters, names, lane termini, determinism, and fold reach at 2,200 ly on 150 maps.
+- `tests/control.test.ts`: front claims at 65% of a front's worlds and stations, for either empire or the Astrovalents; just under 65% claims nothing.
+- `tests/clusters.test.ts`: 24–48 systems, 100–500 ly across, 80 ly between clusters, names, lane termini, determinism, system roles (3–5 habitable worlds on sun-like stars, station sites per slot, listening posts at the edge, resource systems), and fold reach at 2,200 ly on 150 maps.
 - `tests/units.test.ts`: the roster against the spec's tables, and the typed-array records up to a full side of 1.2 million units.
 - `scripts/e2e.cjs` also clicks and box-selects fleets, sets and recalls a control group, folds the recon ship by right-click, uses H and S, and opens a region map by zooming in and selects a system.
 
 Milestone 1:
 
-- `tests/mapgen.test.ts` generates 1,000 seeds and checks every map against the validator, plus each numbered rule directly: homeworld separation, the Rift between the homeworlds, 600 ly spacing, 2,200 ly lane gaps, 8,000–18,000 ly lanes with the shortest lane varying, 15% midpoint fairness, 10% home-yield fairness, the 1,000–2,000 ly home radius, 4–6 colonies, starting owners, 2–5 worlds, the midpoint key in the middle third, rotation, tilt and mirroring, spurs at double time.
+- `tests/mapgen.test.ts` generates 1,000 seeds and checks every map against the validator, plus each numbered rule directly: homeworld separation, the Rift between the homeworlds, 600 ly spacing, 2,200 ly lane gaps, 8,000–18,000 ly lanes with the shortest lane varying, 15% midpoint fairness, 10% home-yield fairness, the 1,000–2,000 ly home radius, 4–6 colonies, starting owners, 3–5 habitable worlds, the midpoint key in the middle third, rotation, tilt and mirroring, spurs at double time.
 - `tests/validator.test.ts` breaks generated maps on purpose and checks the validator catches each break.
 - `tests/calendar.test.ts`, `tests/clock.test.ts` cover sols, weeks, cycles, the 500-sol year, date reading and formatting, and every campaign length at every speed on both clocks.
 - `tests/fog.test.ts`, `tests/scaling.test.ts`, `tests/rng.test.ts`, `tests/data.test.ts` cover the rest.
@@ -113,7 +114,7 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 3. **Fold range is measured front to front** (cluster centres), as the generator's reach rule is.
 4. **A fold mid-route lands at the system nearest where it came from**; the last fold lands on the chosen system. A Helian arriving by lane comes out at the system nearest the front it left.
 5. **One drive per Rajian fleet.** A cluster jump also waits out a fold's recalibration, and the reverse.
-6. **Uncarried strike craft.** Craft count as carried when the fleet's hulls that carry their type have room at V1. No carriers exist yet, so the opening fighters hop one front per order.
+6. **Uncarried strike craft (designer).** Until warships exist, spacecraft jump and fly as they need. The carrier rule starts in the corvette's year, 2303, or earlier for a side that fields a warship. From then, craft count as carried when the fleet's hulls that carry their type have room at V1; uncarried craft hop one front per order.
 7. **Routes avoid unknown space.** Helians plan only through fronts they have seen. Astrovalent-held fronts do not block lanes; only the enemy empire's do, until Astrovalents arrive in milestone 5.
 8. **Exploration.** A recon ship explores every system of a front on arrival ("surveys a front on arrival"). Other ships explore the system they reach.
 9. **Communications.** Sources are the homeworld and recon ships, at 2,200 ly ("one front away"). Relays and command ships join with the structures and hulls that carry them. The out-of-comms combat penalty arrives with combat in milestone 3.
@@ -121,7 +122,9 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 11. **Stop in hyperspace.** A Helian fleet already on a lane or mid-cruise finishes that hop before it stops.
 12. **Attack-move** is stored as its own order but moves like a move order until combat exists (milestone 3). Stances and formations wait for combat and the fleet designer (milestones 3 and 8).
 13. **Ship health at higher versions** is left for upgrades (milestone 6): the spec raises "every stat that ship is allowed to upgrade" by 25%, but the upgradable list names systems (weapons, armor…) rather than stats.
-14. **The test armada** in the debug panel (2,000 cruisers, 10,000 fighters, a pack of 4 corvettes) exists only to show the marker display at full size.
+14. **The test armada** in the debug panel (2,000 cruisers, 10,000 fighters, a pack of 4 corvettes) exists only to show the marker display at full size. Its corvettes count as fielded warships, so they start the carrier rule for that side.
+15. **System roles (designer: 3 to 5 habitable worlds; the others hold stations, listening posts and the like).** The primary system is always a habitable world; the others go to sun-like stars (F, G and K weighted highest, never O or white dwarfs). Station sites match the front's orbital station slots. One listening-post site sits at the cluster's edge, two on listening-post fronts. Every other system is a resource system. The star weights and site counts are proposed (`data/map.json → clusters.roles`). Roles show on labels and panels once a system is explored.
+16. **Front claims (designer).** Owning 65% or more of a front's habitable worlds and station sites claims it (`data/map.json → control.claimShare`). Taking worlds and stations arrives with colonies and conquest (milestone 4 on); the rule and its tests are in `src/sim/control.ts`.
 
 ## Designer decisions
 
@@ -139,8 +142,6 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 
 ## Open questions for the designer
 
-- **Worlds in clusters.** A front holds 2 to 5 worlds but is now dozens of systems. Do the worlds sit in a few systems, or does every system carry worlds? (Milestone 4.)
-- **Holding a front.** With systems conquered one by one, does a front's owner and control percentage come from the share of systems held?
 - **Command ships.** "A fleet is a group under one command ship or mothership", but no command-ship hull exists in Phase 1. Which ship commands a fighter fleet, for the Rajian command range and the Helian swarm link?
 
 - **Astrovalent share.** 80% of unclaimed fronts start Astrovalent-held, for "mostly held by Astrovalents".
