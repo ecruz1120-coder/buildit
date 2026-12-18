@@ -59,6 +59,8 @@ export interface GenerationConfig {
     homeYieldRadius: number;
     homeYieldTolerance: number;
     minHomeworldSeparation: number;
+    /** Every front and both homeworlds must be linked by folds of at most this length. */
+    foldConnectedRange: number;
   };
   playVolume: { center: Vec3; size: Vec3 };
   layout: { maxTiltDeg: number; mirrorChance: number };
@@ -111,6 +113,67 @@ export interface MapData {
   anchorFronts: string[];
   generation: GenerationConfig;
   fog: { homeworldSensor: number; heldFrontSensor: number; listeningPostSensor: number };
+  clusters: ClusterConfig;
+}
+
+export type StarClass = 'O' | 'B' | 'A' | 'F' | 'G' | 'K' | 'M' | 'D';
+
+export interface ClusterConfig {
+  systemsPerFront: [number, number];
+  diameterLy: [number, number];
+  clearanceLy: number;
+  flattening: [number, number];
+  minSpacingFactor: number;
+  linkFactor: number;
+  coreBias: number;
+  starClasses: Record<StarClass, { weight: number; color: string; label: string }>;
+  names: { first: string[]; middle: string[]; last: string[] };
+}
+
+export type UnitCategory = 'spacecraft' | 'warship';
+export type StatKey = 'health' | 'attack' | 'resistance' | 'range' | 'speed';
+
+export interface UnitDef {
+  id: string;
+  name: string;
+  category: UnitCategory;
+  /** null: both empires build it. */
+  faction: FactionId | null;
+  /** null: available from the pre-war start. */
+  firstYear: number | null;
+  approx: boolean;
+  /** Place on the shared hull ladder (0 = start). */
+  order: number;
+  stats: Record<StatKey, number | null>;
+  upgradable: string[];
+  costUC: [number, number];
+  crew: [number, number];
+  troops: [number, number] | null;
+  carries: string[];
+  craftV1: number;
+  craftV5: number;
+  /** Strike craft that need a carrier to travel beyond a neighbouring front. */
+  carriable: boolean;
+  sensorLy: number;
+  givesComms?: boolean;
+  surveys?: boolean;
+}
+
+export interface UnitsData {
+  versions: number;
+  versionStep: number;
+  units: UnitDef[];
+}
+
+export interface BalanceData {
+  movement: {
+    phaseSpeedFactor: number[];
+    helian: { laneLyPerYear: number; clusterLyPerYear: number; laneHopEnergy: number; clusterMoveEnergy: number };
+    rajian: { jumpRangeLy: number; foldCooldownYears: number; clusterJumpCooldownYears: number; foldEnergy: number; clusterJumpEnergy: number };
+  };
+  comms: { rangeLy: number; homeworldIsSource: boolean };
+  startForces: { fleets: { name: string; units: Record<string, number> }[] };
+  markers: { maxPerFleet: number; oneToOneMax: number; warshipMarkers: number; spacecraftMarkers: number; stackGrowth: number };
 }
 
 export interface SpeedStep {

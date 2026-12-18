@@ -1,6 +1,8 @@
 import mapJson from '../../data/map.json';
 import calendarJson from '../../data/calendar.json';
-import type { CalendarData, MapData } from './types';
+import unitsJson from '../../data/units.json';
+import balanceJson from '../../data/balance.json';
+import type { BalanceData, CalendarData, MapData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -31,6 +33,9 @@ export function checkMapData(d: MapData): MapData {
     if (!d.homeworlds.find((h) => h.id === id)) fail(f, `missing homeworld ${id}`);
   }
   for (const id of d.anchorFronts) if (!ids.has(id)) fail(f, `anchor front ${id} unknown`);
+  const c = d.clusters;
+  if (!c || c.systemsPerFront[0] < 2 || c.systemsPerFront[0] > c.systemsPerFront[1]) fail(f, 'clusters.systemsPerFront must be [min, max]');
+  if (c.diameterLy[0] <= 0 || c.diameterLy[0] > c.diameterLy[1]) fail(f, 'clusters.diameterLy must be [min, max]');
   return d;
 }
 
@@ -43,5 +48,33 @@ export function checkCalendarData(d: CalendarData): CalendarData {
   return d;
 }
 
+export function checkUnitsData(d: UnitsData): UnitsData {
+  const f = 'units.json';
+  const ids = new Set<string>();
+  for (const u of d.units) {
+    if (ids.has(u.id)) fail(f, `duplicate unit ${u.id}`);
+    ids.add(u.id);
+    if (u.category !== 'spacecraft' && u.category !== 'warship') fail(f, `${u.id} has unknown category`);
+    if (!(u.stats.health! > 0)) fail(f, `${u.id} needs health`);
+    if (!(u.sensorLy > 0)) fail(f, `${u.id} needs a sensor radius`);
+  }
+  for (const u of d.units) for (const c of u.carries) if (!ids.has(c)) fail(f, `${u.id} carries unknown ${c}`);
+  if (d.units.length > 255) fail(f, 'unit types must fit a byte');
+  return d;
+}
+
+export function checkBalanceData(d: BalanceData, units: UnitsData, map: MapData): BalanceData {
+  const f = 'balance.json';
+  for (const fl of d.startForces.fleets)
+    for (const id of Object.keys(fl.units)) if (!units.units.find((u) => u.id === id)) fail(f, `start fleet ${fl.name} has unknown unit ${id}`);
+  const m = d.markers;
+  if (m.warshipMarkers + m.spacecraftMarkers > m.maxPerFleet) fail(f, 'marker budgets exceed the per-fleet maximum');
+  if (d.movement.rajian.jumpRangeLy !== map.generation.rules.foldConnectedRange)
+    fail(f, 'movement.rajian.jumpRangeLy must equal map.json generation.rules.foldConnectedRange');
+  return d;
+}
+
 export const MAP_DATA: MapData = checkMapData(mapJson as unknown as MapData);
 export const CALENDAR_DATA: CalendarData = checkCalendarData(calendarJson as unknown as CalendarData);
+export const UNITS_DATA: UnitsData = checkUnitsData(unitsJson as unknown as UnitsData);
+export const BALANCE_DATA: BalanceData = checkBalanceData(balanceJson as unknown as BalanceData, UNITS_DATA, MAP_DATA);

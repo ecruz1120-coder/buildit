@@ -125,6 +125,11 @@ Rajia Prime is at (600, -6500, 0), Helio Prime at (4900, 0, -4800) and Kundal at
 
 **Kundal** stays hidden and inactive above the Vetra Run until the final phase.
 
+**Fronts are star clusters.** Each front is a tight cluster of dozens of star systems, 100 to 500 ly across, for the player to explore and conquer system by system. The game has layered maps: the theater view shows the 35 fronts and the lanes between them, and zooming into a front opens its region map of systems.
+
+- **Between fronts:** Helians ride the hyperlanes from front to front. Rajians fold.
+- **Inside a front:** Helians move between systems faster and never recalibrate. Rajians jump between systems and must recalibrate after each jump.
+
 **Each front stores:** owner, control percentage, 2 to 5 worlds, orbital station slots, yields, type, lane, key flag and what each side can currently see.
 
 **Start state.** Each side holds its home territory and the gate front nearest it on each lane. The other 29 fronts are unexplored and mostly held by Astrovalents, and neither side knows where the enemy homeworld is.
@@ -949,7 +954,7 @@ Build a single-player browser game in TypeScript, in eleven milestones. Each mil
 **Milestones**
 
 1. **Map and time.** Seeded map generator with its validation rules. 3D view of fronts, lanes, drop lines, the Void Rift, the dark nebula boundary and the starfield. Orbit camera and front selection. Calendar, both clocks, the five campaign lengths and the speed controls. Fog of war states.
-2. **Fleets and movement.** Per-unit records and the 50-marker display. Helian lane travel and Rajian fold with range, cooldown and energy cost. Recon ship view and communications. Selection and the standard orders.
+2. **Fleets and movement.** Each front generated as a cluster of dozens of star systems, 100 to 500 ly across, with a region map to zoom into. Per-unit records and the 50-marker display. Helian lane travel and Rajian fold between fronts with range, cooldown and energy cost. Movement between systems inside a front: faster for Helians with no recalibration, jumps with recalibration for Rajians. Recon ship view and communications. Selection and the standard orders.
 3. **Space combat.** Ship stats, the damage rule and counters. Interceptor, bomber, stealth fighter and swarm drone behavior. Carried craft. Manual battles on the battle clock and the simulated resolver. Hidden group bonuses.
 4. **Worlds and economy.** Star systems with worlds, classes, habitability and ratings. Population. The four stocks, upkeep and supply. Infrastructure on its three paths with slots. Stations and production queues.
 5. **Ground war and Astrovalents.** Scouts, infiltrators, defenders and garrisons. The world panel simulation and the 6-cycle hold. Nests, control percentages, species and roaming swarms. The Quicksilver Lepidex swarm and tranquilizer beams.
@@ -979,6 +984,8 @@ These items still need the designer’s decision. None blocks milestone 1.
 - [ ] **Reputation and influence.** Reputation is treated as a threshold and influence as a currency. Confirm the split.
 - [ ] **Astrovalent roster.** Ten species are drawn from the stories. Add, cut or re-rank them.
 - [ ] **Science and research ships.** Their upgrade dates are not set.
+- [ ] **Worlds in clusters.** A front holds 2 to 5 worlds, but is now a cluster of dozens of systems. Do the worlds sit in a few of those systems, or does every system carry worlds? (Needed by milestone 4.)
+- [ ] **Holding a front.** With systems conquered one by one, does a front's owner and control percentage come from the share of its systems held?
 
 ## Assumptions in force
 

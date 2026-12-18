@@ -1,0 +1,42 @@
+{
+  "_doc": "Balance values (spec: build plan, balance.json). Everything here is a proposed starting value to tune. Milestone 2 adds movement, communications, the opening forces and the marker display.",
+  "movement": {
+    "_doc": "Durations are in-world years and take the same in-world time on every campaign length. Speeds and cooldowns are the Phase 1 values; each phase multiplies speeds and divides cooldowns by its factor. The spec proposes about 5 years between neighbouring fronts in Phase 1, falling below 1 year by Phase 4.",
+    "phaseSpeedFactor": [1, 2, 3.3, 5.8, 7],
+    "helian": {
+      "_doc": "Hyperlanes between fronts. 260 ly per year makes a typical 1,300 ly lane hop about 5 years. Spurs to deep-space fronts carry the map's 2x travel factor. Inside a front the cluster drive never recalibrates and crosses even a 500 ly cluster within one Rajian cluster-jump recalibration (designer: Helians are faster to move).",
+      "laneLyPerYear": 260,
+      "clusterLyPerYear": 1000,
+      "laneHopEnergy": 25,
+      "clusterMoveEnergy": 0
+    },
+    "rajian": {
+      "_doc": "Folds are instant (designer's decision) and the warp core then recalibrates. Jump range is the starting range: one front, read as the map's longest lane hop. Inside a front a short jump reaches any system of the cluster, then a short recalibration. One drive: any jump waits for the last recalibration to finish. The 10-year fold recalibration is longer than a typical 5-year Helian lane hop, so over a chain of fronts Helians move faster.",
+      "jumpRangeLy": 2200,
+      "foldCooldownYears": 10,
+      "clusterJumpCooldownYears": 0.5,
+      "foldEnergy": 500,
+      "clusterJumpEnergy": 20
+    }
+  },
+  "comms": {
+    "_doc": "Communications range (spec: Rajian command range, one front away at start; recon ships give communications where they sit). Sources in milestone 2: the homeworld and recon ships. Relays and command ships join with the structures and hulls that carry them. The combat penalty for being out of comms lands with milestone 3.",
+    "rangeLy": 2200,
+    "homeworldIsSource": true
+  },
+  "startForces": {
+    "_doc": "Each side starts with a recon ship and its first fleet, placed on the side of its territory that faces the enemy (spec: Campaign, Pre-war): the held gate front nearest the enemy homeworld, in its system nearest the enemy. 'A handful of fighters' is read as 6.",
+    "fleets": [
+      { "name": "Recon 1", "units": { "recon": 1 } },
+      { "name": "1st Fleet", "units": { "fighter": 6 } }
+    ]
+  },
+  "markers": {
+    "_doc": "What the player sees (spec: Military). Up to 'oneToOneMax' units draw one marker per ship. Above it, warships share up to 'warshipMarkers' and spacecraft up to 'spacecraftMarkers', split among types by their numbers with at least one per type. A stack is drawn larger as it grows: scale = 1 + stackGrowth * log10(count).",
+    "maxPerFleet": 50,
+    "oneToOneMax": 50,
+    "warshipMarkers": 30,
+    "spacecraftMarkers": 20,
+    "stackGrowth": 0.35
+  }
+}

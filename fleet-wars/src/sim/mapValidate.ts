@@ -136,6 +136,24 @@ export function validateMap(map: GameMap, data: MapData): string[] {
     if (f.worlds < g.worldsPerFront[0] || f.worlds > g.worldsPerFront[1]) out.push(`${f.id} world count out of range`);
   }
 
+  // Rajian reach (designer decision): every front and both homeworlds linked by folds no longer
+  // than the starting jump range.
+  const foldNodes: [string, Vec3][] = everything.filter(([id]) => id !== 'kundal');
+  const reached = new Set<string>(['rajia']);
+  const queue: Vec3[] = [rajia];
+  while (queue.length) {
+    const here = queue.pop()!;
+    for (const [id, p] of foldNodes)
+      if (!reached.has(id) && dist(here, p) <= r.foldConnectedRange) {
+        reached.add(id);
+        queue.push(p);
+      }
+  }
+  if (reached.size < foldNodes.length) {
+    const missing = foldNodes.filter(([id]) => !reached.has(id)).map(([id]) => id);
+    out.push(`out of fold reach at ${r.foldConnectedRange} ly: ${missing.join(', ')}`);
+  }
+
   // Yield fairness within the radius of each homeworld.
   let ry = 0, hy = 0;
   for (const f of map.fronts) {

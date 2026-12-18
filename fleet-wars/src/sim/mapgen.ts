@@ -5,6 +5,7 @@
  * sometimes mirrors the whole layout about the Rift. Every attempt draws from its own seeded
  * stream, so a seed always lands on the same attempt and the same map.
  */
+import { buildClusters } from './clusters';
 import type { FrontTypeId, LaneId, MapData, SkeletonLane, Yields } from '../data/types';
 import { createRng, type Rng } from './rng';
 import {
@@ -58,7 +59,11 @@ export function generateMap(seed: string, data: MapData, opts: GenerateOptions =
       const draft = draftAttempt(rng, data);
       const map = finalise(seed, attempt, draft, rng, data);
       const problems = validateMap(map, data);
-      if (problems.length === 0) return map;
+      if (problems.length === 0) {
+        // Star clusters come from their own stream, so they never change the theater layout.
+        buildClusters(map, data);
+        return map;
+      }
       opts.onReroll?.(attempt, `validation: ${problems[0]}`);
     } catch (e) {
       if (e instanceof Reroll) opts.onReroll?.(attempt, e.message);
@@ -427,6 +432,7 @@ function finalise(seed: string, attempt: number, d: Draft, rng: Rng, data: MapDa
     pos: toWorld(round(d.homes[h.id])),
     colonies: h.id === 'kundal' ? 0 : d.colonies[h.id],
     hiddenUntilPhase: h.hiddenUntilPhase ?? null,
+    systems: [], // filled by buildClusters once the map passes
   }));
 
   const slotOf = new Map<string, { lane: LaneId; slot: number }>();
@@ -454,6 +460,8 @@ function finalise(seed: string, attempt: number, d: Draft, rng: Rng, data: MapDa
       stationSlots: d.stationSlots.get(f.id)!,
       yields: d.yields.get(f.id)!,
       spurFrom: d.spurFrom.get(f.id) ?? null,
+      systems: [], // filled by buildClusters once the map passes
+      clusterRadius: 0,
     };
   });
   const posOf = (id: string): Vec3 =>
@@ -472,6 +480,8 @@ function finalise(seed: string, attempt: number, d: Draft, rng: Rng, data: MapDa
         lane: lane.id,
         travelFactor: 1,
         length: dist(posOf(chain[i - 1]), posOf(chain[i])),
+        aSystem: 0,
+        bSystem: 0,
       });
     }
     const poly = chain.map(posOf);
@@ -487,7 +497,7 @@ function finalise(seed: string, attempt: number, d: Draft, rng: Rng, data: MapDa
     };
   });
   for (const [id, from] of d.spurFrom) {
-    links.push({ a: from, b: id, kind: 'spur', lane: null, travelFactor: g.deep.spurTravelFactor, length: dist(posOf(from), posOf(id)) });
+    links.push({ a: from, b: id, kind: 'spur', lane: null, travelFactor: g.deep.spurTravelFactor, length: dist(posOf(from), posOf(id)), aSystem: 0, bSystem: 0 });
   }
 
   const hp = (id: HomeworldId) => homeworlds.find((h) => h.id === id)!.pos;

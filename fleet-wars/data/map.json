@@ -624,7 +624,9 @@
    "midpointTravelTolerance": 0.15,
    "homeYieldRadius": 4000,
    "homeYieldTolerance": 0.1,
-   "minHomeworldSeparation": 4000
+   "minHomeworldSeparation": 4000,
+   "foldConnectedRange": 2200,
+   "_foldConnectedRange": "Designer decision: Rajian starting jump range reaches one front, so every front and both homeworlds must be linked by folds of this length (straight 3D distance between fronts). Must equal balance.json movement.rajian.jumpRangeLy."
   },
   "playVolume": {
    "_doc": "Axis-aligned in the skeleton frame, then carried through the layout rotation. The spec gives about 6,800 x 8,800 x 9,200 ly for the skeleton itself; padding keeps rolled shifts inside.",
@@ -747,5 +749,151 @@
   "homeworldSensor": 2200,
   "heldFrontSensor": 1300,
   "listeningPostSensor": 2600
+ },
+ "clusters": {
+  "_doc": "Each front is a tight cluster of star systems for the player to explore and conquer (designer: 'a tight cluster of star systems ranging 100-500 ly across with dozens of systems'). Counts and diameters are the designer's; the rest are proposed. A homeworld is a single home system.",
+  "systemsPerFront": [
+   24,
+   48
+  ],
+  "diameterLy": [
+   100,
+   500
+  ],
+  "clearanceLy": 80,
+  "_clearanceLy": "Gap kept between neighbouring clusters: a cluster's radius shrinks if needed so clusters never touch.",
+  "flattening": [
+   0.45,
+   0.9
+  ],
+  "_flattening": "Clusters are squashed ellipsoids: the two minor axes are drawn as a share of the major one.",
+  "minSpacingFactor": 0.42,
+  "_minSpacingFactor": "Systems keep at least factor * diameter / cbrt(count) apart.",
+  "linkFactor": 2.6,
+  "_linkFactor": "Each new system is placed within linkFactor * min spacing of an existing one, so clusters grow as connected filaments.",
+  "coreBias": 0.6,
+  "_coreBias": "Chance a new system grows from the older half of the cluster, which packs a denser core.",
+  "starClasses": {
+   "O": {
+    "weight": 0.01,
+    "color": "#9bb0ff",
+    "label": "O blue giant"
+   },
+   "B": {
+    "weight": 0.04,
+    "color": "#aabfff",
+    "label": "B blue-white"
+   },
+   "A": {
+    "weight": 0.08,
+    "color": "#cad7ff",
+    "label": "A white"
+   },
+   "F": {
+    "weight": 0.13,
+    "color": "#f8f7ff",
+    "label": "F yellow-white"
+   },
+   "G": {
+    "weight": 0.19,
+    "color": "#fff4ea",
+    "label": "G yellow dwarf"
+   },
+   "K": {
+    "weight": 0.25,
+    "color": "#ffd2a1",
+    "label": "K orange dwarf"
+   },
+   "M": {
+    "weight": 0.27,
+    "color": "#ffb06b",
+    "label": "M red dwarf"
+   },
+   "D": {
+    "weight": 0.03,
+    "color": "#e6ecff",
+    "label": "White dwarf"
+   }
+  },
+  "names": {
+   "_doc": "System names are built from these syllables. The cluster's primary system carries the front's name.",
+   "first": [
+    "Ae",
+    "Bel",
+    "Cor",
+    "Dra",
+    "Ess",
+    "Fen",
+    "Gal",
+    "Hal",
+    "Ith",
+    "Jor",
+    "Kae",
+    "Lys",
+    "Mor",
+    "Nyr",
+    "Ost",
+    "Pra",
+    "Quel",
+    "Ryn",
+    "Sol",
+    "Tal",
+    "Ul",
+    "Vey",
+    "Wyr",
+    "Xan",
+    "Yss",
+    "Zor",
+    "Ash",
+    "Cael",
+    "Dun",
+    "Eld",
+    "Ir",
+    "Kor",
+    "Lum",
+    "Myr",
+    "Oph",
+    "Sar",
+    "Teth",
+    "Vor"
+   ],
+   "middle": [
+    "",
+    "",
+    "",
+    "a",
+    "e",
+    "i",
+    "o",
+    "an",
+    "ar",
+    "el",
+    "is",
+    "or",
+    "yr"
+   ],
+   "last": [
+    "is",
+    "on",
+    "ara",
+    "eth",
+    "ix",
+    "os",
+    "ion",
+    "ane",
+    "ur",
+    "al",
+    "eon",
+    "ia",
+    "ast",
+    "ek",
+    "ira",
+    "oth",
+    "yx",
+    "enne",
+    "ar",
+    "ius"
+   ]
+  }
  }
 }

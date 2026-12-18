@@ -1,8 +1,20 @@
-import type { FactionId, FrontTypeId, LaneId, Yields } from '../data/types';
+import type { FactionId, FrontTypeId, LaneId, StarClass, Yields } from '../data/types';
 import type { Vec3 } from './vec';
 
 export type HomeworldId = 'rajia' | 'helio' | 'kundal';
 export type FrontOwner = FactionId | 'astrovalent' | 'none';
+
+/** One star system inside a front's cluster (or a homeworld's home system). */
+export interface StarSystem {
+  /** `${nodeId}.${index}` */
+  id: string;
+  name: string;
+  star: StarClass;
+  /** World position (ly). */
+  pos: Vec3;
+  /** The cluster's primary system, which carries the front's own name. */
+  primary: boolean;
+}
 
 export interface MapFront {
   id: string;
@@ -24,6 +36,10 @@ export interface MapFront {
   yields: Yields;
   /** Deep-space fronts only: the lane front the Helian spur leaves from. */
   spurFrom: string | null;
+  /** The cluster of star systems that makes up the front, centred on `pos`. */
+  systems: StarSystem[];
+  /** Farthest system from the cluster centre (ly). */
+  clusterRadius: number;
 }
 
 export interface MapHomeworld {
@@ -35,6 +51,8 @@ export interface MapHomeworld {
   /** Settled colony worlds inside home territory (Kundal: 0). */
   colonies: number;
   hiddenUntilPhase: number | null;
+  /** The home system: a homeworld is a single node with one system. */
+  systems: StarSystem[];
 }
 
 export interface MapLane {
@@ -60,6 +78,9 @@ export interface MapLink {
   /** Helian travel-time multiplier on this link (spurs are slow). */
   travelFactor: number;
   length: number;
+  /** Hyperlane termini: the system index at each end where the lane arrives. */
+  aSystem: number;
+  bSystem: number;
 }
 
 export interface Layout {
