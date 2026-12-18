@@ -266,12 +266,13 @@ export class Campaign {
   /** Have the two sides' forces met: a battle between them, or one side's sensors on the other's fleets? */
   private meet(): Place | null {
     for (const b of this.forces.battles) {
+      if ([...b.fleets.keys()].some((id) => this.forces.exercises.has(id))) continue;
       const sides = new Set([...b.fleets.values()].map((f) => f.side));
       if (sides.size === 2) return { node: b.node, sys: b.sys };
     }
     for (const side of SIDES) {
       const src = [...this.forces.sensorSources(side), ...this.economy.sensorSources(side)];
-      const seen = this.forces.fleets.find((f) => f.side !== side && this.forces.size(f) > 0 && !f.transit && this.forces.canSee(side, f, src));
+      const seen = this.forces.fleets.find((f) => f.side !== side && !f.exercise && this.forces.size(f) > 0 && !f.transit && this.forces.canSee(side, f, src));
       if (seen) return { ...seen.at };
     }
     return null;
@@ -396,7 +397,8 @@ export class Campaign {
       const anchor = [...this.anchors.values()].find((a) => a.battle === b.id);
       const w = b.outcome?.winner ?? null;
       const sides = new Set([...b.fleets.values()].map((f) => f.side));
-      if (w && sides.size === 2) {
+      const exercise = [...b.fleets.keys()].some((id) => this.forces.exercises.has(id));
+      if (w && sides.size === 2 && !exercise) {
         this.victories[w]++;
         const i = this.data.intel;
         this.addIntel(w, Math.min(i.perBattleMax, i.perVictory + i.perEnemyShip * (b.losses[ENEMY[w]] ?? 0)));

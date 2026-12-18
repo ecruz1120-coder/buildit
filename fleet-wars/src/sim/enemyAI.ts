@@ -30,6 +30,9 @@ import type { Research } from './research';
 import { scaleCost } from './scaling';
 import { dist, type Vec3 } from './vec';
 
+/** Fronts an expanding fleet may settle: unclaimed, or held only by Astrovalent nests. */
+const OPEN: string[] = ['none', 'astrovalent'];
+
 export type AiRole = 'defend' | 'attack' | 'raid' | 'expand';
 
 export interface Assignment {
@@ -204,7 +207,7 @@ export class EnemyAI {
   }
 
   combatFleets(): Fleet[] {
-    return this.forces.fleets.filter((f) => f.side === this.side && this.forces.size(f) > 0 && this.strengthOf(f) > 0 && !this.sys.autonomy.bound.has(f.id) && !this.mustering(f));
+    return this.forces.fleets.filter((f) => f.side === this.side && !f.exercise && this.forces.size(f) > 0 && this.strengthOf(f) > 0 && !this.sys.autonomy.bound.has(f.id) && !this.mustering(f));
   }
 
   /** A new fleet still gathering at a yard that is building for it: it takes no assignment yet. */
@@ -282,7 +285,7 @@ export class EnemyAI {
       for (const f of pool) {
         if (expanders.length >= this.diff.expanders) break;
         const cur = this.roles.get(f.id);
-        const t = cur?.role === 'expand' && this.forces.ownerOf(cur.node) === 'none' && !taken.has(cur.node) ? cur.node : this.expansionTarget(f, taken);
+        const t = cur?.role === 'expand' && OPEN.includes(this.forces.ownerOf(cur.node)) && !taken.has(cur.node) ? cur.node : this.expansionTarget(f, taken);
         if (!t) continue;
         taken.add(t);
         expanders.push(f);
@@ -379,8 +382,9 @@ export class EnemyAI {
   expansionTarget(f: Fleet, taken: Set<string> = new Set()): string | null {
     const pos = this.forces.positionOf(f);
     const options = this.forces.map.fronts
-      .filter((x) => x.owner === 'none' && !taken.has(x.id))
-      .sort((a, b) => Number(b.worlds > 0) - Number(a.worlds > 0) || dist(pos, a.pos) - dist(pos, b.pos));
+      .filter((x) => OPEN.includes(x.owner) && !taken.has(x.id))
+      // Open ground first, then fronts the Astrovalents hold (their nests must be cleared to settle).
+      .sort((a, b) => Number(a.owner === 'astrovalent') - Number(b.owner === 'astrovalent') || Number(b.worlds > 0) - Number(a.worlds > 0) || dist(pos, a.pos) - dist(pos, b.pos));
     for (const x of options.slice(0, 8)) if (this.canReach(f, x.id)) return x.id;
     return null;
   }
@@ -405,7 +409,7 @@ export class EnemyAI {
 
   /** Idle fleets in the same system join into one. */
   private consolidate(): void {
-    const idle = this.forces.fleets.filter((f) => f.side === this.side && !f.transit && f.battle === null && !f.orders.length && this.forces.size(f) > 0 && !this.sys.autonomy.bound.has(f.id));
+    const idle = this.forces.fleets.filter((f) => f.side === this.side && !f.exercise && !f.transit && f.battle === null && !f.orders.length && this.forces.size(f) > 0 && !this.sys.autonomy.bound.has(f.id));
     const byPlace = new Map<string, Fleet[]>();
     for (const f of idle) {
       const k = `${f.at.node}:${f.at.sys}`;
@@ -571,13 +575,32 @@ export class EnemyAI {
     const st = this.economy.stocks[this.side];
     let budget = Math.max(0, (st.capital - this.reserve().capital) * this.diff.shipShare);
     const out: string[] = [];
+    // Expanders facing nests get their dropships first, and room under the ceiling is kept for them.
+    const wanted = this.dropshipsWanted();
+    let reserve = wanted.reduce((a, w) => a + w.n, 0);
+    const dropCat = this.forces.types.def(this.forces.types.idx('dropship')).category;
+    for (const w of wanted) {
+      for (const s of this.economy.of(this.side)) {
+        if (s.production.length) continue;
+        const n = Math.min(w.n, this.room()[dropCat]);
+        if (n <= 0) break;
+        const one = this.economy.shipCost(s, 'dropship');
+        if (!this.spareOk({ materials: one.materials * n, capital: one.capital * n, energy: one.energy * n }, budget)) continue;
+        if (this.economy.queueShips(s, 'dropship', n, w.fleet.id).ok) {
+          budget -= one.capital * n;
+          reserve -= n;
+          out.push(`${s.name}:${n} dropship`);
+          break;
+        }
+      }
+    }
     const mix = this.mix();
     for (const s of this.economy.of(this.side)) {
       if (s.production.length) continue;
       const id = this.pickShip(s, mix);
       if (!id) continue;
       const cat = this.forces.types.def(this.forces.types.idx(id)).category;
-      let n = Math.min(this.data.economy.batch, this.room()[cat]);
+      let n = Math.min(this.data.economy.batch, this.room()[cat] - (cat === dropCat || this.research.ceiling(this.side).anyKind ? Math.max(0, reserve) : 0));
       while (n > 0) {
         const one = this.economy.shipCost(s, id);
         const c = { materials: one.materials * n, capital: one.capital * n, energy: one.energy * n };
@@ -643,23 +666,42 @@ export class EnemyAI {
   troopStep(): boolean {
     const own = this.economy.of(this.side);
     const have = own.some((s) => s.troops.some((t) => t.unit === 'infiltrator' && t.count > 0) || s.training.some((q) => q.id === 'infiltrator'));
-    const aboard = this.sys.frontier ? this.forces.fleets.some((f) => f.side === this.side && this.sys.frontier!.aboard(f).some((x) => x.unit === 'infiltrator' && x.count > 0)) : false;
-    if (have || aboard || !this.needsClearing()) return false;
+    // Train when an expander facing nests has troop space and nothing aboard, and none wait at a depot.
+    const fr = this.sys.frontier;
+    const wanting = !!fr && this.forces.fleets.some((f) => {
+      const a = this.roles.get(f.id);
+      return f.side === this.side && a?.role === 'expand' && fr.capacity(f) > 0 && fr.carried(f) === 0 && this.frontNeedsClearing(a.node);
+    });
+    if (have || !wanting) return false;
     const s = own.find((x) => !this.economy.groundBlock(x, 'infiltrator'));
     if (!s || !this.spareOk(this.economy.groundCost(s, 'infiltrator'))) return false;
     return this.economy.queueGround(s, 'infiltrator', this.data.economy.groundCompanies).ok;
   }
 
-  /** Whether an expanding fleet's front has a system it could settle but for nests. */
-  private needsClearing(): boolean {
+  /** Whether a front has a system that could be settled but for nests. */
+  private frontNeedsClearing(node: string): boolean {
     const fr = this.sys.frontier;
     if (!fr) return false;
-    for (const a of this.roles.values()) {
-      if (a.role !== 'expand') continue;
-      const systems = this.forces.systemsOf(a.node);
-      for (let i = 0; i < systems.length; i++) if (fr.liveNests(a.node, i).length && this.economy.worldBody(a.node, i)) return true;
-    }
+    const systems = this.forces.systemsOf(node);
+    for (let i = 0; i < systems.length; i++) if (fr.liveNests(node, i).length && this.economy.worldBody(node, i)) return true;
     return false;
+  }
+
+  /** Dropships each expander facing nests still lacks (dropshipsPerExpander, less those it has or has on order). */
+  dropshipsWanted(): { fleet: Fleet; n: number }[] {
+    const ti = this.forces.types.idx('dropship');
+    const out: { fleet: Fleet; n: number }[] = [];
+    for (const f of this.forces.fleets) {
+      if (f.side !== this.side) continue;
+      const a = this.roles.get(f.id);
+      if (a?.role !== 'expand' || !this.frontNeedsClearing(a.node)) continue;
+      let have = f.counts[ti] ?? 0;
+      for (const s of this.economy.of(this.side)) for (const q of s.production) if (q.forFleet === f.id && q.id === 'dropship') have += q.count - q.built;
+      for (const [id, to] of this.sys.autonomy.bound) if (to === f.id) have += this.forces.fleet(id)?.counts[ti] ?? 0;
+      const n = this.data.economy.dropshipsPerExpander - have;
+      if (n > 0) out.push({ fleet: f, n });
+    }
+    return out;
   }
 
   private commanders(): void {
@@ -721,9 +763,21 @@ export class EnemyAI {
    */
   settle(f: Fleet): void {
     const a = this.roles.get(f.id);
-    if (!a || a.role !== 'expand' || f.transit || f.battle !== null || f.orders.length) return;
-    if (f.at.node !== a.node) return;
+    if (!a || a.role !== 'expand' || f.transit || f.battle !== null) return;
     const fr = this.sys.frontier;
+    // At a depot with room aboard: embark the infiltrators (even with the goal's order already given).
+    const here = this.economy.settlementAt(f.at.node, f.at.sys);
+    if (fr && here?.side === this.side && fr.capacity(f) > fr.carried(f) && this.frontNeedsClearing(a.node) && here.troops.some((t) => t.unit === 'infiltrator' && t.count > 0)) {
+      const st = here.troops.find((t) => t.unit === 'infiltrator')!;
+      fr.embark(f, here, 'infiltrator', st.count);
+    }
+    // Troops aboard after a trip to the depot: back to the front.
+    const p = this.sys.autonomy.plan(f);
+    if (fr && p.goals[0]?.node !== a.node && fr.carried(f) > 0) {
+      p.goals = [{ kind: 'take', node: a.node }];
+      p.goalIndex = 0;
+    }
+    if (f.orders.length || f.at.node !== a.node) return;
     const systems = this.forces.systemsOf(a.node);
     const free = (i: number) => this.economy.worldBody(a.node, i) && !this.economy.settlementAt(a.node, i) && !this.economy.expeditions.some((e) => e.node === a.node && e.sys === i);
     // Explored systems first (an expedition needs one), nearest first.
@@ -752,14 +806,11 @@ export class EnemyAI {
     }
   }
 
+  /** Send the fleet to the depot: its goal becomes the depot's system, so auto takes it there and keeps it there. */
   private fetchTroops(f: Fleet, s: Settlement): void {
-    const fr = this.sys.frontier!;
-    if (!f.transit && f.at.node === s.node && f.at.sys === s.sys) {
-      const st = s.troops.find((t) => t.unit === 'infiltrator')!;
-      fr.embark(f, s, 'infiltrator', st.count);
-      return;
-    }
-    this.forces.issue(f, { kind: 'move', target: { node: s.node, sys: s.sys } });
+    const p = this.sys.autonomy.plan(f);
+    p.goals = [{ kind: 'hold', node: s.node, sys: s.sys }];
+    p.goalIndex = 0;
   }
 
   /** Rajian defenders at key fronts cloak; Helian fleets raise interdiction fields over the lane keys they hold. */

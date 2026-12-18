@@ -30,7 +30,9 @@ export class TopBar {
   morale: Morale | null = null;
   /** The current act (milestone 10). */
   act: (() => string) | null = null;
-  constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, private frontier: Frontier | null, handlers: { help: () => void; debug: () => void; menu: () => void; research?: () => void; campaign?: () => void }) {
+  /** Whether sound is muted (milestone 11). */
+  muted: (() => boolean) | null = null;
+  constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, private frontier: Frontier | null, handlers: { help: () => void; debug: () => void; menu: () => void; research?: () => void; campaign?: () => void; save?: () => void; sound?: () => void }) {
     this.root = el(`
       <div class="topbar">
         <div class="side">
@@ -45,6 +47,8 @@ export class TopBar {
           <div class="stocks"></div>
           ${handlers.campaign ? '<button class="btn icon war" data-a="campaign" title="War room: acts, objectives, anchor battles and victory (C)">WAR</button>' : ''}
           ${handlers.research ? '<button class="btn icon rnd" data-a="research" title="Research, upgrades, standing and yards (R)">R&amp;D</button>' : ''}
+          ${handlers.save ? '<button class="btn icon" data-a="save" title="Save the game (Ctrl+S)">SAVE</button>' : ''}
+          ${handlers.sound ? '<button class="btn icon snd" data-a="sound" title="Sound on or off (M)">SND</button>' : ''}
           <span class="seed-chip">SEED <b>${escapeHtml(seed)}</b></span>
           <button class="btn icon" data-a="debug" title="Debug (F9)">DBG</button>
           <button class="btn icon" data-a="help" title="Controls (F1)">?</button>
@@ -65,6 +69,8 @@ export class TopBar {
     this.root.querySelector('[data-a=debug]')!.addEventListener('click', handlers.debug);
     this.root.querySelector('[data-a=menu]')!.addEventListener('click', handlers.menu);
     if (handlers.research) this.root.querySelector('[data-a=research]')!.addEventListener('click', handlers.research);
+    if (handlers.save) this.root.querySelector('[data-a=save]')!.addEventListener('click', handlers.save);
+    if (handlers.sound) this.root.querySelector('[data-a=sound]')!.addEventListener('click', handlers.sound);
     if (handlers.campaign) this.root.querySelector('[data-a=campaign]')!.addEventListener('click', handlers.campaign);
     this.stocksEl.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-a=sellcore]')) this.frontier?.sellCores(this.faction, 1);
@@ -72,6 +78,7 @@ export class TopBar {
   }
 
   update(): void {
+    if (this.muted) this.root.querySelector('[data-a=sound]')?.classList.toggle('off', this.muted());
     const c = this.clock;
     const text = c.calendar.format(c.date());
     if (text !== this.lastText) {
@@ -105,7 +112,10 @@ Worlds and stations ${pct(b.worlds)} (55%) · fleets ${pct(b.fleets)} (25%) · b
         this.lastStocks = html;
       }
     }
-    if (this.meta.innerHTML !== meta) this.meta.innerHTML = meta;
+    if (this.meta.innerHTML !== meta) {
+      this.meta.innerHTML = meta;
+      this.meta.title = this.meta.textContent ?? '';
+    }
     this.speedButtons.forEach((b, i) => b.classList.toggle('active', i === c.speedIndex));
   }
 }
@@ -412,12 +422,14 @@ export function helpOverlay(onClose: () => void): HTMLElement {
           <tr><td>Jump to the last report</td><td><kbd>Space</kbd></td></tr>
           <tr><td>Research, upgrades, standing and yards</td><td><kbd>R</kbd> or the Research button</td></tr>
           <tr><td>War room: act, objectives, anchor battles, intel, victory</td><td><kbd>C</kbd> or the WAR button</td></tr>
+          <tr><td>Save the game</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd> or the SAVE button; load from the start screen</td></tr>
           <tr><td>Pan</td><td><kbd>Right drag</kbd>, <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> or screen edge</td></tr>
           <tr><td>Zoom</td><td><kbd>Mouse wheel</kbd></td></tr>
           <tr><td>Orbit and tilt</td><td><kbd>Middle drag</kbd> or <kbd>Alt</kbd>+<kbd>Left drag</kbd>, <kbd>Q</kbd><kbd>E</kbd> to turn</td></tr>
           <tr><td>Pause</td><td><kbd>Tab</kbd> or the <kbd>II</kbd> button</td></tr>
           <tr><td>Faster / slower</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
           <tr><td>Deselect</td><td><kbd>Esc</kbd></td></tr>
+          <tr><td>Sound on or off</td><td><kbd>M</kbd></td></tr>
           <tr><td>Debug panel · this help</td><td><kbd>F9</kbd> · <kbd>F1</kbd></td></tr>
         </table>
         <div class="note">Each front is a cluster of dozens of star systems. Helians ride hyperlanes, which cut distance 100×: the main lane between fronts, joined at each cluster's 2 to 6 entry systems (⇌), and local lanes inside a cluster. They never recalibrate. Rajians fold instantly to surveyed points; every jump spends range, and once a quarter or less is left the warp core recalibrates. Fronts in dark fog are unexplored and cannot be selected. Dimmed fronts are shown as last surveyed. Each front's drop line meets the reference plane at the Void Rift's height; a dashed line hangs below it.</div>

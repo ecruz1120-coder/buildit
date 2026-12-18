@@ -297,11 +297,12 @@ describe('fleet ceiling (spec: Progression → fleet caps)', () => {
     expect(s.camp.mergeCap(a, s.forces.createFleet('rajian', 'C', p))).toBeNull();
   });
 
-  it('Phases 0 and 1 allow fleets of 30 ships of any kind; the rank opens a share, never fewer than 30 a fleet', () => {
+  it('Phases 0 and 1 allow 5 fleets of 30 ships of any kind at every rank; the rank gates only the rise above them', () => {
     const s = setup();
     s.camp.goTo('P1A2');
     const c = s.rs.ceiling('rajian');
-    expect(c).toMatchObject({ anyKind: true, warships: 30, spacecraft: 30, fleets: Math.round(5 * TECH_DATA.progression.rankCeiling[0]) });
+    expect(TECH_DATA.progression.rankCeiling[0]).toBeLessThan(1);
+    expect(c).toMatchObject({ anyKind: true, warships: 30, spacecraft: 30, fleets: 5 });
     const p = { node: 'rajia', sys: 0 };
     const a = s.forces.createFleet('rajian', 'A', p), b = s.forces.createFleet('rajian', 'B', p);
     s.forces.addUnits(a, s.forces.types.idx('fighter'), 20);

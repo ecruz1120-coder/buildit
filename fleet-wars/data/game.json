@@ -1,0 +1,553 @@
+{
+  "_doc": "Milestone 11 (finish): saves, the opening tutorial, the Fleet Academy and sound. Everything here is proposed unless a _doc says the spec fixes it.",
+  "saves": {
+    "_doc": "Spec: saves go to the browser's IndexedDB as a snapshot of the simulation. Proposed: one autosave slot, written every autosaveYears in-game years and when you leave for the menu; manual saves (the Save button or Ctrl+S) each take a slot of their own, up to maxManual (the oldest manual save makes way).",
+    "autosaveYears": 5,
+    "maxManual": 12
+  },
+  "tutorial": {
+    "_doc": "Spec: a guided first session set in the pre-war years, which can be skipped, in eight parts (the camera, selecting and orders; the two clocks and speed; the recon ship and scouting; a nest cleared and the world held; one building of each path; research; a fleet formed, its doctrine, auto and manual; a first skirmish and repairs). Proposed: the steps, their texts, the measures that finish them and the scene-setting. Each step can also be passed with Next.",
+    "steps": [
+      {
+        "id": "camera",
+        "part": 1,
+        "title": "The theater",
+        "text": "This is the theater: thirty-five fronts around the Void Rift. Pan with the right mouse button or the arrow keys, zoom with the wheel, orbit with the middle button.",
+        "done": [
+          {
+            "metric": "camera",
+            "gain": 3
+          }
+        ],
+        "labels": [
+          "Move the camera"
+        ]
+      },
+      {
+        "id": "select",
+        "part": 1,
+        "title": "Your fleets",
+        "text": "Your fleets are listed on the left. Click one there or on the map to select it; drag a box to select several.",
+        "done": [
+          {
+            "metric": "selectFleet",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Select a fleet"
+        ]
+      },
+      {
+        "id": "order",
+        "part": 1,
+        "title": "Orders",
+        "text": "With a fleet selected, right click a front or system to send it there. A, S, H and P attack-move, stop, hold and patrol; Shift queues orders.",
+        "done": [
+          {
+            "metric": "orders",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Give an order"
+        ]
+      },
+      {
+        "id": "clocks",
+        "part": 2,
+        "title": "Two clocks",
+        "text": "The world clock runs years in seconds; when you take command of a battle the battle clock takes over, in sols a minute. Tab pauses, + and − change the speed.",
+        "done": [
+          {
+            "metric": "speedChanges",
+            "gain": 2
+          }
+        ],
+        "labels": [
+          "Change the speed or pause twice"
+        ]
+      },
+      {
+        "id": "recon",
+        "part": 3,
+        "title": "Recon",
+        "text": "Recon 1 is your eyes. Send it to an uncharted front to explore its systems, then double click a system (or select it and press Enter) to enter it and see its worlds.",
+        "done": [
+          {
+            "metric": "explored",
+            "gain": 1
+          },
+          {
+            "metric": "systemViews",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Explore a system",
+          "Enter a system"
+        ]
+      },
+      {
+        "id": "nest",
+        "part": 4,
+        "title": "Clearing a nest",
+        "text": "Most unclaimed worlds hold Astrovalent nests. The Training Detachment's dropship is at your homeworld: in the homeworld's world panel, embark scouts and infiltrators, fly to an explored nest world, Scout it, then Land on a nest.",
+        "setup": [
+          "dropship"
+        ],
+        "done": [
+          {
+            "metric": "landings",
+            "gain": 1
+          },
+          {
+            "metric": "nestsCleared",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Land on a nest",
+          "Clear it"
+        ]
+      },
+      {
+        "id": "hold",
+        "part": 4,
+        "title": "Holding the world",
+        "text": "A cleared world is not yet yours. Send an outpost expedition from the system's world panel: it must hold the world, with no enemy fleet in the system, until it is founded (6 cycles to take an enemy world).",
+        "done": [
+          {
+            "metric": "settlements",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Found a settlement"
+        ]
+      },
+      {
+        "id": "build",
+        "part": 5,
+        "title": "Building",
+        "text": "Each world builds on three paths. In a world panel, queue one Development, one Military and one Expansion building.",
+        "done": [
+          {
+            "metric": "buildDevelopment",
+            "gain": 1
+          },
+          {
+            "metric": "buildMilitary",
+            "gain": 1
+          },
+          {
+            "metric": "buildExpansion",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Development",
+          "Military",
+          "Expansion"
+        ]
+      },
+      {
+        "id": "research",
+        "part": 6,
+        "title": "Research",
+        "text": "Press R for the research command. The tree has a column for each phase and a row for each path; a node shows its cost and what blocks it. Research one technology.",
+        "done": [
+          {
+            "metric": "researchViews",
+            "gain": 1
+          },
+          {
+            "metric": "researched",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Open the research command",
+          "Research a technology"
+        ]
+      },
+      {
+        "id": "fleet",
+        "part": 7,
+        "title": "Forming a fleet",
+        "text": "Select a fleet and press D for the designer. Form a group and detach it as a fleet of its own (or join two fleets in the same system), set a doctrine, and switch between auto and manual.",
+        "done": [
+          {
+            "metric": "fleetsFormed",
+            "gain": 1
+          },
+          {
+            "metric": "doctrine",
+            "gain": 1
+          },
+          {
+            "metric": "autoToggles",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Form or join a fleet",
+          "Set a doctrine",
+          "Switch auto or manual"
+        ]
+      },
+      {
+        "id": "skirmish",
+        "part": 8,
+        "title": "First skirmish",
+        "text": "An exercise flight waits on a front near home. Attack it with a fleet: when the battle begins you can take command, or let your commander fight it.",
+        "setup": [
+          "exercise"
+        ],
+        "done": [
+          {
+            "metric": "skirmishes",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Fight the exercise flight"
+        ]
+      },
+      {
+        "id": "repair",
+        "part": 8,
+        "title": "Repairs",
+        "text": "Bring a damaged fleet to one of your worlds with a shipyard and press Repair in the fleet panel. The tutorial ends here: the pre-war is yours.",
+        "done": [
+          {
+            "metric": "repairs",
+            "gain": 1
+          }
+        ],
+        "labels": [
+          "Start repairs"
+        ]
+      }
+    ],
+    "setup": {
+      "_doc": "Proposed: the dropship lent for the landing, and the exercise flight for the first skirmish (no AI commands it and the campaign does not count it as first contact).",
+      "dropshipFleet": "Training Detachment",
+      "dropshipUnits": {
+        "dropship": 1,
+        "fighter": 2
+      },
+      "exerciseFleet": "Exercise Aggressors",
+      "exerciseUnits": {
+        "fighter": 3
+      }
+    }
+  },
+  "academy": {
+    "_doc": "Spec: a menu of short scenario lessons, open at any time; each sets up a situation, shows a wrong approach failing, shows the right approach, then lets the player try it; the eight subjects are fixed; hidden bonuses are never stated. Proposed: each lesson's uniform, forces and numbers below, and the map seed the lessons are fought on. The wrong and right runs are played out in the simulation each time the lesson is opened.",
+    "seed": "front-a",
+    "lessons": [
+      {
+        "id": "counters",
+        "kind": "counters",
+        "side": "rajian",
+        "title": "Which craft counters which",
+        "brief": "A Helian swarm of drones is inbound on your system. You have the budget for one kind of craft to meet it.",
+        "wrong": "Meet the swarm with fighters, the all-round craft.",
+        "right": "Meet it with bombers: their payloads blast through a swarm.",
+        "tryText": "Break the drone swarm.",
+        "params": {
+          "enemy": {
+            "swarm_drone": 400
+          },
+          "budgetShare": 1,
+          "wrong": "fighter",
+          "right": "bomber"
+        }
+      },
+      {
+        "id": "choke",
+        "kind": "choke",
+        "side": "rajian",
+        "title": "Holding a choke point",
+        "brief": "Helian raiders will ride the lane toward a rich front. You have one picket. The lane key between them is a poor front.",
+        "wrong": "Guard the rich front itself.",
+        "right": "Hold the lane key: every raid down the lane must pass it.",
+        "tryText": "Stop the raid before it reaches the rich front.",
+        "params": {
+          "raiders": {
+            "fighter": 12
+          },
+          "picket": {
+            "fighter": 16
+          }
+        }
+      },
+      {
+        "id": "skip",
+        "kind": "skip",
+        "side": "rajian",
+        "title": "When to skip a system",
+        "brief": "Two nest worlds are open to your landing detachment: one held by a high-threat species, one by a low one.",
+        "wrong": "Land on the high-threat world first: it looks the richer prize.",
+        "right": "Skip it for now and clear the low-threat world.",
+        "tryText": "Clear a nest.",
+        "params": {
+          "hardThreat": 3,
+          "easyThreat": 1,
+          "detachment": {
+            "dropship": 1
+          },
+          "troops": {
+            "infiltrator": 1600,
+            "scout": 200
+          },
+          "escort": {
+            "fighter": 10
+          }
+        }
+      },
+      {
+        "id": "backing",
+        "kind": "backing",
+        "side": "rajian",
+        "title": "Orbital backing and infiltration",
+        "brief": "Your infiltrators are going down on a threat-2 nest. Armed ships in orbit can back them; on defense, a garrison and defenders keep enemy infiltrators off your own worlds.",
+        "wrong": "Land with the dropship alone.",
+        "right": "Bring armed ships into orbit before the landing.",
+        "tryText": "Clear the nest with orbital backing.",
+        "params": {
+          "threat": 2,
+          "detachment": {
+            "dropship": 1
+          },
+          "troops": {
+            "infiltrator": 1600,
+            "scout": 200
+          },
+          "escort": {
+            "fighter": 20
+          }
+        }
+      },
+      {
+        "id": "distance",
+        "kind": "distance",
+        "side": "rajian",
+        "title": "Fleet morale, distance and supply",
+        "brief": "A fleet is posted to a front for three years. Its base is the nearest world with a yard or depot.",
+        "wrong": "Post it to the farthest front, far beyond any base.",
+        "right": "Post it within reach of a base.",
+        "tryText": "Keep the fleet's morale up.",
+        "params": {
+          "years": 3,
+          "fleet": {
+            "fighter": 20
+          },
+          "keepAbove": 0.6
+        }
+      },
+      {
+        "id": "lepidex",
+        "kind": "lepidex",
+        "side": "rajian",
+        "title": "Handling a Quicksilver Lepidex swarm",
+        "brief": "A Lepidex swarm has formed on your survey fleet's front.",
+        "wrong": "Stand and fire on it.",
+        "right": "Vent an energy surge from a picket far off to lure it away, and move the fleet out.",
+        "tryText": "Get the survey fleet clear without losing its shields.",
+        "params": {
+          "fleet": {
+            "fighter": 12
+          },
+          "lureLy": 3000,
+          "hours": 400
+        }
+      },
+      {
+        "id": "auto",
+        "kind": "auto",
+        "side": "rajian",
+        "title": "Running several fronts with auto fleets",
+        "brief": "Your fleet holds a front of many systems. Raiders have slipped into another system of it while you watch elsewhere.",
+        "wrong": "Leave the fleet on manual and wait for your own orders.",
+        "right": "Hand it to auto with an aggressive doctrine and a goal to hold the front: it goes after any enemy it finds there.",
+        "tryText": "Find and break the raid.",
+        "params": {
+          "fleet": {
+            "fighter": 20
+          },
+          "raiders": {
+            "fighter": 6
+          },
+          "hours": 3000
+        }
+      },
+      {
+        "id": "retreat",
+        "kind": "retreat",
+        "side": "rajian",
+        "title": "When to retreat",
+        "brief": "Your squadron is about to meet a strike group twice its size. A commander dies with a fleet that loses more than 60% of its ships.",
+        "wrong": "Take manual command and fight to the end.",
+        "right": "Leave it on auto under a doctrine that breaks off when the losses or the odds turn against it.",
+        "tryText": "Bring the commander home alive.",
+        "params": {
+          "cadet": {
+            "fighter": 20
+          },
+          "enemy": {
+            "fighter": 45
+          },
+          "doctrine": "screening"
+        }
+      }
+    ]
+  },
+  "sound": {
+    "_doc": "Spec: sound (milestone 11). Proposed: every sound is synthesized in the browser with WebAudio (no sound files), so the cues below are oscillator voices: wave, start and end pitch in Hz, length in seconds, peak gain, and a delay for the later notes of a chord. volume is the master level; the game starts unmuted and M or the SND button mutes it (kept in the browser). The ambient bed is two low detuned drones under a slow filter sweep.",
+    "volume": 0.6,
+    "attack": 0.008,
+    "cues": {
+      "click": [
+        {
+          "wave": "triangle",
+          "from": 1320,
+          "to": 990,
+          "dur": 0.045,
+          "gain": 0.05
+        }
+      ],
+      "select": [
+        {
+          "wave": "sine",
+          "from": 660,
+          "to": 880,
+          "dur": 0.07,
+          "gain": 0.06
+        }
+      ],
+      "order": [
+        {
+          "wave": "triangle",
+          "from": 440,
+          "to": 660,
+          "dur": 0.09,
+          "gain": 0.07
+        },
+        {
+          "wave": "triangle",
+          "from": 660,
+          "to": 990,
+          "dur": 0.09,
+          "gain": 0.05,
+          "delay": 0.06
+        }
+      ],
+      "battle": [
+        {
+          "wave": "sawtooth",
+          "from": 220,
+          "to": 180,
+          "dur": 0.35,
+          "gain": 0.09
+        },
+        {
+          "wave": "sawtooth",
+          "from": 330,
+          "to": 270,
+          "dur": 0.35,
+          "gain": 0.06,
+          "delay": 0.18
+        },
+        {
+          "wave": "square",
+          "from": 110,
+          "to": 90,
+          "dur": 0.6,
+          "gain": 0.05,
+          "delay": 0.36
+        }
+      ],
+      "ground": [
+        {
+          "wave": "square",
+          "from": 160,
+          "to": 120,
+          "dur": 0.25,
+          "gain": 0.06
+        },
+        {
+          "wave": "square",
+          "from": 160,
+          "to": 120,
+          "dur": 0.25,
+          "gain": 0.06,
+          "delay": 0.3
+        }
+      ],
+      "success": [
+        {
+          "wave": "sine",
+          "from": 523,
+          "to": 523,
+          "dur": 0.18,
+          "gain": 0.07
+        },
+        {
+          "wave": "sine",
+          "from": 659,
+          "to": 659,
+          "dur": 0.18,
+          "gain": 0.06,
+          "delay": 0.12
+        },
+        {
+          "wave": "sine",
+          "from": 784,
+          "to": 784,
+          "dur": 0.35,
+          "gain": 0.06,
+          "delay": 0.24
+        }
+      ],
+      "fail": [
+        {
+          "wave": "triangle",
+          "from": 330,
+          "to": 220,
+          "dur": 0.5,
+          "gain": 0.08
+        },
+        {
+          "wave": "triangle",
+          "from": 262,
+          "to": 175,
+          "dur": 0.6,
+          "gain": 0.06,
+          "delay": 0.15
+        }
+      ],
+      "save": [
+        {
+          "wave": "sine",
+          "from": 880,
+          "to": 1175,
+          "dur": 0.12,
+          "gain": 0.05
+        }
+      ]
+    },
+    "ambient": {
+      "freqs": [
+        55,
+        82.6
+      ],
+      "detune": 4,
+      "gain": 0.018,
+      "filterFrom": 220,
+      "filterTo": 620,
+      "sweepSeconds": 40
+    }
+  }
+}

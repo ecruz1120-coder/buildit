@@ -21,6 +21,9 @@ export interface Rng {
   unitVector(): [number, number, number];
   /** Derive an independent child stream. */
   fork(label: string): Rng;
+  /** The generator's four words of state, for saves (milestone 11). */
+  state(): [number, number, number, number];
+  setState(s: readonly number[]): void;
 }
 
 function cyrb128(str: string): [number, number, number, number] {
@@ -58,6 +61,10 @@ export function createRng(seed: string): Rng {
 
   const rng: Rng = {
     next,
+    state: () => [a >>> 0, b >>> 0, c >>> 0, d >>> 0],
+    setState: (s) => {
+      [a, b, c, d] = [s[0] >>> 0, s[1] >>> 0, s[2] >>> 0, s[3] >>> 0];
+    },
     range: (min, max) => min + (max - min) * next(),
     int: (min, max) => min + Math.floor(next() * (max - min + 1)),
     chance: (p) => next() < p,

@@ -10,7 +10,9 @@ import moraleJson from '../../data/morale.json';
 import doctrineJson from '../../data/doctrine.json';
 import aiJson from '../../data/ai.json';
 import actsJson from '../../data/acts.json';
-import type { ActsData, AiData, AstrovalentData, BalanceData, CalendarData, CombatData, DoctrineData, EconomyData, MapData, MoraleData, TechData, UnitsData } from './types';
+import gameJson from '../../data/game.json';
+import type {
+  GameData, ActsData, AiData, AstrovalentData, BalanceData, CalendarData, CombatData, DoctrineData, EconomyData, MapData, MoraleData, TechData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -294,3 +296,68 @@ export function checkActsData(d: ActsData, units: UnitsData, map: MapData, tech:
 }
 
 export const ACTS_DATA: ActsData = checkActsData(actsJson as unknown as ActsData, UNITS_DATA, MAP_DATA, TECH_DATA);
+
+/** Every measure a tutorial step may name: the simulation's (src/sim/tutorial.ts) and the interface's. */
+export const TUTORIAL_METRICS = ['orders', 'explored', 'nestsCleared', 'landings', 'settlements', 'buildDevelopment', 'buildMilitary', 'buildExpansion', 'researched', 'fleetsFormed', 'doctrine', 'autoToggles', 'skirmishes', 'repairs', 'camera', 'selectFleet', 'speedChanges', 'systemViews', 'researchViews'];
+
+/** The eight subjects the spec gives the Fleet Academy. */
+export const ACADEMY_KINDS = ['counters', 'choke', 'skip', 'backing', 'distance', 'lepidex', 'auto', 'retreat'] as const;
+
+/** Every cue the game plays. */
+export const SOUND_CUES = ['click', 'select', 'order', 'battle', 'ground', 'success', 'fail', 'save'] as const;
+
+function checkGameData(d: GameData, units: UnitsData): GameData {
+  const fail = (m: string) => {
+    throw new Error(`data/game.json: ${m}`);
+  };
+  if (!(d.saves.autosaveYears > 0)) fail('saves.autosaveYears must be positive');
+  if (!(d.saves.maxManual >= 1)) fail('saves.maxManual must be at least 1');
+  const t = d.tutorial;
+  const ids = new Set<string>();
+  const parts = new Set<number>();
+  for (const s of t.steps) {
+    if (ids.has(s.id)) fail(`tutorial step ${s.id} twice`);
+    ids.add(s.id);
+    parts.add(s.part);
+    for (const c of s.done) if (!TUTORIAL_METRICS.includes(c.metric)) fail(`tutorial step ${s.id}: unknown measure ${c.metric}`);
+    for (const a of s.setup ?? []) if (!['dropship', 'exercise'].includes(a)) fail(`tutorial step ${s.id}: unknown setup ${a}`);
+    if (s.labels && s.labels.length !== s.done.length) fail(`tutorial step ${s.id}: one label per condition`);
+  }
+  for (let p = 1; p <= 8; p++) if (!parts.has(p)) fail(`the tutorial lacks part ${p} of the spec's eight`);
+  for (const u of [...Object.keys(t.setup.dropshipUnits), ...Object.keys(t.setup.exerciseUnits)]) if (!units.units.some((x) => x.id === u)) fail(`unknown ship ${u}`);
+  // The Fleet Academy: one lesson for each of the spec's eight subjects, every ship it names known.
+  const kinds = new Set<string>();
+  for (const l of d.academy.lessons) {
+    if (kinds.has(l.kind)) fail(`academy lesson ${l.kind} twice`);
+    kinds.add(l.kind);
+    for (const k of ['title', 'brief', 'wrong', 'right', 'tryText'] as const) if (!l[k]) fail(`academy lesson ${l.kind}: no ${k}`);
+    const walk = (v: unknown, path: string): void => {
+      if (!v || typeof v !== 'object') return;
+      for (const [k, x] of Object.entries(v)) {
+        if (/units$|^(enemy|raiders|picket|escort|fleet|cadet|detachment)$/.test(k) && x && typeof x === 'object')
+          for (const u of Object.keys(x)) if (!units.units.some((y) => y.id === u)) fail(`academy lesson ${path}: unknown ship ${u}`);
+        else walk(x, path);
+      }
+    };
+    walk(l.params, l.kind);
+  }
+  for (const k of ACADEMY_KINDS) if (!kinds.has(k)) fail(`the Fleet Academy lacks the ${k} lesson`);
+  // Sound: every cue the game plays, each voice audible and short, the master level in 0..1.
+  const snd = d.sound;
+  if (!(snd.volume >= 0 && snd.volume <= 1)) fail('sound.volume must be between 0 and 1');
+  if (!(snd.attack > 0 && snd.attack < 0.1)) fail('sound.attack must be a few milliseconds');
+  for (const c of SOUND_CUES) {
+    const voices = snd.cues[c];
+    if (!voices?.length) fail(`sound cue ${c} is missing`);
+    for (const v of voices) {
+      if (!['sine', 'square', 'sawtooth', 'triangle'].includes(v.wave)) fail(`sound cue ${c}: unknown wave ${v.wave}`);
+      if (!(v.from >= 20 && v.from <= 20000 && v.to >= 20 && v.to <= 20000)) fail(`sound cue ${c}: pitch out of hearing`);
+      if (!(v.dur > snd.attack && v.dur <= 2)) fail(`sound cue ${c}: length out of range`);
+      if (!(v.gain > 0 && v.gain <= 0.25)) fail(`sound cue ${c}: gain out of range`);
+    }
+  }
+  if (!snd.ambient.freqs.length || !(snd.ambient.gain >= 0 && snd.ambient.gain <= 0.1)) fail('sound.ambient is out of range');
+  return d;
+}
+
+export const GAME_DATA: GameData = checkGameData(gameJson as unknown as GameData, UNITS_DATA);

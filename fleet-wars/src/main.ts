@@ -1,24 +1,28 @@
 import './fonts';
 import './style.css';
-import { ACTS_DATA, AI_DATA, ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, DOCTRINE_DATA, ECONOMY_DATA, MAP_DATA, MORALE_DATA, TECH_DATA, UNITS_DATA } from './data/load';
-import { Research } from './sim/research';
-import { Morale } from './sim/morale';
-import { Autonomy } from './sim/autonomy';
-import { Covert } from './sim/covert';
-import { EnemyAI } from './sim/enemyAI';
-import { Campaign } from './sim/campaign';
+import { AI_DATA, CALENDAR_DATA, DOCTRINE_DATA, GAME_DATA, MAP_DATA } from './data/load';
+import type { Research } from './sim/research';
+import type { Morale } from './sim/morale';
+import type { Autonomy } from './sim/autonomy';
+import type { Covert } from './sim/covert';
+import type { EnemyAI } from './sim/enemyAI';
+import type { Campaign } from './sim/campaign';
 import { CampaignView, outcomeOverlay } from './ui/campaignView';
-import { emptyProfile, PlayerProfile } from './sim/profile';
+import { createWorld, loadWorld, saveWorld, stepSystems, type World } from './sim/world';
+import { deleteSave, listSaves, readSave, writeSave } from './ui/saveStore';
+import { simMetrics, Tutorial, tutorialSetup } from './sim/tutorial';
+import { TutorialView } from './ui/tutorialView';
+import { emptyProfile, type PlayerProfile } from './sim/profile';
 import { currentProfile, loadProfile, saveProfile } from './ui/profileStore';
 import { DesignerView } from './ui/designerView';
 import { ResearchView } from './ui/researchView';
-import { Frontier } from './sim/frontier';
-import { Economy } from './sim/economy';
+import type { Frontier } from './sim/frontier';
+import type { Economy } from './sim/economy';
 import { SystemView } from './ui/systemView';
 import type { CampaignLength, DifficultyId, FactionId } from './data/types';
-import { GameClock } from './sim/clock';
+import type { GameClock } from './sim/clock';
 import { initialFog, updateFog, type FogOfWar } from './sim/fog';
-import { ENEMY, Forces } from './sim/forces';
+import type { Forces } from './sim/forces';
 import { BattleView } from './ui/battleView';
 import { CommandCard, CommandController, EventLog, FleetList, FleetPanel, visibleFleets } from './ui/command';
 import { generateMap, GenerationError } from './sim/mapgen';
@@ -26,6 +30,9 @@ import type { GameMap } from './sim/mapTypes';
 import { randomSeedString } from './sim/rng';
 import { Theater } from './render/theater';
 import { StartScreen } from './ui/start';
+import { AcademyView, LessonCard } from './ui/academyView';
+import { Sound } from './ui/sound';
+import { lessons, type Approach, type Lesson } from './sim/academy';
 import { DebugPanel, helpOverlay, legend, SelectionPanel, TopBar } from './ui/hud';
 
 const theaterHost = document.getElementById('theater')!;
@@ -33,6 +40,10 @@ const ui = document.getElementById('ui')!;
 const theater = new Theater(theaterHost);
 
 interface Session {
+  world: World;
+  tutorial: Tutorial | null;
+  tutorialView: TutorialView | null;
+  ticks: { camera: number; cameraKey: string; select: number; selectKey: string; speed: number; speedIndex: number; systemViews: number; researchViews: number };
   map: GameMap;
   fog: FogOfWar;
   clock: GameClock;
@@ -60,6 +71,8 @@ interface Session {
   campaignView: CampaignView;
   difficulty: DifficultyId;
   savedYear: number;
+  /** A Fleet Academy lesson in play (milestone 11): not saved, no profile kept. */
+  lesson: LessonCard | null;
   researchView: ResearchView;
   designerView: DesignerView;
   systemView: SystemView;
@@ -68,6 +81,12 @@ interface Session {
 }
 
 let session: Session | null = null;
+
+// Sound (milestone 11): synthesized cues, M or SND to mute.
+const sound = new Sound(GAME_DATA.sound);
+document.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement)?.closest?.('button')) sound.play('click');
+});
 let preview: { map: GameMap; fog: FogOfWar } | null = null;
 const mapCache = new Map<string, GameMap>();
 
@@ -78,12 +97,12 @@ function mapFor(seed: string): GameMap {
 
 /** Close the game's profile record and keep it (spec: recorded across every playthrough). */
 function keepProfile(final: boolean): void {
-  if (!session) return;
+  if (!session || session.lesson) return;
   if (final) session.profile.finish(session.forces.now);
   void saveProfile(session.profile.record);
 }
 
-function showStart(seed = randomSeedString()): void {
+function showStart(seed = randomSeedString(), academy = false): void {
   keepProfile(true);
   session = null;
   ui.innerHTML = '';
@@ -104,38 +123,102 @@ function showStart(seed = randomSeedString()): void {
         return e instanceof GenerationError ? e.message : String(e);
       }
     },
-    (choice) => launch(choice.seed, choice.length, choice.faction, choice.difficulty),
+    (choice) => launch(choice.seed, choice.length, choice.faction, choice.difficulty, choice.tutorial),
     AI_DATA.difficulty,
+    { list: listSaves, load: loadGame, remove: deleteSave },
+    (currentProfile()?.games ?? 0) === 0,
   );
+  start.onAcademy = () => openAcademy();
   ui.appendChild(start.root);
+  if (academy) openAcademy();
 }
 
-function launch(seed: string, length: CampaignLength, faction: FactionId, difficulty: DifficultyId = AI_DATA.difficulty.default): void {
+/** The Fleet Academy over the start screen (milestone 11). */
+let academyPick = 0;
+function openAcademy(): void {
+  ui.querySelector('.academy')?.remove();
+  const lessons = lessonList();
+  const view = new AcademyView(lessons, GAME_DATA.academy.seed);
+  view.select(academyPick);
+  view.onClose = () => view.root.remove();
+  view.onPlay = (l, a) => {
+    academyPick = lessons.indexOf(l);
+    playAcademy(l, a);
+  };
+  ui.appendChild(view.root);
+}
+
+let lessonCache: Lesson[] | null = null;
+const lessonList = () => (lessonCache ??= lessons(GAME_DATA.academy.lessons));
+
+/** Open a lesson in the theater with the chosen plan in place. */
+function playAcademy(l: Lesson, plan: Approach): void {
+  keepProfile(true);
+  const sc = l.setup(GAME_DATA.academy.seed);
+  l.apply(sc, plan);
+  const card = new LessonCard(l, plan, sc);
+  card.onBack = () => showStart(undefined, true);
+  card.onReplay = () => playAcademy(l, plan);
+  if (!sc.world.clock.paused) sc.world.clock.togglePause();
+  begin(sc.world, false, card);
+  const mine = Object.values(sc.fleets).filter((f) => f.side === sc.side && sc.world.forces.fleet(f.id));
+  if (mine.length) session?.cmd.centerOn(mine.map((f) => f.id));
+}
+
+function launch(seed: string, length: CampaignLength, faction: FactionId, difficulty: DifficultyId = AI_DATA.difficulty.default, tutorial = false): void {
   if (session) keepProfile(true);
   const map = mapFor(seed);
   const fog = preview?.map === map ? preview.fog : initialFog(map, MAP_DATA);
+  begin(createWorld({ seed, faction, length, difficulty, profile: currentProfile() ?? emptyProfile(), map, fog }), tutorial);
+}
+
+/** Load a saved game: a fresh world from its seed, with the save laid over it. */
+async function loadGame(id: string): Promise<string | null> {
+  const save = await readSave(id);
+  if (!save) return 'That save could not be read.';
+  try {
+    if (session) keepProfile(true);
+    const w = loadWorld(save, currentProfile() ?? emptyProfile(), mapFor(save.seed));
+    if (!w.clock.paused) w.clock.togglePause();
+    begin(w);
+    session?.cmd.toast(`Loaded: ${save.label}. Paused · Tab to resume.`);
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/** Save the running game: into the autosave slot, or a new slot of its own. */
+async function saveGame(auto: boolean): Promise<boolean> {
+  if (!session) return false;
+  if (session.lesson) {
+    if (!auto) session.cmd.toast('Academy games are not saved.');
+    return false;
+  }
+  const s = session;
+  const year = s.economy.year();
+  const label = `${s.faction === 'rajian' ? 'Rajian' : 'Helian'} · ${s.campaign.act.tag} · ${s.clock.calendar.format(s.clock.date())}${auto ? ' · autosave' : ''}`;
+  const save = saveWorld(s.world, label, Date.now());
+  const ok = await writeSave(auto ? 'auto' : `save-${save.savedAt}`, save, year);
+  if (ok && !auto) {
+    const manual = (await listSaves()).filter((m) => m.id !== 'auto');
+    for (const m of manual.slice(GAME_DATA.saves.maxManual)) await deleteSave(m.id);
+  }
+  if (!auto) s.cmd.toast(ok ? `Game saved: ${label}.` : 'The game could not be saved: browser storage is unavailable or full.');
+  if (!auto && ok) sound.play('save');
+  return ok;
+}
+
+/** Build the interface around a world and make it the running session. */
+function begin(world: World, withTutorial = false, lesson: LessonCard | null = null): void {
+  const { map, fog, clock, forces, economy, frontier, research, morale, autonomy, covert, profile, ai, campaign } = world;
+  const { seed, faction, difficulty } = world.opts;
   ui.innerHTML = '';
   document.body.classList.toggle('helian', faction === 'helian');
   theater.load(map, fog, MAP_DATA, faction);
   theater.rig.autoOrbit = 0;
   theater.rig.enabled = true;
 
-  const clock = new GameClock(CALENDAR_DATA, length);
-  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, clock.calendar.hoursPerYear, fog, CALENDAR_DATA.campaignStartYear, clock.calendar.solsPerCycle * clock.calendar.hoursPerSol, COMBAT_DATA);
-  forces.spawnStartForces();
-  const economy = new Economy(map, ECONOMY_DATA, forces, clock.calendar.hoursPerYear, clock.calendar.solsPerCycle * clock.calendar.hoursPerSol, CALENDAR_DATA.campaignStartYear, length, MAP_DATA.control.claimShare);
-  economy.setupStart();
-  const frontier = new Frontier(economy, forces, UNITS_DATA.ground, ASTROVALENT_DATA);
-  frontier.seed();
-  const research = new Research(economy, forces, frontier, TECH_DATA);
-  const morale = new Morale(economy, forces, frontier, research, MORALE_DATA);
-  const autonomy = new Autonomy(forces, economy, research, DOCTRINE_DATA);
-  const covert = new Covert(forces, economy, research, frontier, AI_DATA.covert);
-  // The player profile is always recorded; only the hard AI reads it.
-  const profile = new PlayerProfile(forces, faction, AI_DATA.profile, clock.calendar.hoursPerYear, clock.calendar.hoursPerSol, currentProfile() ?? emptyProfile());
-  profile.autonomy = autonomy;
-  const ai = new EnemyAI(ENEMY[faction], difficulty, { forces, economy, research, frontier, morale, autonomy, covert }, AI_DATA, profile);
-  const campaign = new Campaign(economy, forces, research, morale, frontier, ACTS_DATA, faction);
   theater.forces = forces;
   refog(forces, fog, economy);
   theater.refreshFog();
@@ -158,6 +241,11 @@ function launch(seed: string, length: CampaignLength, faction: FactionId, diffic
   fleetPanel.autonomy = autonomy;
   fleetPanel.covert = covert;
   cmd.autonomy = autonomy;
+  const orderAt = cmd.orderAt.bind(cmd);
+  cmd.orderAt = (x, y, kind, queue) => {
+    orderAt(x, y, kind, queue);
+    sound.play('order');
+  };
   const fleetList = new FleetList(forces, faction, cmd, theater);
   const card = new CommandCard(cmd, faction);
   const log = new EventLog(forces, faction, cmd, economy);
@@ -217,9 +305,11 @@ function launch(seed: string, length: CampaignLength, faction: FactionId, diffic
   };
   const topbar = new TopBar(clock, CALENDAR_DATA, faction, seed, economy, frontier, {
     campaign: toggleCampaign,
+    save: () => void saveGame(false),
+    sound: () => sound.toggleMute(),
     help: () => help.classList.toggle('hidden'),
     debug: () => debug.toggle(),
-    menu: () => showStart(seed),
+    menu: () => (lesson ? showStart(undefined, true) : void saveGame(true).finally(() => showStart(seed))),
     research: () => {
       if (systemView.open || battleView.open) return;
       if (designerView.open) designerView.close();
@@ -228,16 +318,53 @@ function launch(seed: string, length: CampaignLength, faction: FactionId, diffic
     },
   });
   topbar.morale = morale;
+  topbar.muted = () => sound.muted;
+  sound.ambient(true);
   topbar.act = () => campaignView.tag();
 
   ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, systemView.root, researchView.root, campaignView.root, designerView.root, battleView.root, debug.root, help);
   theater.onSelect = (p) => {
+    if (p?.kind === 'fleet') sound.play('select');
     selection.show(p, map, fog, theater.viewSide);
     refreshPanels();
   };
   theater.onRegion = () => selection.show(theater.selected, map, fog, theater.viewSide);
   cmd.onChange = () => refreshPanels();
-  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, research, morale, autonomy, covert, profile, ai, campaign, campaignView, difficulty, savedYear: Math.floor(economy.year()), researchView, designerView, systemView, fogKey: '', uiTimer: 0 };
+  // The opening tutorial (milestone 11): the simulation's measures and the interface's own.
+  const ticks = { camera: 0, cameraKey: '', select: 0, selectKey: '', speed: 0, speedIndex: clock.speedIndex, systemViews: 0, researchViews: 0 };
+  let tutorial: Tutorial | null = null;
+  let tutorialView: TutorialView | null = null;
+  if (withTutorial) {
+    const showSystem = systemView.show.bind(systemView);
+    systemView.show = (node, sys) => {
+      ticks.systemViews++;
+      showSystem(node, sys);
+    };
+    const showResearch = researchView.show.bind(researchView);
+    researchView.show = (tab) => {
+      ticks.researchViews++;
+      showResearch(tab);
+    };
+    tutorial = new Tutorial(GAME_DATA.tutorial, {
+      ...simMetrics(world, faction),
+      camera: () => ticks.camera,
+      selectFleet: () => ticks.select,
+      speedChanges: () => ticks.speed,
+      systemViews: () => ticks.systemViews,
+      researchViews: () => ticks.researchViews,
+    });
+    tutorial.onStep = (step) => {
+      for (const a of step.setup ?? []) {
+        const msg = tutorialSetup(world, faction, a, GAME_DATA.tutorial);
+        if (msg) cmd.toast(msg);
+      }
+    };
+    tutorial.start();
+    tutorialView = new TutorialView(tutorial);
+    ui.appendChild(tutorialView.root);
+  }
+  session = { world, tutorial, tutorialView, ticks, map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, research, morale, autonomy, covert, profile, ai, campaign, campaignView, difficulty, savedYear: Math.floor(economy.year()), lesson, researchView, designerView, systemView, fogKey: '', uiTimer: 0 };
+  if (lesson) ui.appendChild(lesson.root);
   refreshPanels();
   // Open on the first fleet, so the player starts with something in hand.
   const first = forces.fleets.find((f) => f.side === faction);
@@ -269,6 +396,11 @@ window.addEventListener('keydown', (e) => {
   if (!session) return;
   if ((e.target as HTMLElement)?.closest?.('input,select,textarea')) return;
   const c = session.clock;
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+    e.preventDefault();
+    if (!e.repeat) void saveGame(false);
+    return;
+  }
   switch (e.code) {
     case 'Tab':
     case 'Pause':
@@ -291,6 +423,11 @@ window.addEventListener('keydown', (e) => {
       else if (session.campaignView.key(e)) break;
       else if (session.systemView.key(e)) break;
       else if (!session.cmd.key(e)) theater.select(null);
+      break;
+    case 'KeyM':
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      sound.toggleMute();
+      session.cmd.toast(sound.muted ? 'Sound off (M).' : 'Sound on (M).');
       break;
     case 'F9':
       session.debug.toggle();
@@ -344,16 +481,7 @@ function stepWorld(s: Session): void {
   let t = f.now;
   while (t < target) {
     t = Math.min(target, t + SLICE_HOURS);
-    f.advance(t);
-    s.economy.advance(t);
-    s.frontier.advance(t);
-    s.research.advance(t);
-    s.morale.advance(t);
-    s.autonomy.advance(t);
-    s.covert.advance(t);
-    s.ai.advance(t);
-    s.campaign.advance(t);
-    s.profile.observe(t);
+    stepSystems(s.world, t);
     if (!ended && s.campaign.outcome) {
       s.clock.hours = t;
       return;
@@ -363,18 +491,35 @@ function stepWorld(s: Session): void {
       if (!s.clock.paused) s.clock.togglePause();
       const ev = [...f.events, ...s.frontier.events, ...s.campaign.events].filter((e) => e.side === s.faction && e.alert).sort((a, b) => a.hours - b.hours).pop();
       const ground = ev && 'ground' in ev;
+      sound.play(ground ? 'ground' : 'battle');
       s.cmd.toast(`${ev?.text ?? 'Battle!'} Paused · ${ground ? 'Open the world panel from Reports' : 'Take command from Reports'}, or Tab to let it run.`);
       return;
     }
   }
 }
 
-/** The profile is kept every in-game year. */
+/** The interface's own tutorial measures: camera moves, fleet selections, speed changes. */
+function tutorialTicks(s: Session): void {
+  const r = theater.rig;
+  const t = s.ticks;
+  const cam = `${Math.round(r.target.x / 50)},${Math.round(r.target.y / 50)},${Math.round(r.target.z / 50)},${r.yaw.toFixed(1)},${r.pitch.toFixed(1)},${Math.round(Math.log(r.distance) * 8)}`;
+  if (t.cameraKey && cam !== t.cameraKey) t.camera++;
+  t.cameraKey = cam;
+  const sel = [...theater.selectedFleets].filter((id) => s.forces.fleet(id)?.side === s.faction).sort().join(',');
+  if (sel && sel !== t.selectKey) t.select++;
+  t.selectKey = sel;
+  if (s.clock.speedIndex !== t.speedIndex) t.speed++;
+  t.speedIndex = s.clock.speedIndex;
+}
+
+/** The profile is kept every in-game year; the game is autosaved every few years. */
 function yearlySave(s: Session): void {
+  if (s.lesson) return;
   const y = Math.floor(s.economy.year());
   if (y <= s.savedYear) return;
   s.savedYear = y;
   void saveProfile(s.profile.record);
+  if ((y - CALENDAR_DATA.campaignStartYear) % GAME_DATA.saves.autosaveYears === 0) void saveGame(true);
 }
 window.addEventListener('pagehide', () => keepProfile(false));
 
@@ -405,12 +550,19 @@ function loop(now: number): void {
       .map((r) => ({ id: r.id, name: r.name, pos: r.pos, moving: !!r.travel }));
     s.topbar.update();
     s.debug.tick();
+    if (s.tutorial) tutorialTicks(s);
     s.uiTimer -= dt;
     if (s.uiTimer <= 0) {
       s.uiTimer = 0.2;
       refreshPanels();
       s.researchView.update();
       s.campaignView.update();
+      if (s.tutorial && !s.tutorial.finished) s.tutorial.check();
+      if (s.lesson?.check()) {
+        if (!s.clock.paused) s.clock.togglePause();
+        sound.play(s.lesson.verdict?.success ? 'success' : 'fail');
+      }
+      s.tutorialView?.update();
     }
   }
   const overlay = !!(session?.battleView.open || session?.systemView.open || session?.researchView.open || session?.campaignView.open);
@@ -429,8 +581,11 @@ requestAnimationFrame(loop);
   get session() {
     return session;
   },
-  launch: (seed: string, faction: FactionId = 'rajian', lengthId = 'standard', difficulty: DifficultyId = AI_DATA.difficulty.default) =>
-    launch(seed, CALENDAR_DATA.lengths.find((l) => l.id === lengthId)!, faction, difficulty),
+  saveGame,
+  loadGame,
+  listSaves,
+  launch: (seed: string, faction: FactionId = 'rajian', lengthId = 'standard', difficulty: DifficultyId = AI_DATA.difficulty.default, tutorial = false) =>
+    launch(seed, CALENDAR_DATA.lengths.find((l) => l.id === lengthId)!, faction, difficulty, tutorial),
 };
 
 // Keep the running campaign across a page reload when the host supports it (claude.ai artifacts).

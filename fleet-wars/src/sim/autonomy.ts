@@ -49,6 +49,8 @@ export interface Goal {
   node: string;
   /** Patrol: the other end of the beat. */
   to?: string;
+  /** Take or hold: a particular system of the front (otherwise the nearest). */
+  sys?: number;
 }
 
 export interface Design {
@@ -576,7 +578,8 @@ export class Autonomy {
     if (!p.goals.length) return;
     const g = p.goals[p.goalIndex % p.goals.length];
     const doc = this.data.doctrines[p.doctrine];
-    const here = !fleet.transit && fleet.at.node === g.node;
+    const here = !fleet.transit && fleet.at.node === g.node && (g.sys === undefined || fleet.at.sys === g.sys);
+    const place = () => (g.sys !== undefined ? { node: g.node, sys: g.sys } : this.placeIn(fleet, g.node));
     const next = (text: string) => {
       this.log(fleet, text);
       p.raidArrived = null;
@@ -588,12 +591,12 @@ export class Autonomy {
           if (p.goals.length > 1) next(`${fleet.name}: ${this.forces.nodeName(g.node)} is ours. Moving to the next goal.`);
           return;
         }
-        if (!here) return this.send(fleet, this.placeIn(fleet, g.node), doc.moveOrder);
+        if (!here) return this.send(fleet, place(), doc.moveOrder);
         this.engage(fleet, g.node);
         return;
       }
       case 'hold':
-        if (!here) return this.send(fleet, this.placeIn(fleet, g.node), doc.moveOrder);
+        if (!here) return this.send(fleet, place(), doc.moveOrder);
         this.engage(fleet, g.node);
         return;
       case 'patrol': {

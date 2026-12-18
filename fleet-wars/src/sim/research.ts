@@ -339,7 +339,7 @@ export class Research implements ResearchHooks {
     const share = p.rankCeiling[this.rank(side)];
     const base = list[0];
     return {
-      fleets: Math.max(1, Math.round(at('fleets') * share)),
+      fleets: Math.max(base.fleets, Math.round(at('fleets') * share)),
       warships: Math.max(base.warships, Math.floor(at('warships') * share)),
       spacecraft: Math.max(base.spacecraft, Math.floor(at('spacecraft') * share)),
       share,

@@ -678,6 +678,7 @@ export interface AiData {
     upgradeShare: number;
     outpostsPerDecision: number;
     groundCompanies: number;
+    dropshipsPerExpander: number;
     emergencyBelowYears: number;
   };
   tactics: { focusFire: number; escortHulls: string[]; screenCraft: string[]; suppressHulls: string[]; lureRangeLy: number };
@@ -739,4 +740,77 @@ export interface ActsData {
   noKnockout: { untilPhase: number; moraleFloor: number };
   victory: { fromPhase: number; holdHomeYears: number; keyFronts: number; frontsHeld: number };
   ending: { year: number; frontsWeight: number; lanesWeight: number; moraleWeight: number; termsAt: number; forcedAt: number };
+}
+
+/** Milestone 11: saves, the tutorial, the Fleet Academy and sound (data/game.json). */
+export interface TutorialCondition {
+  /** A measure (orders, explored, nestsCleared…; see src/sim/tutorial.ts and the interface's own). */
+  metric: string;
+  /** How far it must rise during the step (default 1). */
+  gain?: number;
+  /** Or the value it must reach. */
+  atLeast?: number;
+}
+
+export interface TutorialStepDef {
+  id: string;
+  /** Which of the spec's eight parts it teaches. */
+  part: number;
+  title: string;
+  text: string;
+  /** The conditions, all of which finish the step. */
+  done: TutorialCondition[];
+  /** Scene-setting when the step begins: 'dropship', 'exercise'. */
+  setup?: string[];
+  /** Labels for the conditions, shown with their progress. */
+  labels?: string[];
+}
+
+export interface TutorialData {
+  steps: TutorialStepDef[];
+  setup: { dropshipFleet: string; dropshipUnits: Record<string, number>; exerciseFleet: string; exerciseUnits: Record<string, number> };
+}
+
+export type AcademyKind = 'counters' | 'choke' | 'skip' | 'backing' | 'distance' | 'lepidex' | 'auto' | 'retreat';
+
+export interface AcademyLessonDef {
+  id: string;
+  kind: AcademyKind;
+  /** The uniform the cadet wears for this lesson. */
+  side: FactionId;
+  title: string;
+  /** The situation. */
+  brief: string;
+  /** The wrong approach, then the right one, as the instructor puts them. */
+  wrong: string;
+  right: string;
+  /** What the cadet must do in the try. */
+  tryText: string;
+  params: Record<string, unknown>;
+}
+
+export interface GameData {
+  saves: { autosaveYears: number; maxManual: number };
+  tutorial: TutorialData;
+  academy: { seed: string; lessons: AcademyLessonDef[] };
+  sound: SoundData;
+}
+
+export type SoundCueId = 'click' | 'select' | 'order' | 'battle' | 'ground' | 'success' | 'fail' | 'save';
+
+/** One oscillator voice of a sound cue (milestone 11). */
+export interface SoundVoice {
+  wave: 'sine' | 'square' | 'sawtooth' | 'triangle';
+  from: number;
+  to: number;
+  dur: number;
+  gain: number;
+  delay?: number;
+}
+
+export interface SoundData {
+  volume: number;
+  attack: number;
+  cues: Record<SoundCueId, SoundVoice[]>;
+  ambient: { freqs: number[]; detune: number; gain: number; filterFrom: number; filterTo: number; sweepSeconds: number };
 }

@@ -89,6 +89,8 @@
   "upgradeShare": 0.5,
   "outpostsPerDecision": 1,
   "groundCompanies": 4,
+  "dropshipsPerExpander": 2,
+  "_dropshipsDoc": "Proposed (milestone 11 balance pass): an expanding fleet whose front has nests to clear gets this many dropships (1,800 troops each at V1) before the AI builds anything else, with room under the fleet ceiling kept for them; without them its infiltrators could never reach the nests and the Astrovalent fronts stayed closed.",
   "emergencyBelowYears": 0.05
  },
  "tactics": {

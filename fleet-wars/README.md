@@ -4,9 +4,24 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 10 of 11 — campaign
+## Status: milestone 11 of 11 — finish
 
-Milestone 10 gives the war its story. The game opens in the pre-war: both empires chart, settle and research with no enemy in sight. First contact comes when their forces first meet, no sooner than 20 years in, or in 2248 at the latest with the loss of the RSS Valor, fought where the two met. From there the war runs through fourteen acts in five phases, P1A1 to the Final Armada, each with three to five objectives that pay experience and reputation. An act ends at its last year, or earlier when its objectives are done and you advance from the war room (C). The act sets the tech tier and the story year for both sides, so advancing early opens hulls, story gates and anchor battles sooner. Ten anchor battles fire at their year and front with forces of their own: the Valor, Fleet C against the mothership, Nareth-6, Hollow Reach, the Silent Veil, the defense of Rajia Prime, Valor's Revenge, the Void Rift, Void's Deception and the Final Armada, where the Kundalians show themselves. Won battles fill the homeworld-intel meter; full, and from Phase 3, the enemy homeworld appears. Before Phase 3 no homeworld can be attacked and empire morale holds at 20%. The fleet ceiling is enforced on ships ordered, fleets joined and fleets split off, and rises act by act. From Phase 3 the war is won by holding the enemy homeworld five years, by breaking the enemy's morale, or by holding all nine lane keys and 25 fronts; otherwise the Kundalians impose the Treaty of Dalit in 2930, graded by fronts, lanes and morale. Milestones 1 to 9 are below it.
+Milestone 11 finishes the game. Games are saved to the browser's IndexedDB as a full snapshot of the simulation: Ctrl+S or the SAVE button takes a slot of its own (up to 12), an autosave is written every 5 in-game years and when you leave for the menu, and the start screen lists the saves to load or delete. A loaded game continues exactly as the saved one would have. A first game opens with the tutorial, a guided session in the pre-war years in the spec's eight parts: the camera, selecting and orders; the clocks and speed; the recon ship and scouting; a nest cleared and the world held; one building of each path; research; a fleet formed, its doctrine, auto and manual; a first skirmish and repairs. Each step finishes when you have done it, and the tutorial can be skipped. The Fleet Academy on the start screen teaches strategy and tactics in eight lessons: which craft counters which, holding a choke point, when to skip a system, orbital backing and infiltration, fleet morale and distance, handling a Quicksilver Lepidex swarm, running fronts with auto fleets, and when to retreat. Each lesson sets out a situation and two plans; **Run it** plays a plan out by the game's own rules in a moment, **Play it** opens the scenario in the theater with that plan in place. Sound is synthesized in the browser: battle and ground alarms, orders, selections, clicks, saves, a lesson's verdict and a low ambient drone, with M or the SND button to mute. A balance pass opens the Astrovalent fronts to the AI and keeps Phase 1's full fleet ceiling from the start. Milestones 1 to 10 are below it.
+
+| Built in milestone 11 | Where |
+| --- | --- |
+| Save format: a versioned snapshot of every system, shared data by path, the map as its changes from a fresh map, random generators by state, classes by registered name | `src/sim/snapshot.ts`, `src/sim/rng.ts` |
+| One world object, built and stepped in a fixed order; save and load | `src/sim/world.ts` |
+| IndexedDB store, the saved-games list, Ctrl+S, the SAVE button, autosave every 5 years and on leaving | `src/ui/saveStore.ts`, `src/ui/start.ts`, `src/ui/hud.ts`, `src/main.ts` |
+| The tutorial: steps, texts, what finishes each, the training detachment and exercise aggressors | `data/game.json`, `src/sim/tutorial.ts`, `src/ui/tutorialView.ts` |
+| The Fleet Academy: eight lessons, their scenarios, two plans each, the verdict | `data/game.json`, `src/sim/academy.ts`, `src/ui/academyView.ts` |
+| Sound: cue voices, the ambient bed, mute | `data/game.json`, `src/ui/sound.ts` |
+| Balance: the AI expands into Astrovalent fronts, builds dropships for its expanders, ferries infiltrators; Phase 1's five fleets open at every rank | `src/sim/enemyAI.ts`, `src/sim/autonomy.ts`, `src/sim/research.ts`, `data/ai.json`, `data/tech.json` |
+| Data checks for saves, the tutorial, the Academy and sound | `src/data/load.ts` (`checkGameData`) |
+
+### Milestone 10 — campaign
+
+Milestone 10 gives the war its story. The game opens in the pre-war: both empires chart, settle and research with no enemy in sight. First contact comes when their forces first meet, no sooner than 20 years in, or in 2248 at the latest with the loss of the RSS Valor, fought where the two met. From there the war runs through fourteen acts in five phases, P1A1 to the Final Armada, each with three to five objectives that pay experience and reputation. An act ends at its last year, or earlier when its objectives are done and you advance from the war room (C). The act sets the tech tier and the story year for both sides, so advancing early opens hulls, story gates and anchor battles sooner. Ten anchor battles fire at their year and front with forces of their own: the Valor, Fleet C against the mothership, Nareth-6, Hollow Reach, the Silent Veil, the defense of Rajia Prime, Valor's Revenge, the Void Rift, Void's Deception and the Final Armada, where the Kundalians show themselves. Won battles fill the homeworld-intel meter; full, and from Phase 3, the enemy homeworld appears. Before Phase 3 no homeworld can be attacked and empire morale holds at 20%. The fleet ceiling is enforced on ships ordered, fleets joined and fleets split off, and rises act by act. From Phase 3 the war is won by holding the enemy homeworld five years, by breaking the enemy's morale, or by holding all nine lane keys and 25 fronts; otherwise the Kundalians impose the Treaty of Dalit in 2930, graded by fronts, lanes and morale.
 
 | Built in milestone 10 | Where |
 | --- | --- |
@@ -199,9 +214,22 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Faster or slower | + and − |
 | Deselect | Esc |
 | Debug panel (fog reveal, fog side, world or battle clock, map report, the enemy AI's state) | F9 |
+| Save the game | Ctrl+S or the SAVE button (autosave every 5 years and on leaving for the menu) |
+| Load or delete a save | Saved games on the start screen |
+| Opening tutorial | Ticked on the start screen for a first game; Next and Skip on its card |
+| Fleet Academy | **Fleet Academy** on the start screen; **Run it** or **Play it** under each plan; **Back to the Academy** after a lesson |
+| Sound on or off | M or the SND button |
 | Controls | F1 |
 
 ## Tests
+
+Milestone 11:
+
+- `tests/snapshot.test.ts`: a random generator's state saved and restored; a game saved after two years and loaded continues identically for another year (fleets, battles, stocks, fronts and the generators compared); a save at the start; the save's metadata (seed, faction, length, difficulty, hours, label); a save from another version refused.
+- `tests/tutorial.test.ts`: the spec's eight parts in order, every measure known; a step finishing when its measures rise from where they stood, then the next beginning; Next and Skip; the player's orders, fleets formed, doctrine, auto and repairs counted and not the enemy's; buildings of each path counted, queued or built; the landing step lending the training detachment (a dropship with 2 fighters); the exercise flight belonging to the enemy but commanded by no AI and not counting as first contact.
+- `tests/academy.test.ts`: one lesson for each of the eight subjects; no lesson text promising a hidden bonus; for every lesson the wrong plan fails and the right one works, played out by the simulation; lessons deterministic; the counters lesson spending the same budget on both plans; the retreat lesson's commander dying above the 60% loss line and living below it; three years on station costing morale far from base and not near it.
+- `tests/sound.test.ts`: every cue present; a voice's level = gain × master volume (0.6); its start after its delay, its peak one attack later and its end after its length; a click under 0.1 s, the battle alarm under 1.5 s and every cue at most 2 s; the ambient bed under a tenth of full level.
+- `scripts/e2e.cjs` also saves with Ctrl+S, finds the save on the start screen, loads it and checks the same hour, fleets, ships and seed; follows the tutorial's first steps; opens the Fleet Academy, runs a plan and plays a lesson; and toggles the sound.
 
 Milestone 10:
 
@@ -276,6 +304,17 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 8. **Calendar.** The two transition weeks fall at the end of the year (`transitionPosition`). The simulation steps in one-hour ticks.
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
+
+## Milestone 11 interpretations
+
+Every value is in `data/game.json` (the AI's in `data/ai.json`, the ceiling in `data/tech.json`), marked proposed there unless the spec fixes it.
+
+1. **Saves.** The spec asks for a simulation snapshot in IndexedDB. The snapshot holds every system's state; the static data and the generated map are not stored but rebuilt from the seed, with only the map's changed fields (owners, names revealed, and so on) saved. A save names its format version and a save from another version is refused rather than half-loaded. One autosave slot, written every 5 in-game years and when you go to the menu; manual saves each take a slot, up to 12, the oldest making way. A loaded game starts paused.
+2. **The tutorial** runs in a real pre-war game, so nothing it teaches is staged except two things it places for you: a training detachment (a dropship with 2 fighters) for the nest step, and 3 exercise fighters for the first skirmish. Exercise fleets are ignored by the enemy AI and by the campaign's first contact. It is offered ticked to a first game and can be ticked for any.
+3. **The Academy.** Each lesson is a scenario on a fixed map seed (`front-a`) with the enemy AI and the campaign paused, the map surveyed, and two plans: the one the lesson warns against and the one it teaches. The plans are shown in an order that does not give the answer away. A lesson is judged by the simulation alone, with no hidden help: the same combat, morale, ground and Lepidex rules as the campaign. Academy games are not saved and leave no trace in the player profile.
+4. **Lesson figures.** Counters: 400 swarm drones against the same budget in fighters (26) or bombers (16). Choke: 12 raiding fighters against a 16-fighter picket at the lane key or at the rich front. Skip: a 1,800-troop landing on a threat-3 or a threat-1 nest. Backing: the same landing on a threat-2 nest with or without 20 fighters in orbit. Distance: 20 fighters three years on station, near a base or far beyond one. Lepidex: firing on a swarm or venting a lure 3,000 ly away. Auto: 20 fighters holding a front on auto against 6 raiders, or waiting on manual. Retreat: 20 fighters against 45, fought to the end on manual or under the screening doctrine.
+5. **Sound.** No sound files: every cue is a few oscillator voices from `data/game.json` (wave, pitch sweep, length, level, delay), and the ambient bed two low detuned drones under a slow filter sweep. Sound starts on the first click or key, as browsers require. Mute is kept in the browser.
+6. **Balance pass.** Headless runs showed three faults. (a) The AI's expanders only went for unclaimed fronts, never the Astrovalent-held ones, though those can be claimed by clearing nests and settling. They now take them on once open ground runs out of reach. (b) Its expanders had no dropships, so the infiltrators it trained never left the depot. An expander facing nests now gets 2 dropships before anything else is built, with room under the ceiling kept for them, and it collects the infiltrators from the depot (an auto goal can now name a system) and returns to land them. (c) At the opening rank the ceiling opened 2 fleets of 30. Phase 1's 5 fleets of 30 now open at every rank, and rank gates only the rise above them.
 
 ## Milestone 10 interpretations
 
@@ -483,8 +522,10 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 - **Pausing for battles.** Should the world pause when your forces enter a battle (built that way now), only slow down, or carry on unless you take command?
 - **Cloaking and interdiction.** The personalities need them and the spec has no rules for them. Both are built as proposed above (60 ly detection, a field of 5,000 energy for 3 years) and open to the player. Confirm the rules or replace them.
 - **How hard is hard.** The hard AI has been run headless, not played against. Its aggression, odds and choke-point sacrifices are the first numbers to tune in play.
-- **The fleet ceiling's scale.** At the opening rank the pre-war and Phase 1 open 2 fleets of 30 ships, about 60 ships a side. Headless runs show both empires at the cap from the first years. Confirm the rank share should also cut the fleet count this hard, or open the whole of Phase 1's 5 fleets from the start.
-- **A quiet theater.** In headless AI-against-AI runs the Astrovalents keep about 25 of the 35 fronts for decades, because claiming one needs ground landings that the early economy and ceiling rarely afford, and the fighting between the empires stays thin through Phase 1. The balance pass in milestone 11 is aimed at this.
+- **The fleet ceiling's scale.** Phase 1's 5 fleets of 30 now open at every rank (milestone 11). Both empires still reach the 150-ship cap in the first two years, so the pre-war and Phase 1 are about using the ships well rather than building more. Confirm, or let the pre-war ceiling sit below Phase 1's.
+- **The pace of expansion.** After the balance pass the AI claims Astrovalent fronts, but slowly: a Rajian dropship trip costs a 6-cycle recalibration each way, and a Helian lane leg between fronts takes years for strike craft. In a headless run on `front-a` with hard AIs on both sides, 52 years in (2262): 37 battles (3 before the pass), the Rajians at 7 fronts, the Astrovalents down from 23 to 21, the Helians still at their 3, because their expanders spend most of those years on the lanes. Confirm the lanes should be this slow for strike craft before warships, or speed up the early war.
+- **Academy lessons as scenarios.** Each lesson runs on one fixed map. Should lessons also be offered on the player's own seed?
+- **The tutorial's pace.** The tutorial waits for each step to be done. Should it also pause the clock while a card is open?
 - **Anchor forces.** The fleets of each anchor battle are proposed. Should they be scaled to the forces the two sides actually have, or stay fixed as the history's set pieces?
 - **Fleets on auto by default.** New fleets start on auto with no goals, which leaves them where they are, but on auto they also break off by their doctrine. Should new fleets start under manual command instead?
 - **Ship fits.** The spec names a fit per hull without saying what it changes. Built as 10% trades between attack, defense, speed and range. Confirm or replace with named fittings.

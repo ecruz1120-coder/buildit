@@ -1773,7 +1773,7 @@
    0.9,
    1.0
   ],
-  "_rankDoc": "Share of the phase's fleet ceiling a rank opens (proposed): the share of its fleets (rounded, at least 1) and of its ships per fleet, never fewer ships per fleet than the opening 30. Enforced by the campaign (milestone 10) on ships ordered, fleets joined and fleets split off.",
+  "_rankDoc": "Share of the phase's fleet ceiling a rank opens (proposed): the share of its fleets (rounded) and of its ships per fleet, never below Phase 1's spec figures (5 fleets of 30): rank gates the rise above them, so the opening war is never starved. Enforced by the campaign (milestone 10) on ships ordered, fleets joined and fleets split off.",
   "_ceilingDoc": "Spec: Phase 1 allows 5 fleets of up to 30 ships of any kind (anyKind: warships and spacecraft share the one figure), Phase 5 100 fleets of 2,000 warships and 10,000 spacecraft; Phases 2 to 4 are proposed. Index 0 is the pre-war, held at Phase 1's figures (proposed). Within a phase the cap rises act by act: the k-th of n acts stands k/n of the way from the previous phase's figures to this phase's (proposed).",
   "fleetCeiling": [
    {

@@ -420,10 +420,52 @@ describe('the economic layer (spec: a build order, upkeep under income)', () => 
     s.ai.roles.set(fl.id, { role: 'expand', node: nested!.node, choke: false });
     const can = s.eco.of('helian').find((x) => !s.eco.groundBlock(x, 'infiltrator'));
     if (!can) return;
+    // No troop space in the expander: nothing to carry them, so none are trained.
+    expect(s.ai.troopStep()).toBe(false);
+    s.forces.addUnits(fl, s.forces.types.idx('dropship'), 2);
     expect(s.ai.troopStep()).toBe(true);
     const q = s.eco.of('helian').flatMap((x) => x.training).find((t) => t.id === 'infiltrator')!;
     expect(q.count).toBe(A.economy.groundCompanies);
     expect(s.ai.troopStep()).toBe(false);
+  });
+});
+
+describe('the balance pass (milestone 11)', () => {
+  it('expanders go for Astrovalent-held fronts once open ground is taken', () => {
+    const s = setup('helian', 'medium');
+    for (const f of s.map.fronts) if (f.owner === 'none') f.owner = 'astrovalent';
+    const fl = fleetAt(s, 'helian', home('helian'), { fighter: 2 });
+    const t = s.ai.expansionTarget(fl);
+    expect(t).toBeTruthy();
+    expect(s.forces.ownerOf(t!)).toBe('astrovalent');
+  });
+
+  it(`an expander facing nests wants ${A.economy.dropshipsPerExpander} dropships, less those it has or has on order`, () => {
+    const s = setup('helian', 'medium');
+    const nested = [...s.fr.worlds.values()].find((w) => s.fr.liveNests(w.node, w.sys).length > 0 && s.eco.worldBody(w.node, w.sys))!;
+    const fl = fleetAt(s, 'helian', home('helian'), { fighter: 2 });
+    s.ai.roles.set(fl.id, { role: 'expand', node: nested.node, choke: false });
+    expect(s.ai.dropshipsWanted().find((w) => w.fleet === fl)?.n).toBe(A.economy.dropshipsPerExpander);
+    s.forces.addUnits(fl, s.forces.types.idx('dropship'), 1);
+    expect(s.ai.dropshipsWanted().find((w) => w.fleet === fl)?.n).toBe(A.economy.dropshipsPerExpander - 1);
+    s.forces.addUnits(fl, s.forces.types.idx('dropship'), A.economy.dropshipsPerExpander);
+    expect(s.ai.dropshipsWanted().find((w) => w.fleet === fl)).toBeUndefined();
+  });
+
+  it('dropships for expanders are ordered before other ships', () => {
+    const s = setup('helian', 'medium');
+    s.eco.stocks.helian.capital = 1e15;
+    s.eco.stocks.helian.materials = 1e15;
+    s.eco.stocks.helian.energy = 1e9;
+    const nested = [...s.fr.worlds.values()].find((w) => s.fr.liveNests(w.node, w.sys).length > 0 && s.eco.worldBody(w.node, w.sys))!;
+    const fl = fleetAt(s, 'helian', home('helian'), { fighter: 2 });
+    s.ai.roles.set(fl.id, { role: 'expand', node: nested.node, choke: false });
+    for (const x of s.eco.of('helian')) x.production = [];
+    const out = s.ai.shipStep();
+    if (!out.length) return;
+    expect(out[0]).toMatch(/dropship/);
+    const q = s.eco.of('helian').flatMap((x) => x.production).find((p) => p.id === 'dropship')!;
+    expect(q.forFleet).toBe(fl.id);
   });
 });
 

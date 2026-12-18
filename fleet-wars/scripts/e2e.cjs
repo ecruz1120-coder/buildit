@@ -443,6 +443,26 @@ const { chromium } = require('playwright');
   if (!(await page.isVisible('.fleet-panel .cloaked'))) failures.push('the fleet panel does not show the fleet as cloaked');
   await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/cloak.png` : '/tmp/fw-cloak.png' });
 
+  // Save and load (milestone 11): Ctrl+S saves, the menu lists the save, Load brings the same world back.
+  const beforeSave = await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    return { hours: s.forces.now, fleets: s.forces.fleets.length, ships: s.forces.fleets.reduce((a, f) => a + s.forces.size(f), 0), seed: s.map.seed };
+  });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+KeyS');
+  await page.waitForFunction(async () => (await window.fleetWars.listSaves()).some((m) => m.id !== 'auto'), null, { timeout: 15000 }).catch(() => failures.push('Ctrl+S did not save the game'));
+  await page.click('.topbar [data-a="menu"]');
+  await page.waitForSelector('.start .save-row', { timeout: 15000 }).catch(() => failures.push('the start screen does not list saved games'));
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/saves.png` : '/tmp/fw-saves.png' });
+  await page.click('.start .save-row:not([data-id="auto"]) [data-a="load"]').catch(() => failures.push('no Load button on a manual save'));
+  await page.waitForFunction(() => !!window.fleetWars.session, null, { timeout: 30000 }).catch(() => failures.push('loading the save did not start a game'));
+  const afterLoad = await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    return s ? { hours: s.forces.now, fleets: s.forces.fleets.length, ships: s.forces.fleets.reduce((a, f) => a + s.forces.size(f), 0), seed: s.map.seed } : null;
+  });
+  if (JSON.stringify(afterLoad) !== JSON.stringify(beforeSave)) failures.push(`the loaded game differs from the saved one: ${JSON.stringify(beforeSave)} vs ${JSON.stringify(afterLoad)}`);
+  await page.waitForTimeout(500);
+
   // The campaign (milestone 10): the war room opens on C, first contact brings Phase 1 and the Valor's battle.
   await page.keyboard.press('Escape');
   await page.keyboard.press('KeyC');
@@ -483,6 +503,65 @@ const { chromium } = require('playwright');
   const endText = (await page.textContent('.outcome-overlay').catch(() => '')) || '';
   if (!/Victory/.test(endText) || !/Return to menu/.test(endText)) failures.push(`the end-of-war screen is wrong: ${endText.slice(0, 120)}`);
   await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/victory.png` : '/tmp/fw-victory.png' });
+
+  // The opening tutorial (milestone 11): moving the camera finishes the first step; Next and Skip work.
+  await page.evaluate(() => window.fleetWars.launch('e2e', 'rajian', 'standard', 'medium', true));
+  await page.waitForSelector('.tutorial', { timeout: 15000 }).catch(() => failures.push('the tutorial card did not open'));
+  const tut1 = (await page.textContent('.tutorial').catch(() => '')) || '';
+  if (!/part 1 of 8/.test(tut1)) failures.push(`the tutorial does not start at part 1 of 8: ${tut1.slice(0, 100)}`);
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('ArrowRight');
+    await page.waitForTimeout(150);
+  }
+  await page.waitForFunction(() => window.fleetWars.session.tutorial.index >= 1, null, { timeout: 8000 }).catch(() => failures.push('moving the camera did not finish the first tutorial step'));
+  await page.click('.tutorial [data-a="next"]').catch(() => failures.push('no Next on the tutorial card'));
+  await page.waitForTimeout(300);
+  if ((await page.evaluate(() => window.fleetWars.session.tutorial.index)) < 2) failures.push('Next did not pass the tutorial step');
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/tutorial.png` : '/tmp/fw-tutorial.png' });
+  await page.click('.tutorial [data-a="skip"]').catch(() => failures.push('no Skip on the tutorial card'));
+  await page.waitForTimeout(300);
+  if (await page.isVisible('.tutorial')) failures.push('Skip did not close the tutorial');
+
+  // Sound (milestone 11): M and the SND button mute and unmute.
+  const muted0 = await page.evaluate(() => document.querySelector('.topbar [data-a="sound"]').classList.contains('off'));
+  await page.keyboard.press('KeyM');
+  await page.waitForTimeout(400);
+  const muted1 = await page.evaluate(() => document.querySelector('.topbar [data-a="sound"]').classList.contains('off'));
+  if (muted0 === muted1) failures.push('M did not toggle the sound');
+  await page.click('.topbar [data-a="sound"]');
+  await page.waitForTimeout(400);
+  if ((await page.evaluate(() => document.querySelector('.topbar [data-a="sound"]').classList.contains('off'))) !== muted0) failures.push('the SND button did not toggle the sound back');
+
+  // The Fleet Academy (milestone 11): from the start screen, run a plan, then play a lesson in the theater.
+  await page.click('.topbar [data-a="menu"]');
+  await page.waitForSelector('.start [data-act="academy"]', { timeout: 15000 });
+  await page.click('.start [data-act="academy"]');
+  await page.waitForSelector('.academy', { timeout: 5000 }).catch(() => failures.push('the Fleet Academy did not open'));
+  if ((await page.$$('.academy .ac-item')).length !== 8) failures.push('the Fleet Academy does not list eight lessons');
+  await page.click('.academy .ac-plan [data-a="run"]');
+  await page.waitForSelector('.academy .ac-result', { timeout: 30000 }).catch(() => failures.push('Run it showed no result'));
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/academy.png` : '/tmp/fw-academy.png' });
+  await page.click('.academy .ac-item[data-i="7"]');
+  await page.click('.academy .ac-plan[data-plan="right"] [data-a="play"]');
+  await page.waitForSelector('.lesson-card', { timeout: 15000 }).catch(() => failures.push('Play it did not open the lesson'));
+  const lesson = await page.evaluate(async () => {
+    const s = window.fleetWars.session;
+    const saved = await window.fleetWars.saveGame(false);
+    for (let i = 0; i < 400 && !s.lesson.verdict; i++) {
+      s.clock.hours = s.forces.now + 6;
+      await new Promise((r) => setTimeout(r, 10));
+      if (s.clock.paused) s.clock.togglePause();
+    }
+    return { saved, verdict: s.lesson.verdict };
+  });
+  if (lesson.saved) failures.push('an Academy game was saved');
+  if (!lesson.verdict || !lesson.verdict.success) failures.push(`the retreat lesson played in the theater did not end in success: ${JSON.stringify(lesson.verdict)}`);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/lesson.png` : '/tmp/fw-lesson.png' });
+  await page.click('.lesson-card [data-a="back"]').catch(() => failures.push('no Back to the Academy on the lesson card'));
+  await page.waitForSelector('.academy', { timeout: 15000 }).catch(() => failures.push('Back to the Academy did not reopen it'));
 
   console.log(`Enemy AI: ${aiState.status}`);
   console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians; recon folded to ${fold}.`);

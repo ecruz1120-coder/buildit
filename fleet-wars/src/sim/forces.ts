@@ -58,6 +58,8 @@ export interface Fleet {
   id: number;
   side: FactionId;
   name: string;
+  /** A tutorial or Academy exercise flight: no side's AI commands it and the campaign does not count it (milestone 11). */
+  exercise?: boolean;
   /** Units by type index. */
   counts: Int32Array;
   /** Hand-made groups: group id → units by type. */
@@ -136,6 +138,8 @@ export class Forces implements BattleHost {
   onBattleJoin: (b: Battle, fleet: Fleet, arriving: boolean) => void = () => {};
   /** Two fleets become one: `from`'s ships now sail with `into`. */
   onMerge: (into: Fleet, from: Fleet) => void = () => {};
+  /** Exercise flights (tutorial and Academy) by fleet id, kept after they are destroyed. */
+  readonly exercises = new Set<number>();
   /** A group has left `from` to form `to`. */
   onDetach: (from: Fleet, to: Fleet) => void = () => {};
   /** Cloaking and interdiction (milestone 9): who sees a cloaked fleet, and fronts no Rajian fold may land in. */
