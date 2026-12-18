@@ -29,6 +29,7 @@ npm run dev        # http://localhost:5173
 npm test           # unit tests (Vitest)
 npm run build && npm run preview &   # then:
 npm run e2e        # browser check: every front selectable, fog blocks unknown fronts, clock runs
+npm run build:artifact   # dist-artifact/: only project code; three.js from a pinned CDN, fonts from Google Fonts
 ```
 
 Append `?seed=ANYTHING` to the URL to open a specific map.
