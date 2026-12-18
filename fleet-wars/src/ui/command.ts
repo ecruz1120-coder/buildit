@@ -557,6 +557,8 @@ export class CommandCard {
 export class EventLog {
   readonly root: HTMLElement;
   private shown = -1;
+  /** Ground war and Astrovalent reports (milestone 5). */
+  frontier: { events: { hours: number; side: FactionId; text: string; place?: Place; alert?: boolean; ground?: number }[] } | null = null;
   constructor(private forces: Forces, private side: FactionId, private cmd: CommandController, private economy?: Economy) {
     this.root = el(`<div class="event-log panel"><h3>Reports</h3><div class="items"></div></div>`);
     this.root.addEventListener('click', (e) => {
@@ -568,6 +570,10 @@ export class EventLog {
         cmd.onBattle(battle);
         return;
       }
+      if (t.closest('[data-a="world"]') && item.dataset.node) {
+        cmd.onSystem(item.dataset.node, Number(item.dataset.sys));
+        return;
+      }
       const b = battle !== null ? forces.battle(battle) : undefined;
       if (item.dataset.node) cmd.focusPlace({ node: item.dataset.node, sys: Number(item.dataset.sys) });
       else if (b) cmd.focusPlace({ node: b.node, sys: b.sys });
@@ -576,8 +582,9 @@ export class EventLog {
   }
   update(): void {
     const eco = (this.economy?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
-    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place })[];
-    const key = this.forces.events.length * 1000 + eco.length + (this.forces.events[this.forces.events.length - 1]?.hours ?? 0);
+    const fr = (this.frontier?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place, alert: e.alert, ground: e.ground }));
+    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
+    const key = this.forces.events.length * 1000 + eco.length + fr.length * 7 + (this.forces.events[this.forces.events.length - 1]?.hours ?? 0) + (fr[fr.length - 1]?.hours ?? 0);
     if (key === this.shown) return;
     this.shown = key;
     this.root.classList.toggle('hidden', mine.length === 0);
@@ -587,7 +594,7 @@ export class EventLog {
       .map((e) => {
         const live = e.alert && e.battle !== undefined && !!this.forces.battle(e.battle);
         const place = e.place ? ` data-node="${e.place.node}" data-sys="${e.place.sys}"` : '';
-        return `<div class="item${e.alert ? ' alert' : ''}"${place} data-fleet="${e.fleet}"${e.battle !== undefined ? ` data-battle="${e.battle}"` : ''}><span class="mono">${this.cmd.dateOf(e.hours)}</span>${escapeHtml(e.text)}${live ? ` <button class="btn mini" data-a="command">Take command</button>` : ''}</div>`;
+        return `<div class="item${e.alert ? ' alert' : ''}"${place} data-fleet="${e.fleet}"${e.battle !== undefined ? ` data-battle="${e.battle}"` : ''}><span class="mono">${this.cmd.dateOf(e.hours)}</span>${escapeHtml(e.text)}${live ? ` <button class="btn mini" data-a="command">Take command</button>` : ''}${e.ground !== undefined && e.place ? ` <button class="btn mini" data-a="world">World panel</button>` : ''}</div>`;
       })
       .join('');
   }

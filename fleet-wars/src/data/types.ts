@@ -179,6 +179,105 @@ export interface UnitsData {
   versions: number;
   versionStep: number;
   units: UnitDef[];
+  ground: GroundData;
+}
+
+// ───────────────────────────── ground forces and Astrovalents (milestone 5) ─────────────────────────────
+
+export type GroundUnitId = 'scout' | 'infiltrator' | 'defender';
+export interface GroundStats {
+  attack: number;
+  resistance: number;
+  health: number;
+}
+export interface GroundUnitDef {
+  id: GroundUnitId;
+  name: string;
+  role: string;
+  stats: GroundStats;
+  /** Per company. */
+  cost: Cost;
+  /** Per company at one barracks. */
+  buildHours: number;
+}
+export interface GroundData {
+  companySize: number;
+  units: GroundUnitDef[];
+  militia: { stats: GroundStats; share: number };
+  branch: { building: string; share: number; unit: GroundUnitId };
+  builtBy: string;
+  levels: { max: number; step: number; winXp: number; lossXp: number };
+  garrisonBuilding: { id: string; resistanceBoost: number; max: number };
+  orbit: { maxBonus: number; refAttackPerTroop: number; contestedShare: number };
+  scouts: { attackBonus: number; fullAtRatio: number };
+  round: { hours: number; fireShare: number; minShare: number };
+  morale: { lossPerShare: number; breakAt: number; nestMorale: number; attackerMorale: number };
+  supply: {
+    per1000PerRound: Cost;
+    localStores: { perMillionPeople: Cost; rationsStoreMultiplier: number };
+  };
+  hold: { cycles: number };
+  captured: { yieldShare: number; recoverAt: number; startMorale: number; moraleRecoveryPerYear: number };
+  aftermath: { worldMoraleLossPerShare: number };
+}
+
+export interface SpeciesDef {
+  id: string;
+  name: string;
+  habitat: string[];
+  threat: number;
+  weight: number;
+  inPlay: string;
+  creature?: GroundStats;
+  nestSize?: [number, number];
+  raids?: { chancePerYear: number; partyShare: number; targets: string[]; populationLoss: number; moraleLoss: number };
+  guardian?: { health: number; resistance: number; hitsPerSol?: number; hit?: number; zoneHit?: number; chance: number };
+  moraleLossPerYear?: number;
+  orderDelayHours?: number;
+  orbitalBonusShare?: number;
+  revealsCloaked?: boolean;
+  landingLoss?: number;
+  hive?: { sizeMultiplier: number };
+  roamer?: 'lepidex' | 'acolyte';
+}
+export interface LepidexDef {
+  name: string;
+  health: number;
+  resistance: number;
+  energyWeaponShare: number;
+  speedLyPerHour: number;
+  stageHours: number;
+  frenzyPerVolley: number;
+  recoverHours: number;
+  stripHours: number;
+  lifeYears: number;
+  maxActive: number;
+  formation: { basePerYear: number; perSurge: number; maxPerYear: number; rangeLy: number; decayPerYear: number };
+  surge: { reactorShare: number; battlePerHour: number; luredRangeLy: number; lureEnergy: number; lureWeight: number };
+  avCores: number;
+}
+export interface AcolyteDef {
+  name: string;
+  health: number;
+  resistance: number;
+  hitsPerSol: number;
+  hit: number;
+  speedLyPerHour: number;
+  stripHours: number;
+  beatableFromPhase: number;
+  chancePerYear: number;
+  fromPhase: number;
+  maxActive: number;
+  lifeYears: number;
+  avCores: number;
+}
+export interface AstrovalentData {
+  nests: { worldChance: number; perWorld: [number, number]; growthPerYear: number; growthCap: number; startFrontMaxThreat: number; deepThreatBias: number };
+  phaseThreat: number[];
+  species: SpeciesDef[];
+  space: { shotsPerSol: number; debrisTypes: string[]; nebulaTypes: string[] };
+  roamers: { lepidex: LepidexDef; acolyte: AcolyteDef };
+  rewards: { nestMaterialsPerThreat: number; nestAvCoresPerThreatAbove1: number; guardianAvCores: number; avCoreSellUC: number };
 }
 
 export interface BalanceData {
@@ -304,6 +403,8 @@ export interface BuildingDef {
   buildCycles: number;
   upkeep: { capital: number; energy: number };
   builds?: string[];
+  /** Ground units this building trains (milestone 5). */
+  buildsGround?: GroundUnitId[];
   enables?: string[];
   buildCostCut?: number;
   buildTimeCut?: number;
@@ -354,7 +455,7 @@ export interface EconomyData {
   buildHours: Record<string, number>;
   supply: { rajianLinkLy: number };
   buildings: BuildingDef[];
-  starts: { homeworld: Record<string, number>; colony: Record<string, number> };
+  starts: { homeworld: Record<string, number>; colony: Record<string, number>; homeworldTroops?: Partial<Record<GroundUnitId, number>> };
   bodies: {
     planets: Record<StarClass, [number, number]>;
     luminosity: Record<StarClass, number>;

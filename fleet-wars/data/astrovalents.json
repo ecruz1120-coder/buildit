@@ -1,0 +1,117 @@
+{
+ "_doc": "Astrovalents (spec: Astrovalents). The ten species, their habitats, threat levels and abilities come from the spec; about 70% of unowned worlds holding a nest, nests hidden until the front is scouted, nests growing with time, swarms picking the nearest station or fleet, threat scaling by phase, the Lepidex's shields-weapons-engines failure order and tranquilizer beams are fixed rules. Every number is proposed.",
+ "nests": {
+  "worldChance": 0.7,
+  "perWorld": [3, 8],
+  "growthPerYear": 0.05,
+  "growthCap": 2.5,
+  "startFrontMaxThreat": 2,
+  "deepThreatBias": 1.6,
+  "_doc": "About 70% of unowned worlds start with nests (spec). A world's nests are all one species; it holds 3 to 8 of them. Nests grow 5% a year up to 2.5 times their first size (spec: nests grow stronger the longer they are left). Fronts each empire starts holding see only threat 1 and 2 species; deep-space fronts weight higher threats up by 1.6 per threat step."
+ },
+ "phaseThreat": [1, 1, 1.4, 2, 2.8, 3.8],
+ "_phaseThreat": "Multiplier on every Astrovalent stat by campaign phase (index 0 = Pre-war). Spec: threat scales by phase, so late-war Astrovalents can trouble capital ships.",
+ "species": [
+  {
+   "id": "cybats", "name": "Cybats", "habitat": ["planet", "moon", "debris"], "threat": 1, "weight": 30,
+   "inPlay": "Fast venomous flyers. Raid outposts in numbers",
+   "creature": { "attack": 6, "resistance": 2, "health": 15 }, "nestSize": [1500, 3500],
+   "raids": { "chancePerYear": 0.6, "partyShare": 0.3, "targets": ["O-1", "O-2", "O-3", "S-1", "S-2"], "populationLoss": 0.15, "moraleLoss": 0.15 },
+   "guardian": { "health": 2000000, "resistance": 1000, "hitsPerSol": 40, "hit": 6000, "chance": 0.35 },
+   "_doc": "Raids: each Cybat world raids an outpost or small station on its front (either empire's) with 30% of its creatures, about 0.6 times a year. A raid that wins costs the settlement 15% of its people and 15 points of morale. In debris fields Cybat flocks guard systems in open space."
+  },
+  {
+   "id": "psyonites", "name": "Psyonites", "habitat": ["planet"], "threat": 2, "weight": 12,
+   "inPlay": "Telepathic. Lower colony morale and scramble nearby ship orders",
+   "creature": { "attack": 9, "resistance": 4, "health": 18 }, "nestSize": [1500, 3000],
+   "moraleLossPerYear": 0.05, "orderDelayHours": 30,
+   "_doc": "Settlements in a system with live Psyonite nests lose 5 points of morale a year (to a floor of 20%). Orders given to fleets in that system start one sol late."
+  },
+  {
+   "id": "pyroclasmic_hounds", "name": "Pyroclasmic Hounds", "habitat": ["volcanic"], "threat": 2, "weight": 10,
+   "inPlay": "Molten bodies. Resist plasma and heat weapons",
+   "creature": { "attack": 10, "resistance": 7, "health": 24 }, "nestSize": [1200, 2600],
+   "orbitalBonusShare": 0.5,
+   "_doc": "Volcanic worlds: a world whose system holds a volcanic body. Orbital fire is plasma and heat, so the attacker's orbital backing counts half against them."
+  },
+  {
+   "id": "sirensight_wrems", "name": "Sirensight Wrems", "habitat": ["planet"], "threat": 2, "weight": 12,
+   "inPlay": "Telepathic predators. Reveal cloaked units near them",
+   "creature": { "attack": 11, "resistance": 4, "health": 20 }, "nestSize": [1200, 2800],
+   "revealsCloaked": true,
+   "_doc": "In a system with live Wrem nests, stealth fighters are seen at the full distance in battle."
+  },
+  {
+   "id": "warbeast_drakari", "name": "Warbeast Drakari", "habitat": ["planet"], "threat": 3, "weight": 10,
+   "inPlay": "Armored, venomous. Heavy losses for landing forces",
+   "creature": { "attack": 25, "resistance": 10, "health": 60 }, "nestSize": [2000, 4000],
+   "landingLoss": 0.15,
+   "_doc": "15% of a landing force is lost on landing."
+  },
+  {
+   "id": "scythehorn_behemoths", "name": "Scythehorn Behemoths", "habitat": ["planet", "moon"], "threat": 3, "weight": 10,
+   "inPlay": "Huge and slow. Very high health",
+   "creature": { "attack": 40, "resistance": 8, "health": 400 }, "nestSize": [150, 400],
+   "_doc": "Few, huge creatures: very high health."
+  },
+  {
+   "id": "echelonarians", "name": "Echelonarians", "habitat": ["planet", "moon"], "threat": 3, "weight": 10,
+   "inPlay": "Hive mind. Destroy the Hive and the rest scatter",
+   "creature": { "attack": 16, "resistance": 8, "health": 35 }, "nestSize": [1800, 3600],
+   "hive": { "sizeMultiplier": 2 },
+   "_doc": "One nest on each Echelonarian world is the Hive, twice the size of the others. Clearing it scatters every other Echelonarian nest on the world."
+  },
+  {
+   "id": "celestial_whirlwinds", "name": "Celestial Whirlwinds", "habitat": ["nebula"], "threat": 3, "weight": 0,
+   "inPlay": "Storm entities. Damage everything in their zone",
+   "guardian": { "health": 30000000, "resistance": 5000, "zoneHit": 4000, "chance": 0.4 },
+   "_doc": "Guard systems of nebula fronts in open space. Every sol each ship in the system takes a 4,000 hit (the damage rule applies)."
+  },
+  {
+   "id": "quicksilver_lepidex", "name": "Quicksilver Lepidex swarm", "habitat": ["nebula", "roaming"], "threat": 4, "weight": 0,
+   "inPlay": "Cascading electrical failures; drawn by energy surges; dispersed by tranquilizer beams",
+   "roamer": "lepidex"
+  },
+  {
+   "id": "celestial_acolyte", "name": "Celestial Acolyte", "habitat": ["roaming"], "threat": 5, "weight": 0,
+   "inPlay": "Apex threat. Cannot be beaten before Phase 3 tech. Leaves several AV cores",
+   "roamer": "acolyte"
+  }
+ ],
+ "space": {
+  "_doc": "Space-dwelling Astrovalents guarding a system must be beaten before anyone can land or settle there (spec: Taking a world, step 2). Fleets in the system fight them every sol: each ship deals its attack minus the creature's resistance, never under 10% (the space damage rule), shotsPerSol times. They never guard systems of fronts an empire starts holding.",
+  "shotsPerSol": 1,
+  "debrisTypes": ["debris_field", "nebula_debris"],
+  "nebulaTypes": ["nebula", "nebula_debris"]
+ },
+ "roamers": {
+  "lepidex": {
+   "name": "Quicksilver Lepidex swarm",
+   "health": 50000000, "resistance": 0, "energyWeaponShare": 0.1,
+   "speedLyPerHour": 0.12,
+   "stageHours": 60, "frenzyPerVolley": 0.5, "recoverHours": 900,
+   "stripHours": 300,
+   "lifeYears": 6, "maxActive": 3,
+   "formation": { "basePerYear": 0.04, "perSurge": 0.000004, "maxPerYear": 0.9, "rangeLy": 1800, "decayPerYear": 0.5 },
+   "surge": { "reactorShare": 0.2, "battlePerHour": 400, "luredRangeLy": 3500, "lureEnergy": 8000, "lureWeight": 50000 },
+   "avCores": 3,
+   "_doc": "Forms in nebula fronts: 4% a year, plus 0.0004% per TJ of recent energy surge within 1,800 ly (fold jumps, lane hops, reactors, battles), up to 90%. Heads for the strongest surge near it, then the nearest station or fleet of either empire. In contact a fleet loses shields, then weapons, then engines, one stage each 60 hours; firing on the swarm does 10% damage and makes it frenzied (each volley speeds the stages 50%). A station loses a building every 300 hours and is lost when none are left. Disabled fleets recover a cycle after the swarm leaves. A swarm lives 6 years; at most 3 at once. A deliberate surge of 8,000 TJ lures swarms within 3,500 ly."
+  },
+  "acolyte": {
+   "name": "Celestial Acolyte",
+   "health": 2000000000, "resistance": 2000000, "hitsPerSol": 20, "hit": 6000000,
+   "speedLyPerHour": 0.05, "stripHours": 120,
+   "beatableFromPhase": 3,
+   "chancePerYear": 0.02, "fromPhase": 2, "maxActive": 1, "lifeYears": 20,
+   "avCores": 8,
+   "_doc": "Rare apex roamer from Phase 2: 2% a year, one at a time. Takes no damage before Phase 3. Leaves 8 AV cores."
+  }
+ },
+ "rewards": {
+  "nestMaterialsPerThreat": 2500,
+  "nestAvCoresPerThreatAbove1": 1,
+  "guardianAvCores": 2,
+  "avCoreSellUC": 5000000000.0,
+  "_doc": "Clearing a nest gives 2,500 kt of materials per threat level and one AV core per threat level above 1; a guardian gives 2 cores. AV cores sell for 5 billion UC each and are spent on research from milestone 6. Experience goes to the surviving troops; reputation arrives with milestone 6."
+ }
+}

@@ -82,6 +82,8 @@ export interface FleetViewContext {
   dt: number;
   time: number;
   closeView: boolean;
+  /** Roaming Astrovalent swarms the viewing side can see (milestone 5). */
+  roamers?: { id: number; name: string; pos: Vec3; moving: boolean }[];
 }
 
 /**
@@ -256,6 +258,44 @@ export class FleetView {
     this.updateRoutes(ctx);
     this.updateFlashes(ctx);
     this.updateBattles(ctx);
+    this.updateRoamers(ctx);
+  }
+
+  private roamerMarks = new Map<number, { glow: Sprite; obj: CSS2DObject; el: HTMLDivElement }>();
+
+  /** A shimmering marker for each roaming swarm in sight. */
+  private updateRoamers(ctx: FleetViewContext): void {
+    const seen = new Set<number>();
+    for (const r of ctx.roamers ?? []) {
+      seen.add(r.id);
+      let m = this.roamerMarks.get(r.id);
+      if (!m) {
+        const glowS = new Sprite(new SpriteMaterial({ map: glow(), color: '#c9f2ff', transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending }));
+        glowS.renderOrder = 58;
+        const el = document.createElement('div');
+        el.className = 'label roamer-mark';
+        const obj = new CSS2DObject(el);
+        obj.center.set(0.5, 1.9);
+        this.group.add(glowS, obj);
+        m = { glow: glowS, obj, el };
+        this.roamerMarks.set(r.id, m);
+      }
+      const at = toThree(r.pos);
+      const pulse = 0.5 + 0.5 * Math.sin(ctx.time * 9 + r.id * 1.7);
+      m.glow.position.copy(at);
+      m.glow.scale.setScalar(ctx.pxToWorld(at, 30 + pulse * 18));
+      (m.glow.material as SpriteMaterial).opacity = 0.35 + pulse * 0.5;
+      m.obj.position.copy(at);
+      const html = `<span class="name">✶ ${r.name}</span><span class="sub">${r.moving ? 'roaming' : 'feeding'}</span>`;
+      if (m.el.innerHTML !== html) m.el.innerHTML = html;
+    }
+    for (const [id, m] of this.roamerMarks)
+      if (!seen.has(id)) {
+        this.group.remove(m.glow, m.obj);
+        m.obj.element.remove();
+        m.glow.material.dispose();
+        this.roamerMarks.delete(id);
+      }
   }
 
   /** A pulsing marker where each battle the viewing side knows of is being fought. */

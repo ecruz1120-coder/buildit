@@ -8,7 +8,7 @@
  *
  * Every yield and cost passes through the campaign-length scaling; durations do not.
  */
-import type { BuildingDef, CampaignLength, Cost, EconomyData, FactionId, RatingKey, StockKey, Stocks, UnitDef } from '../data/types';
+import type { BuildingDef, CampaignLength, Cost, EconomyData, FactionId, GroundData, GroundUnitId, RatingKey, StockKey, Stocks, UnitDef } from '../data/types';
 import { systemBodies, type Body, type SystemBodies } from './bodies';
 import { claimant, holdingsOf, type Holder } from './control';
 import { HOME_OF } from './fog';
@@ -21,7 +21,7 @@ export const SIDES: FactionId[] = ['rajian', 'helian'];
 const ZERO = (): Stocks => ({ materials: 0, capital: 0, energy: 0, research: 0 });
 
 export interface QueueItem {
-  kind: 'building' | 'ship';
+  kind: 'building' | 'ship' | 'ground';
   id: string;
   count: number;
   built: number;
@@ -29,6 +29,34 @@ export interface QueueItem {
   progress: number;
   /** What was paid, for refunds. */
   paid: Cost;
+}
+
+/** A body of ground troops of one kind (milestone 5). Levels average when stacks merge. */
+export interface Stack {
+  unit: GroundUnitId;
+  count: number;
+  level: number;
+}
+
+export function addStack(list: Stack[], unit: GroundUnitId, count: number, level = 1): void {
+  if (count <= 0) return;
+  const s = list.find((x) => x.unit === unit);
+  if (!s) {
+    list.push({ unit, count, level });
+    return;
+  }
+  s.level = (s.level * s.count + level * count) / (s.count + count);
+  s.count += count;
+}
+
+/** What the Astrovalents and the ground war tell the economy (milestone 5). */
+export interface FrontierHooks {
+  /** Share of a world's nests cleared (1 when it has none). */
+  controlOf(node: string, sys: number): number;
+  /** Why nobody can settle here now (a guardian in the system, nests not cleared enough), or null. */
+  settleBlock(side: FactionId, node: string, sys: number): string | null;
+  /** Share of its yield a settlement gives (captured worlds half until morale recovers; occupied ones none). */
+  yieldShare(s: Settlement): number;
 }
 
 export interface Settlement {
@@ -52,6 +80,12 @@ export interface Settlement {
   buildings: string[];
   construction: QueueItem[];
   production: QueueItem[];
+  /** Ground units in training at the barracks (milestone 5). */
+  training: QueueItem[];
+  /** Ground troops based here: built defenders hold the world; scouts and infiltrators wait to embark. */
+  troops: Stack[];
+  /** When it was captured from the other empire, or null. */
+  capturedAt: number | null;
   founded: number;
 }
 
@@ -97,6 +131,10 @@ export class Economy {
   private energySeen: Record<FactionId, number> = { rajian: 0, helian: 0 };
   private nodePos = new Map<string, [number, number, number]>();
   private bdefs = new Map<string, BuildingDef>();
+  /** Installed by the Astrovalents (milestone 5). */
+  frontier: FrontierHooks | null = null;
+  /** Ground forces data (units.json), set with the frontier. */
+  ground: GroundData | null = null;
 
   constructor(
     readonly map: GameMap,
@@ -202,6 +240,7 @@ export class Economy {
       const home = this.map.homeworlds.find((h) => h.id === HOME_OF[side])!;
       const prime = this.addSettlement(side, home.id, 0, this.worldBody(home.id, 0)!.index, 'world', this.data.worldClasses.list.length - 1, this.data.population.homeworld, true);
       prime.buildings = this.startBuildings(this.data.starts.homeworld);
+      for (const [unit, n] of Object.entries(this.data.starts.homeworldTroops ?? {})) addStack(prime.troops, unit as GroundUnitId, n);
       // Opening colonies: on the habitable worlds of the side's held fronts, best first, spread across the fronts.
       const fronts = this.map.fronts.filter((f) => f.owner === side);
       const candidates = fronts.map((f) =>
@@ -253,7 +292,7 @@ export class Economy {
     const b = this.bodies(node, sys).bodies[body];
     const s: Settlement = {
       id: this.nextId++, side, node, sys, body, kind, name: b.name, level, prime, population, morale: this.data.population.worldMoraleStart,
-      habitability: b.habitability, ratings: { ...b.ratings }, surface: b.type, site: b.site, buildings: [], construction: [], production: [], founded: this.now,
+      habitability: b.habitability, ratings: { ...b.ratings }, surface: b.type, site: b.site, buildings: [], construction: [], production: [], training: [], troops: [], capturedAt: null, founded: this.now,
     };
     this.settlements.push(s);
     this.supplyCache = null;
@@ -358,7 +397,8 @@ export class Economy {
     }
     // Taxes on the population.
     out.capital += this.data.taxes.perPerson * s.population * this.ratingFactor(s.ratings.E);
-    for (const k of Object.keys(out) as StockKey[]) out[k] = scaleOutput(out[k] * boost, this.length);
+    const share = this.frontier?.yieldShare(s) ?? 1;
+    for (const k of Object.keys(out) as StockKey[]) out[k] = scaleOutput(out[k] * boost * share, this.length);
     return out;
   }
 
@@ -564,7 +604,7 @@ export class Economy {
       if (!w) return 'No habitable world here.';
       if (this.maxClass(w.habitability) < 0) return 'Unsafe for all life.';
     } else if (!this.siteBody(node, sys)) return 'No station site here.';
-    return null;
+    return this.frontier?.settleBlock(side, node, sys) ?? null;
   }
 
   expeditionCost(kind: 'outpost' | 'station'): Cost {
@@ -644,9 +684,15 @@ export class Economy {
     // Climb while the next class's population is reached and the world can hold it.
     const list = this.data.worldClasses.list;
     const max = this.maxClass(s.habitability);
+    const control = this.frontier?.controlOf(s.node, s.sys) ?? 1;
     while (s.level < max) {
       const next = list[s.level + 1];
-      // Astrovalent control is complete on settled worlds until nests arrive (milestone 5).
+      // Spec: a world climbs when it reaches the population and the Astrovalent control shown.
+      if (control < next.control - 1e-9) {
+        // Nests not under control: growth stops at the next class's population.
+        if (s.population > next.population) s.population = next.population;
+        break;
+      }
       if (s.population < next.population || (next.needs && !next.needs.every((b) => s.buildings.includes(b)))) break;
       s.level++;
       this.log(s.side, `${s.name} grows to ${next.name}.`, { node: s.node, sys: s.sys });
@@ -668,6 +714,7 @@ export class Economy {
       }
     }
     if (st.materials <= 0 && st.capital <= 0) return; // spec: production halts
+    this.train(s, dtH);
     let left = dtH;
     while (left > 0 && s.production.length) {
       const q = s.production[0];
@@ -687,6 +734,113 @@ export class Economy {
         if (q.built >= q.count) s.production.shift();
       }
     }
+  }
+
+  // ── ground units (milestone 5) ──
+
+  groundDef(unit: GroundUnitId) {
+    const d = this.ground?.units.find((u) => u.id === unit);
+    if (!d) throw new Error(`unknown ground unit ${unit}`);
+    return d;
+  }
+
+  /** Training lines for a ground unit here: one per building that trains it (the barracks). */
+  groundLines(s: Settlement, unit: GroundUnitId): number {
+    return s.buildings.filter((id) => this.building(id).buildsGround?.includes(unit)).length;
+  }
+
+  groundBlock(s: Settlement, unit: GroundUnitId): string | null {
+    if (!this.ground) return 'No ground forces.';
+    if (!this.groundLines(s, unit)) return 'Needs barracks.';
+    return null;
+  }
+
+  groundCost(s: Settlement, unit: GroundUnitId): Cost {
+    const c = this.cost(this.groundDef(unit).cost);
+    const k = 1 - this.cut(s, 'buildCostCut');
+    return { materials: c.materials * k, capital: c.capital * k, energy: c.energy * k };
+  }
+
+  groundHours(s: Settlement, unit: GroundUnitId): number {
+    return this.groundDef(unit).buildHours * (1 - this.cut(s, 'buildTimeCut'));
+  }
+
+  /** Queue companies of a ground unit at the barracks. */
+  queueGround(s: Settlement, unit: GroundUnitId, companies: number): OrderResult {
+    const block = this.groundBlock(s, unit);
+    if (block) return { ok: false, reason: block };
+    const one = this.groundCost(s, unit);
+    const c = { materials: one.materials * companies, capital: one.capital * companies, energy: one.energy * companies };
+    if (!this.canAfford(s.side, c)) return { ok: false, reason: this.shortfall(s.side, c) };
+    this.pay(s.side, c);
+    s.training.push({ kind: 'ground', id: unit, count: companies, built: 0, progress: 0, paid: c });
+    return { ok: true };
+  }
+
+  cancelTraining(s: Settlement, index: number): void {
+    const q = s.training[index];
+    if (!q) return;
+    const share = (q.count - q.built) / q.count;
+    this.refund(s.side, { materials: q.paid.materials * share, capital: q.paid.capital * share, energy: q.paid.energy * share });
+    s.training.splice(index, 1);
+  }
+
+  private train(s: Settlement, dtH: number): void {
+    let left = dtH;
+    while (left > 0 && s.training.length) {
+      const q = s.training[0];
+      const unit = q.id as GroundUnitId;
+      const lines = this.groundLines(s, unit);
+      if (!lines) break;
+      const each = this.groundHours(s, unit);
+      const use = Math.min(left, (each - q.progress) / lines);
+      q.progress += use * lines;
+      left -= use;
+      if (q.progress >= each - 1e-9) {
+        const batch = Math.min(q.count - q.built, Math.max(1, Math.floor(q.progress / each)));
+        q.progress = 0;
+        q.built += batch;
+        addStack(s.troops, unit, batch * this.ground!.companySize);
+        if (q.built >= q.count) {
+          s.training.shift();
+          this.log(s.side, `${q.count} ${q.count === 1 ? 'company' : 'companies'} of ${this.groundDef(unit).name.toLowerCase()}s trained on ${s.name}.`, { node: s.node, sys: s.sys });
+        }
+      }
+    }
+  }
+
+  /** A settlement lost: it leaves the economy (and its front's holdings). */
+  removeSettlement(s: Settlement): void {
+    const i = this.settlements.indexOf(s);
+    if (i < 0) return;
+    this.settlements.splice(i, 1);
+    this.supplyCache = null;
+    this.refreshOwners();
+  }
+
+  /** A settlement changes hands: queues are lost, class and buildings kept (spec: a captured world keeps its class). */
+  transfer(s: Settlement, side: FactionId): void {
+    s.side = side;
+    s.construction = [];
+    s.production = [];
+    s.training = [];
+    s.capturedAt = this.now;
+    this.supplyCache = null;
+    this.refreshOwners();
+  }
+
+  /** Spend or receive stocks from outside the economy (ground battles, rewards). Returns false if it cannot pay. */
+  draw(side: FactionId, c: Cost): boolean {
+    if (!this.canAfford(side, c)) return false;
+    this.pay(side, c);
+    return true;
+  }
+  credit(side: FactionId, c: Partial<Stocks>): void {
+    const st = this.stocks[side];
+    for (const k of Object.keys(c) as StockKey[]) st[k] += c[k] ?? 0;
+  }
+  logEvent(side: FactionId, text: string, place?: Place): void {
+    this.log(side, text, place);
   }
 
   /** New ships join the yard's fleet at the settlement, or form one. */
@@ -731,7 +885,7 @@ export class Economy {
     const probe: Settlement = {
       id: 0, side: 'rajian', node, sys, body: body.index, kind: body.world ? 'world' : 'station', name: body.name, level: body.world ? Math.max(0, Math.min(3, this.maxClass(body.habitability))) : 2,
       prime: false, population: body.world ? Math.min(1e7, this.habitabilityDef(body.habitability).cap) : 1e6, morale: 0.65, habitability: body.habitability, ratings: body.ratings,
-      surface: body.type, site: body.site, buildings: body.world ? ['fusion_reactor', 'extraction_works'] : body.site === 'listening' ? ['fusion_reactor'] : ['extraction_works'], construction: [], production: [], founded: 0,
+      surface: body.type, site: body.site, buildings: body.world ? ['fusion_reactor', 'extraction_works'] : body.site === 'listening' ? ['fusion_reactor'] : ['extraction_works'], construction: [], production: [], training: [], troops: [], capturedAt: null, founded: 0,
     };
     return { yields: this.yieldOf(probe, true), upkeep: this.upkeepOf(probe), body };
   }

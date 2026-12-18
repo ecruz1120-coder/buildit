@@ -257,7 +257,7 @@ const { chromium } = require('playwright');
 
   // Worlds and economy: stocks in the top bar; the homeworld's system view; queue a building.
   const stocks = await page.$$eval('.topbar .stock', (els) => els.length);
-  if (stocks !== 4) failures.push(`top bar shows ${stocks} stocks, not 4`);
+  if (stocks !== 5) failures.push(`top bar shows ${stocks} stocks, not 4 and AV cores`);
   await page.evaluate(() => window.fleetWars.theater.select({ kind: 'homeworld', id: 'rajia' }));
   await page.keyboard.press('Enter');
   await page.waitForTimeout(600);
@@ -276,10 +276,52 @@ const { chromium } = require('playwright');
     const q = await page.evaluate(() => window.fleetWars.session.economy.of('rajian').find((s) => s.prime).production.length);
     if (q < 1) failures.push('the fighter order did not reach the production queue');
     await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/system.png` : '/tmp/fw-system.png' });
+    // Ground forces: the garrison and the barracks.
+    const gpanel = await page.$eval('.sv-panel', (e) => e.textContent);
+    if (!/Ground forces/.test(gpanel) || !/Militia|Defender branch/.test(gpanel)) failures.push('the homeworld panel does not show its ground forces');
+    await page.click('.sv-panel [data-a="train"][data-id="infiltrator"][data-n="1"]');
+    await page.waitForTimeout(200);
+    const t = await page.evaluate(() => window.fleetWars.session.economy.of('rajian').find((s) => s.prime).training.length);
+    if (t !== 1) failures.push('the infiltrator order did not reach the barracks');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     if (await page.evaluate(() => window.fleetWars.session.systemView.open)) failures.push('Escape did not close the system view');
   }
+
+  // Ground war: a dropship wing over a nest world scouts it and lands from the world panel.
+  const nestWorld = await page.evaluate(() => {
+    const s = window.fleetWars.session, fr = s.frontier, f = s.forces;
+    const worlds = [...fr.worlds.values()];
+    const w = worlds.find((x) => fr.species(x.species).threat === 1) ?? worlds[0];
+    for (const g of fr.guardians) if (g.node === w.node && g.sys === w.sys) g.health = 0;
+    f.explored.rajian.add(s.economy.systemsOf(w.node)[w.sys].id);
+    const fl = f.createFleet('rajian', 'Assault Wing', { node: w.node, sys: w.sys });
+    f.addUnits(fl, f.types.idx('dropship'), 3);
+    f.addUnits(fl, f.types.idx('corvette'), 2);
+    fr.aboard(fl).push({ unit: 'infiltrator', count: 5000, level: 1 }, { unit: 'scout', count: 400, level: 1 });
+    return { node: w.node, sys: w.sys };
+  });
+  await page.evaluate(({ node, sys }) => window.fleetWars.session.systemView.show(node, sys), nestWorld);
+  await page.waitForTimeout(500);
+  const astro = await page.$eval('.sv-panel', (e) => e.textContent);
+  if (!/Astrovalent control/.test(astro)) failures.push('the nest world panel does not show Astrovalent control');
+  await page.click('.sv-panel [data-a="scout"]');
+  await page.waitForTimeout(200);
+  if (!/creatures/.test(await page.$eval('.sv-panel', (e) => e.textContent))) failures.push('scouting did not reveal nest strength');
+  await page.click('.sv-panel .nest [data-a="land"]:not([disabled])');
+  await page.waitForTimeout(200);
+  if ((await page.evaluate(() => window.fleetWars.session.frontier.battles.length)) !== 1) failures.push('Land did not start a ground battle');
+  for (let k = 0; k < 12; k++) {
+    await page.evaluate(() => {
+      const c = window.fleetWars.session.clock;
+      if (c.paused) c.togglePause();
+    });
+    await page.waitForTimeout(400);
+  }
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/ground.png` : '/tmp/fw-ground.png' });
+  const fought = await page.evaluate(() => window.fleetWars.session.frontier.finished.length);
+  if (fought < 1) failures.push('the ground battle did not resolve');
+  await page.keyboard.press('Escape');
 
   console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians; recon folded to ${fold}.`);
   if (errors.length) failures.push(...errors.map((e) => `page error: ${e}`));

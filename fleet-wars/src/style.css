@@ -336,3 +336,44 @@ button, input, select { font: inherit; color: inherit; }
 .sv-panel .effect { margin-top: 10px; font-size: 12.5px; color: var(--ink-dim); line-height: 1.45; }
 .sv-toast { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 8px 16px; transition: opacity 0.3s; font-size: 14px; }
 .sv-toast.good { border-color: #7be38a; }
+
+/* ─── Ground war and Astrovalents (milestone 5) ─── */
+.label.roamer-mark .name { color: #c9f2ff; font-size: 12px; letter-spacing: 0.12em; text-shadow: 0 0 8px rgba(150, 230, 255, 0.8); }
+.label.roamer-mark .sub { display: block; color: #9fd8ea; }
+.topbar .stock.cores { cursor: pointer; }
+.topbar .stock.cores .v { color: #ff9ab0; }
+.topbar .stock.cores .d { color: var(--ink-faint); }
+.topbar .stock.cores:hover .d { color: var(--accent); }
+.sv-panel .astro { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-left: 2px solid var(--astro); border-radius: 2px; font-size: 13px; color: var(--ink-dim); background: rgba(255, 84, 112, 0.04); }
+.sv-panel .astro b { color: var(--ink); font-weight: 600; }
+.sv-panel .astro.guard { border-left-color: #ff9a3c; background: rgba(255, 154, 60, 0.06); }
+.sv-panel .astro .actions { margin-top: 8px; }
+.sv-panel .astro-head .tag { margin: 0 4px; }
+.sv-panel .ctl { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin: 6px 0; font-size: 12px; }
+.sv-panel .ctl .bar { margin: 0; }
+.sv-panel .ctl .bar > i { background: #8fd8a0; }
+.sv-panel .nests { display: grid; gap: 3px; }
+.sv-panel .nest { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; font-size: 12px; padding: 2px 0; border-bottom: 1px dashed var(--line); }
+.sv-panel .nest.cleared { opacity: 0.45; grid-template-columns: 90px 1fr; }
+.bar.red > i { background: var(--astro); }
+.bar.morale > i { background: #c9a6ff; }
+.sv-panel .orbit { display: grid; gap: 6px; }
+.sv-panel .orbit-fleet { border: 1px solid var(--line); padding: 6px 8px; font-size: 12px; border-radius: 2px; }
+.sv-panel .orbit-fleet .n { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.sv-panel .ground-battle { margin-top: 10px; padding: 8px 10px; border: 1px solid #ff8a5c; border-radius: 2px; background: rgba(255, 106, 61, 0.07); }
+.sv-panel .ground-battle h4 { margin-top: 0; color: #ffb59a; }
+.sv-panel .gsides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sv-panel .gside { font-size: 12px; }
+.sv-panel .gside.rajian .bar:not(.morale) > i { background: var(--rajian); }
+.sv-panel .gside.helian .bar:not(.morale) > i { background: var(--helian); }
+.sv-panel .gside.astrovalent .bar:not(.morale) > i { background: var(--astro); }
+.sv-panel .gend { margin-top: 6px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; font-size: 12px; }
+.sv-panel .gend.won { color: #8fd8a0; }
+.sv-panel .gend.lost { color: #ff8a7a; }
+.sv-panel .glog { margin-top: 6px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim); }
+.sv-panel .small { font-size: 11px; }
+.topbar .stocks { gap: 9px; }
+.topbar .stock { min-width: 50px; }
+@media (max-width: 1500px) { .topbar .seed-chip { display: none; } }
+@media (max-width: 1340px) { .topbar .stock .d { font-size: 8.5px; } .topbar .stock { min-width: 44px; } .topbar .stocks { gap: 7px; } }
+.topbar .stock .k { white-space: nowrap; }

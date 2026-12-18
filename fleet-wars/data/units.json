@@ -1,5 +1,5 @@
 {
- "_doc": "Ships (spec: Military, Ship details). Stats are the V1 baseline at Standard; every combat number is a proposed value to tune. Costs in UC, low figure V1, high figure V5. firstYear is when the hull can first be researched (approx marks the spec's 'about'). sensorLy is the proposed sensor radius each ship adds (spec: Fog of war, Explore). 'carriable' strike craft without a carrier can only defend their front or hop to a neighbouring one. Ground units and the dropship arrive with milestone 5.",
+ "_doc": "Ships (spec: Military, Ship details). Stats are the V1 baseline at Standard; every combat number is a proposed value to tune. Costs in UC, low figure V1, high figure V5. firstYear is when the hull can first be researched (approx marks the spec's 'about'). sensorLy is the proposed sensor radius each ship adds (spec: Fog of war, Explore). 'carriable' strike craft without a carrier can only defend their front or hop to a neighbouring one. The dropship (milestone 5) carries troops; ground units are under 'ground'.",
  "versions": 5,
  "versionStep": 0.25,
  "categories": {
@@ -222,6 +222,46 @@
    "craftV5": 0,
    "carriable": true,
    "sensorLy": 500
+  },
+  {
+   "id": "dropship",
+   "name": "Dropship",
+   "category": "spacecraft",
+   "faction": null,
+   "firstYear": null,
+   "approx": false,
+   "order": 0,
+   "stats": {
+    "health": 60000,
+    "attack": 0,
+    "resistance": 4000,
+    "range": null,
+    "speed": 0.8
+   },
+   "upgradable": [
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    750000000.0,
+    7000000000.0
+   ],
+   "crew": [
+    10,
+    20
+   ],
+   "troops": [
+    1800,
+    20000
+   ],
+   "carries": [],
+   "craftV1": 0,
+   "craftV5": 0,
+   "carriable": false,
+   "sensorLy": 300,
+   "note": "Spec: cost, crew and troops from the vehicle class list. Combat stats proposed: unarmed, tougher than a bomber."
   },
   {
    "id": "corvette",
@@ -580,5 +620,147 @@
    "jumpLy": 4400
   }
  ],
- "_jumpLy": "Rajian warp-core jump range at V1 for each warship hull (proposed; designer: warships get longer range, scaling with ships and upgrades). Larger hulls carry larger cores. Unused by Helian hulls."
+ "_jumpLy": "Rajian warp-core jump range at V1 for each warship hull (proposed; designer: warships get longer range, scaling with ships and upgrades). Larger hulls carry larger cores. Unused by Helian hulls.",
+ "ground": {
+  "_doc": "Ground forces (spec: Ground forces). Unit roles, the garrison shares (0.1% militia, 1% with a recruitment center), the 6-cycle hold and the loss conditions are fixed rules. Every number below is proposed (spec: Values to tune: ground unit levels, the orbital backing bonus and round length).",
+  "companySize": 1000,
+  "_companySize": "Ground units are built, carried and counted in troops; one queue item is a company of this many.",
+  "units": [
+   {
+    "id": "scout",
+    "name": "Scout",
+    "role": "Reveals a world's defenders, their level, nests, stores and yields. Boosts infiltrators fighting on that world",
+    "stats": {
+     "attack": 3,
+     "resistance": 2,
+     "health": 12
+    },
+    "cost": {
+     "materials": 300,
+     "capital": 150000000.0,
+     "energy": 20
+    },
+    "buildHours": 150
+   },
+   {
+    "id": "infiltrator",
+    "name": "Infiltrator",
+    "role": "Takes worlds and clears Astrovalent nests",
+    "stats": {
+     "attack": 10,
+     "resistance": 4,
+     "health": 30
+    },
+    "cost": {
+     "materials": 600,
+     "capital": 250000000.0,
+     "energy": 40
+    },
+    "buildHours": 300
+   },
+   {
+    "id": "defender",
+    "name": "Defender",
+    "role": "Holds a world against infiltrators",
+    "stats": {
+     "attack": 8,
+     "resistance": 6,
+     "health": 30
+    },
+    "cost": {
+     "materials": 500,
+     "capital": 200000000.0,
+     "energy": 30
+    },
+    "buildHours": 240
+   }
+  ],
+  "militia": {
+   "stats": {
+    "attack": 3,
+    "resistance": 1,
+    "health": 12
+   },
+   "share": 0.001,
+   "_doc": "Spec: 0.1% of the population turns out as untrained militia."
+  },
+  "branch": {
+   "building": "military_recruitment_center",
+   "share": 0.01,
+   "unit": "defender",
+   "_doc": "Spec: a defender branch fields 1% of the population as trained defenders, replacing the militia."
+  },
+  "builtBy": "barracks",
+  "levels": {
+   "max": 5,
+   "step": 0.25,
+   "winXp": 0.5,
+   "lossXp": 0.2,
+   "_doc": "Each level above 1 adds 25% to attack, resistance and health. Survivors gain 0.5 of a level for a win and 0.2 for a loss."
+  },
+  "garrisonBuilding": {
+   "id": "garrison",
+   "resistanceBoost": 0.25,
+   "max": 2,
+   "_doc": "Each garrison raises the world's defenders' resistance 25%, up to two."
+  },
+  "militaryRating": {
+   "_doc": "The world's Military rating multiplies its defenders' and militia's attack and resistance by the rating factor (0.8 at 1 up to 1.6 at 5)."
+  },
+  "orbit": {
+   "maxBonus": 1.0,
+   "refAttackPerTroop": 40,
+   "contestedShare": 0.5,
+   "_doc": "Backing = 1 + maxBonus x P / (P + ref x troops), where P is the attack of friendly ships in the system. It multiplies attack, resistance and health. A contested orbit halves the bonus. Infiltrators cannot land without ships in orbit."
+  },
+  "scouts": {
+   "attackBonus": 0.3,
+   "fullAtRatio": 0.1,
+   "_doc": "Scouts add up to 30% to infiltrator attack while they survive, the full bonus at one scout per ten infiltrators."
+  },
+  "round": {
+   "hours": 30,
+   "fireShare": 0.1,
+   "minShare": 0.1,
+   "_doc": "A round is one sol. Each round every trooper fires fireShare of its attack's worth of hits; a hit does attack minus resistance, never less than 10% of attack (the space damage rule)."
+  },
+  "morale": {
+   "lossPerShare": 1.6,
+   "breakAt": 0.12,
+   "nestMorale": 1.0,
+   "attackerMorale": 1.0,
+   "_doc": "A side loses morale 1.6 times the share of its starting troops lost in the round, and breaks at 12%. A world fights at its own morale."
+  },
+  "supply": {
+   "per1000PerRound": {
+    "materials": 4,
+    "capital": 20000000.0,
+    "energy": 2
+   },
+   "localStores": {
+    "perMillionPeople": {
+     "materials": 200,
+     "capital": 1000000000.0,
+     "energy": 100
+    },
+    "rationsStoreMultiplier": 3
+   },
+   "_doc": "Each side draws this per 1,000 troops a round. A supplied world draws on its empire's stocks; a cut-off world fights on local stores sized by its population. Astrovalents need no supply."
+  },
+  "hold": {
+   "cycles": 6,
+   "_doc": "Spec: hold a world for 6 cycles; it then belongs to the empire and keeps its class. An enemy fleet in the system stops the clock."
+  },
+  "captured": {
+   "yieldShare": 0.5,
+   "recoverAt": 0.5,
+   "startMorale": 0.3,
+   "moraleRecoveryPerYear": 0.1,
+   "_doc": "Spec: a captured world produces at half yield until its morale recovers (proposed: to 50%, recovering 10 points a year)."
+  },
+  "aftermath": {
+   "worldMoraleLossPerShare": 0.5,
+   "_doc": "A world loses morale half the share of its defenders lost; militia and branch losses come out of its population."
+  }
+ }
 }

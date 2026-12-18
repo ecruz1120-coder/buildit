@@ -4,9 +4,23 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 4 of 11 — worlds and economy
+## Status: milestone 5 of 11 — ground war and Astrovalents
 
-Milestone 4 adds the economy: every system can be entered to see its star, planets, moons, belts and sites; worlds and stations grow, build and yield; four stocks run the empire with upkeep and supply. Milestones 1 to 3 are below it.
+Milestone 5 adds the ground war and the third force. Barracks train scouts, infiltrators and defenders; dropships and warships carry them; landings clear Astrovalent nests or take enemy worlds in a round-by-round fight on the world panel, and a beaten world is held 6 cycles before it changes hands. Astrovalents nest on most unowned worlds, guard debris fields and nebulae, and roam: the Quicksilver Lepidex swarm answers energy surges and strips fleets and stations until tranquilizer beams disperse it. Milestones 1 to 4 are below it.
+
+| Built in milestone 5 | Where |
+| --- | --- |
+| Ground units (scout, infiltrator, defender), militia and the defender branch, levels, orbital backing, scouts' bonus, round length, morale and supply draw; the dropship | `data/units.json` (`ground`, `dropship`) |
+| The ten species with habitats, threat and abilities; nests, growth and phase scaling; guardians; the Lepidex swarm and the Celestial Acolyte; rewards | `data/astrovalents.json` |
+| Barracks training lines, the training queue, troops based on worlds, the homeworld's opening troops | `src/sim/economy.ts`, `data/economy.json` |
+| Troop space, embarking and unloading, scouting, landing; the world panel simulation (rounds, the damage rule, morale, supply, local stores); the 6-cycle hold, counter-landings, captured worlds at half yield | `src/sim/frontier.ts` |
+| Nests and Astrovalent control gating outposts and class climbs; Cybat raids, Psyonite morale and order scrambling, Hounds against orbital fire, Wrems revealing stealth, Drakari landing losses, Behemoths, the Echelonarian Hive | `src/sim/frontier.ts`, `src/sim/forces.ts`, `src/sim/battle.ts` |
+| Guardians fought by fleets in their system; Lepidex formation from energy surges, its stages (shields, weapons, engines), frenzy, station stripping, tranquilizer beams, lures; the Acolyte; AV cores | `src/sim/frontier.ts` |
+| World panel: nests and control, landing buttons, the ground battle with troops and morale bars, garrison and barracks, fleets in orbit with troops aboard; AV cores in the top bar; swarms on the map | `src/ui/systemView.ts`, `src/ui/hud.ts`, `src/render/fleetView.ts` |
+
+### Milestone 4 — worlds and economy
+
+Every system can be entered to see its star, planets, moons, belts and sites; worlds and stations grow, build and yield; four stocks run the empire with upkeep and supply.
 
 | Built in milestone 4 | Where |
 | --- | --- |
@@ -87,6 +101,9 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Control groups | Ctrl+1–9 set, 1–9 recall, double tap to center |
 | Region map of a front | Zoom in, double click the front, or Enter; Backspace to leave |
 | Enter a system (its star, worlds and sites) | Double click a system or your homeworld, or select it and press Enter; Esc leaves |
+| Ground war (in a system's world panel) | Train at the barracks; **Embark** troops onto a fleet with troop space; **Scout world**; **Land** on a nest, **Assault** an enemy world or **Counter-land** an occupied one; the fight plays out on the panel |
+| Lure Lepidex swarms | **Energy surge** on a fleet in the world panel's In orbit list |
+| Sell an AV core | Click AV cores in the top bar |
 | In a system: select a body; orbit and zoom | Left click a body or a row of the list; drag, wheel |
 | Jump to the last battle alert or report | Space |
 | Fleet stance: aggressive, defensive, hold fire, evade | Command card stance buttons |
@@ -103,6 +120,11 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Controls | F1 |
 
 ## Tests
+
+Milestone 5:
+
+- `tests/frontier.test.ts`: militia at 0.1% and the defender branch at 1% with built defenders on top; barracks training companies of 1,000, one line per barracks; troop space (dropship 1,800, corvette 800), embarking and unloading; troops lost with their fleet; no landing without control of the space (an enemy fleet or a guardian); no landing without infiltrators; scouts revealing a world; orbital backing and the contested cut; high-level units held to the 10% floor; the scouts' bonus; morale falling with losses and a broken side losing; supply drawn every round and a side that cannot pay losing; local stores of a cut-off world; about 70% of unowned worlds with 3 to 8 nests; cleared opening colonies and only threat 1–2 species on start fronts; nests hidden until explored; control as the share cleared and the 15% outpost rule; class climbs needing control; a landing clearing a nest with materials, an AV core and experience; nest growth (5% a year, capped at 2.5 times); phase scaling; the ten species; Drakari landing losses; Hounds halving orbital backing; the Echelonarian Hive; Wrems and Psyonites; Behemoth health; Cybat raids; taking an enemy world (the 6-cycle hold, class kept, half yield until morale recovers); a fleet stopping the hold and a counter-landing breaking it; militia losses from the population; guardians outside start fronts, blocking settling and paying AV cores; Whirlwinds' zone damage; the Lepidex's shields-weapons-engines order, frenzy, station stripping and tranquilizer beams; surges raising the formation chance; lures; the Acolyte unbeatable before Phase 3; selling AV cores.
+- `scripts/e2e.cjs` also checks the AV cores in the top bar, the homeworld's ground forces and barracks, and a dropship wing scouting a nest world and landing from the world panel until the ground battle resolves.
 
 Milestone 4:
 
@@ -144,6 +166,37 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 8. **Calendar.** The two transition weeks fall at the end of the year (`transitionPosition`). The simulation steps in one-hour ticks.
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
+
+## Milestone 5 interpretations
+
+Every value is in `data/units.json` (`ground`) or `data/astrovalents.json` and marked proposed there unless the spec fixes it.
+
+1. **Troops in companies.** Ground units are counted in troops and trained in companies of 1,000. Per trooper: scout attack 3, resistance 2, health 12; infiltrator 10, 4, 30; defender 8, 6, 30; militia 3, 1, 12.
+2. **Who fights for a world.** The garrison is the militia (0.1% of the people) or the defender branch (1%), never both, plus every unit based there. Militia and branch losses come out of the population. A garrison building adds 25% resistance to the world's defenders (two at most). The Military rating scales defenders' attack and resistance with the rating factor.
+3. **Unit level** runs from 1 to 5; each level adds 25% to attack, resistance and health. Survivors gain half a level for a win, a fifth for a loss. Research raises levels from milestone 6.
+4. **Orbital backing** is 1 + P / (P + 40 × troops), where P is the attack of the side's ships in the system. It multiplies attack, resistance and health, up to double. A contested orbit halves the bonus. Landing needs one of your fleets in the system and no enemy fleet or guardian there (spec: win control of the system's space first).
+5. **Scouts** add up to 30% to infiltrator attack, the full bonus at one scout per ten infiltrators. Scouting a world from orbit reveals nest strength, defenders and levels. Without it, nests show only their count and species once the system is explored.
+6. **A round** is one sol. Every trooper fires a tenth of its attack's worth of hits a round, each hit following the space damage rule. Damage is spread across the other side by numbers. Morale falls 1.6 times the share of starting troops lost and breaks at 12%. A world fights at its own morale.
+7. **Supply** costs 4 kt, 20 million UC and 2 TJ per 1,000 troops a round, drawn from the empire's stocks. A cut-off world draws on local stores of 200 kt, 1 billion UC and 100 TJ per million people, three times that with a rations store.
+8. **After the fight.** Survivors of a landing go back aboard their fleet, or another of theirs in the system with room; the rest are lost. A beaten enemy world is occupied: it yields nothing while the attacker holds it 6 cycles (spec), paused by a fleet of the owner in the system. The owner can counter-land. A captured world keeps its class, starts at 30% morale and yields half until morale reaches 50%, recovering 10 points a year.
+9. **Nests.** About 70% of unsettled worlds hold 3 to 8 nests (spec: about 70%), all of one species. Fronts an empire starts holding see only threat 1 and 2; deep-space fronts lean to higher threats. Homeworld territory systems hold none. Nests grow 5% a year, up to 2.5 times their first size. Phase multiplies every creature stat (1, 1, 1.4, 2, 2.8, 3.8 from Pre-war to Phase 5).
+10. **Control gates.** An outpost needs 15% control. A settled world climbs only with its class's control. Below it, growth stops at the next class's population.
+11. **Species abilities.**
+    - Cybats raid outposts and small stations on their front about 0.6 times a year with 30% of a nest, costing 15% of the people and 15 points of morale if they win. In debris fields they guard systems as flocks.
+    - Psyonites cost settlements in their system 5 morale points a year (to a floor of 20%), and orders to fleets there start a sol late.
+    - Pyroclasmic Hounds nest only where the system holds a volcanic body and halve the attacker's orbital backing.
+    - Sirensight Wrems let both sides see stealth fighters at full distance in battles in their system.
+    - Warbeast Drakari kill 15% of a landing force as it lands.
+    - Scythehorn Behemoths are few, with 400 health each.
+    - Echelonarian worlds have a Hive twice the size of the other nests; clearing it clears the rest.
+12. **Guardians** (Cybat flocks in debris fields, Celestial Whirlwinds in nebulae) stand in about a third of those fronts' systems, never in start fronts. Fleets there fight them every sol, each ship firing once under the damage rule; hold-fire and evading fleets do not. Whirlwinds hit every ship in the system each sol.
+13. **The Lepidex swarm** forms in nebula fronts: 4% a year, plus 0.0004% per TJ of surge within 1,800 ly. Folds, lane hops, reactors and battles all add to the surge. It heads for the biggest recent surge, then the nearest station or fleet of either side. Fleets in it lose shields, weapons and engines a stage every 60 hours. Firing on it does 10% damage and each volley speeds the stages 50%. Stations lose a building every 300 hours and are lost when bare. A fleet recovers a cycle after the swarm leaves. A swarm lives 6 years; at most 3 at once.
+14. **Tranquilizer beams** are a Phase 2 station building (spec: a Phase 2 Expansion technology, proposed placement). One on a supplied station in a front disperses any swarm that arrives there. Support ships arrive with research in milestone 6.
+15. **Lures.** A fleet can vent 8,000 TJ as a deliberate surge. Every Lepidex swarm within 3,500 ly turns toward it, and whatever it finds there when it arrives is its prey.
+16. **The Celestial Acolyte** appears from Phase 2, 2% a year, in a deep-space front. It takes no damage before Phase 3, hits 20 ships a sol and strips stations fast.
+17. **Rewards.** A nest pays 2,500 kt per threat level and an AV core per threat level above 1. A guardian pays 2 cores, a Lepidex swarm 3 and the Acolyte 8. Cores sell for 5 billion UC (click them in the top bar); research spends them from milestone 6.
+18. **The dropship** is unarmed: 60,000 health, resistance 4,000, speed 0.8. Its cost, crew and 1,800 to 20,000 troops come from the spec. Light shipyards build it in 300 hours. Troop space counts each hull's V1 figure until versions arrive.
+19. **Opening troops.** The homeworld starts with 3,600 infiltrators and 400 scouts, enough for two dropships.
 
 ## Milestone 4 interpretations
 
@@ -220,6 +273,8 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 
 ## Open questions for the designer
 
+- **Astrovalent roster** (spec open question). The ten species are built as listed; their numbers are the first to tune.
+- **Ground war scale.** Militia at 0.1% makes a 100-million colony a 100,000-strong garrison, against 1,800 troops a dropship. Taking settled worlds is therefore a late, large-fleet affair, while nests (1,000 to 8,000 creatures) are within reach early. Confirm that is the intended balance.
 - **The economy's scale.** The starting stocks, taxes and building outputs are first guesses: a homeworld earns about 260 billion UC a year, enough for some 800 fighters or 17 corvettes. These are the first numbers to tune in play.
 - **Pausing for battles.** Should the world pause when your forces enter a battle (built that way now), only slow down, or carry on unless you take command?
 - **Communications in battle.** The spec's out-of-comms combat penalty needs a size. Proposed for milestone 7 with morale.

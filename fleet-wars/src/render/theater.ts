@@ -154,6 +154,8 @@ export class Theater {
   /** The front whose region map is open, or null on the theater view. */
   region: string | null = null;
   forces: Forces | null = null;
+  /** Roaming Astrovalent swarms in sight of the viewing side (set by the game each frame). */
+  roamers: { id: number; name: string; pos: [number, number, number]; moving: boolean }[] = [];
   selectedFleets = new Set<number>();
   hoverFleet: number | null = null;
   visibleFleets = new Set<number>();
@@ -808,6 +810,7 @@ export class Theater {
         dt,
         time: this.time,
         closeView: camDist < 7000,
+        roamers: this.roamers,
       });
     }
     if (this.selected && this.selected.kind !== 'fleet') {

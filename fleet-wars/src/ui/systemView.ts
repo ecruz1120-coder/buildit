@@ -38,7 +38,8 @@ import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRe
 import type { FactionId, MapData, StockKey } from '../data/types';
 import type { Body, SystemBodies } from '../sim/bodies';
 import type { Economy, Settlement } from '../sim/economy';
-import type { Forces } from '../sim/forces';
+import type { Fleet, Forces } from '../sim/forces';
+import type { Frontier, GroundBattle, GroundForce } from '../sim/frontier';
 import { glow } from '../render/icons';
 import { el, escapeHtml, fmt } from './dom';
 
@@ -46,6 +47,8 @@ const SURFACE: Record<string, string> = {
   volcanic: '#c2562e', rocky: '#9c8f84', desert: '#d1a86a', terran: '#4f9a6a', ocean: '#3a78c9', ice: '#cfe3f0', gas: '#d9b98a', ice_giant: '#7fb4d9', belt: '#8c8478', station: '#e8eef8',
 };
 const SIDE_COLOR: Record<FactionId, string> = { rajian: '#ffb648', helian: '#46c8ff' };
+const UNIT_LABEL: Record<string, string> = { scout: 'scouts', infiltrator: 'infiltrators', defender: 'defenders', militia: 'militia', creature: 'creatures' };
+const DONE: Record<string, string> = { land: 'Troops landing.', scout: 'Scouts sent down.', lure: 'Energy surge vented.', embark: 'Troops aboard.', disembark: 'Troops ashore.', train: 'Training queued.' };
 
 export const big = (n: number): string => {
   const a = Math.abs(n);
@@ -81,6 +84,8 @@ export class SystemView {
   private lastPanel = '';
   private ray = new Raycaster();
   private toastTimer = 0;
+  /** Ground war and Astrovalents (milestone 5). */
+  frontier: Frontier | null = null;
   onClose: () => void = () => {};
 
   constructor(
@@ -361,8 +366,9 @@ export class SystemView {
     else if (act === 'ship' && s) res = this.eco.queueShips(s, a.dataset.id!, Number(a.dataset.n ?? 1));
     else if (act === 'cancel' && s) this.eco.cancel(s, a.dataset.q as 'construction' | 'production', Number(a.dataset.i));
     else if (act === 'demolish' && s) this.eco.demolish(s, Number(a.dataset.i));
+    else if (this.frontier) res = this.groundAction(act, a, s ?? null);
     if (res && !res.ok) this.toast(res.reason ?? 'Not possible.');
-    else if (res?.ok) this.toast(act === 'outpost' ? 'Expedition launched.' : act === 'station' ? 'Station crew launched.' : 'Queued.', true);
+    else if (res?.ok) this.toast(act === 'outpost' ? 'Expedition launched.' : act === 'station' ? 'Station crew launched.' : (DONE[act] ?? 'Queued.'), true);
     this.lastPanel = '';
   }
 
@@ -416,9 +422,11 @@ export class SystemView {
     if (!b.world && !b.site) {
       return `${head}<div class="effect">${b.kind === 'belt' ? 'Rock and ice. Its wealth is worked from the system\'s mining station.' : `Orbit ${fmt(b.orbitAU, 2)} AU. Not a site for settlement: the system's ${b.kind === 'planet' ? 'habitable world or station site' : 'settlement'} is listed in bold.`}</div><div class="ratings">${ratings}</div>`;
     }
-    if (!s) return head + this.unsettledHtml(b, ratings);
-    if (s.side !== this.side) return `${head}<div class="effect">Held by the enemy. Population ${big(s.population)}. Taking it needs the ground war (milestone 5).</div>`;
-    return head + this.settledHtml(s, ratings);
+    const ground = this.groundBattleHtml();
+    const orbit = this.orbitHtml(s ?? null);
+    if (!s) return head + ground + (b.world ? this.astroHtml(b) : this.guardianHtml()) + this.unsettledHtml(b, ratings) + orbit;
+    if (s.side !== this.side) return head + ground + this.enemyHtml(s) + (b.world ? this.astroHtml(b) : '') + orbit;
+    return head + ground + this.occupiedHtml(s) + this.settledHtml(s, ratings) + this.garrisonHtml(s) + (b.world ? this.astroHtml(b) : this.guardianHtml()) + orbit;
   }
 
   private unsettledHtml(b: Body, ratings: string): string {
@@ -489,5 +497,178 @@ export class SystemView {
       <h4>Buildings</h4><div class="slots">${bld}${con}${free}</div>
       ${used < slots ? `<details class="build-menu"><summary>Build…</summary><div class="opts">${options}</div></details>` : ''}
       ${hulls ? `<h4>Shipyards</h4><div class="hulls">${hulls}</div>${prod ? `<div class="prod">${prod}</div>` : ''}` : ''}`;
+  }
+
+  // ───────────────────────────── ground war and Astrovalents (milestone 5) ─────────────────────────────
+
+  private ownFleetsHere(): Fleet[] {
+    return this.forces.fleets.filter((f) => f.side === this.side && !f.transit && f.at.node === this.node && f.at.sys === this.sys && this.forces.size(f) > 0);
+  }
+
+  /** The fleet that would land: the first here with infiltrators aboard. */
+  private landingFleet(): Fleet | undefined {
+    const fr = this.frontier!;
+    return this.ownFleetsHere().find((f) => (fr.cargo.get(f.id) ?? []).some((x) => x.unit === 'infiltrator' && x.count >= 1));
+  }
+
+  private groundAction(act: string, a: HTMLElement, s: Settlement | null): { ok: boolean; reason?: string } | null {
+    const fr = this.frontier!;
+    const fleet = a.dataset.fleet ? this.forces.fleet(Number(a.dataset.fleet)) : undefined;
+    switch (act) {
+      case 'land': {
+        if (!fleet) return { ok: false, reason: 'No fleet here carries infiltrators.' };
+        const t = a.dataset.nest ? { kind: 'nest' as const, nest: Number(a.dataset.nest) } : a.dataset.occ ? { kind: 'occupation' as const, settlement: Number(a.dataset.occ) } : { kind: 'world' as const, settlement: Number(a.dataset.world) };
+        return fr.land(fleet, t);
+      }
+      case 'scout':
+        return fleet ? fr.scout(fleet) : null;
+      case 'lure':
+        return fleet ? fr.lure(fleet) : null;
+      case 'embark':
+        return fleet && s ? fr.embark(fleet, s, a.dataset.unit as 'scout', Number(a.dataset.n ?? 1e12)) : null;
+      case 'disembark':
+        return fleet && s ? fr.disembark(fleet, s, a.dataset.unit as 'scout', Number(a.dataset.n ?? 1e12)) : null;
+      case 'train':
+        return s ? this.eco.queueGround(s, a.dataset.id as 'scout', Number(a.dataset.n ?? 1)) : null;
+      case 'canceltrain':
+        if (s) this.eco.cancelTraining(s, Number(a.dataset.i));
+        return null;
+    }
+    return null;
+  }
+
+  private troopsHtml(list: { unit: string; count: number; level: number }[]): string {
+    if (!list.length) return '<span class="muted">none</span>';
+    return list.map((t) => `${big(t.count)} ${UNIT_LABEL[t.unit] ?? t.unit}${t.level >= 1.05 ? ` <span class="muted">L${fmt(t.level, 1)}</span>` : ''}`).join(' · ');
+  }
+
+  private guardianHtml(): string {
+    const g = this.frontier?.guardianAt(this.node, this.sys);
+    if (!g) return '';
+    const sp = this.frontier!.species(g.species);
+    return `<div class="astro guard"><b>⚠ ${escapeHtml(sp.name)}</b> guard this system in open space <span class="muted">(threat ${sp.threat})</span>. ${escapeHtml(sp.inPlay)}.<div class="bar red"><i style="width:${Math.max(0, (g.health / g.max) * 100)}%"></i></div><span class="muted">Fleets here fight them every sol; nobody can land or settle until they are gone.</span></div>`;
+  }
+
+  /** Nests on this world: species, control and the landing buttons. */
+  private astroHtml(_b: Body): string {
+    const fr = this.frontier;
+    if (!fr) return '';
+    const guard = this.guardianHtml();
+    const w = fr.nestWorld(this.node, this.sys);
+    if (!fr.nestsVisible(this.side, this.node, this.sys)) return `${guard}<div class="astro"><b>Astrovalents:</b> <span class="muted">unknown until the system is explored.</span></div>`;
+    if (!w || !w.nests.length) return `${guard}<div class="astro"><b>Astrovalents:</b> none. The world is clear.</div>`;
+    const sp = fr.species(w.species);
+    const control = fr.controlOf(this.node, this.sys);
+    const details = fr.detailsVisible(this.side, this.node, this.sys);
+    const lander = this.landingFleet();
+    const nests = w.nests
+      .map((n, i) => {
+        if (n.cleared) return `<div class="nest cleared"><span>Nest ${i + 1}${n.hive ? ' (Hive)' : ''}</span><span class="muted">cleared</span></div>`;
+        const block = lander ? fr.landBlock(lander, { kind: 'nest', nest: n.id }) : 'No fleet here carries infiltrators.';
+        return `<div class="nest"><span>Nest ${i + 1}${n.hive && details ? ' <b>(Hive)</b>' : ''}</span><span class="mono">${details ? `${big(n.size)} creatures` : '<span class="muted">strength unknown · send scouts</span>'}</span><button class="btn mini" data-a="land" data-nest="${n.id}" ${lander ? `data-fleet="${lander.id}"` : ''} ${block ? `disabled title="${escapeHtml(block)}"` : 'title="Land every infiltrator and scout aboard"'}>Land</button></div>`;
+      })
+      .join('');
+    const classes = this.eco.data.worldClasses.list.filter((c) => c.control !== undefined && !c.homeworldOnly);
+    const next = classes.find((c) => c.control > control + 1e-9);
+    return `${guard}<div class="astro"><div class="astro-head"><b>${escapeHtml(sp.name)}</b> <span class="tag warn">threat ${sp.threat}</span> <span class="muted">${escapeHtml(sp.inPlay)}.</span></div>
+      <div class="ctl"><span>Astrovalent control <b>${fmt(control * 100)}%</b></span><div class="bar"><i style="width:${control * 100}%"></i></div>${next ? `<span class="muted">${next.id} needs ${fmt(next.control * 100)}%</span>` : ''}</div>
+      <div class="nests">${nests}</div></div>`;
+  }
+
+  private enemyHtml(s: Settlement): string {
+    const fr = this.frontier;
+    const details = fr?.detailsVisible(this.side, this.node, this.sys);
+    const occ = fr?.occupationOf(s);
+    let html = `<div class="effect">Held by the enemy. Population ${big(s.population)}.</div>`;
+    if (!fr) return html;
+    if (occ && occ.side === this.side) {
+      const left = (occ.done - this.forces.now) / this.eco.hoursPerCycle;
+      return `${html}<div class="astro"><b>Occupied by your troops</b> · ${fmt(Math.max(0, left), 1)} cycles until it is yours<div class="bar"><i style="width:${Math.min(100, (1 - left / this.eco.data.colonize.holdCycles) * 100)}%"></i></div><div class="muted">${this.troopsHtml(occ.troops)}</div></div>`;
+    }
+    const g = details ? fr.garrison(s) : null;
+    const lander = this.landingFleet();
+    const block = lander ? fr.landBlock(lander, { kind: 'world', settlement: s.id }) : 'No fleet here carries infiltrators.';
+    html += `<div class="astro"><b>Defence</b> ${g ? this.troopsHtml(g.stacks.map((x) => ({ unit: x.unit, count: x.count, level: x.level }))) : '<span class="muted">unknown · send scouts</span>'}
+      <div class="actions"><button class="btn primary" data-a="land" data-world="${s.id}" ${lander ? `data-fleet="${lander.id}"` : ''} ${block ? `disabled title="${escapeHtml(block)}"` : ''}>Assault</button>${block ? `<span class="why">${escapeHtml(block)}</span>` : '<span class="muted">Lands every infiltrator and scout aboard. Hold the world 6 cycles to take it.</span>'}</div></div>`;
+    return html;
+  }
+
+  private occupiedHtml(s: Settlement): string {
+    const fr = this.frontier;
+    const occ = fr?.occupationOf(s);
+    if (!fr || !occ) return '';
+    const left = (occ.done - this.forces.now) / this.eco.hoursPerCycle;
+    const lander = this.landingFleet();
+    const block = lander ? fr.landBlock(lander, { kind: 'occupation', settlement: s.id }) : 'No fleet here carries infiltrators.';
+    return `<div class="astro guard"><b>⚠ Occupied by the enemy</b> · lost in ${fmt(Math.max(0, left), 1)} cycles unless retaken. ${this.troopsHtml(occ.troops)}
+      <div class="actions"><button class="btn primary" data-a="land" data-occ="${s.id}" ${lander ? `data-fleet="${lander.id}"` : ''} ${block ? `disabled title="${escapeHtml(block)}"` : ''}>Counter-land</button>${block ? `<span class="why">${escapeHtml(block)}</span>` : ''}</div></div>`;
+  }
+
+  /** Garrison and barracks of one of the player's settlements. */
+  private garrisonHtml(s: Settlement): string {
+    const fr = this.frontier;
+    if (!fr) return '';
+    const g = fr.garrison(s);
+    const levy = g.stacks.find((x) => x.levy)!;
+    const units = this.eco.ground?.units ?? [];
+    const train = units
+      .map((u) => {
+        const why = this.eco.groundBlock(s, u.id);
+        const q = s.training.filter((x) => x.id === u.id).reduce((n, x) => n + x.count - x.built, 0);
+        return `<div class="hull ${why ? 'blocked' : ''}"><b>${escapeHtml(u.name)}s</b>${q ? `<span class="q mono">${q} queued</span>` : ''}${why ? `<span class="muted">${escapeHtml(why)}</span>` : `${this.costHtml(this.eco.groundCost(s, u.id))}<span class="muted mono">${fmt(this.eco.groundHours(s, u.id) / 30, 1)} sols / ${big(this.eco.ground!.companySize)}</span><span class="n">${[1, 5].map((n) => `<button class="btn mini" data-a="train" data-id="${u.id}" data-n="${n}">+${n}</button>`).join('')}</span>`}</div>`;
+      })
+      .join('');
+    const tq = s.training
+      .map((q, i) => `<div class="pq"><span>${q.count - q.built}× ${escapeHtml(this.eco.groundDef(q.id as 'scout').name)} company</span>${i === 0 ? `<div class="bar"><i style="width:${Math.min(100, (q.progress / this.eco.groundHours(s, q.id as 'scout')) * 100)}%"></i></div>` : ''}<button class="btn mini" data-a="canceltrain" data-i="${i}">✕</button></div>`)
+      .join('');
+    return `<h4>Ground forces</h4>
+      <div class="astro"><div><b>${levy.unit === 'militia' ? 'Militia' : 'Defender branch'}</b> ${big(levy.count)} <span class="muted">(${levy.unit === 'militia' ? '0.1' : '1'}% of the people)</span></div>
+      <div><b>Based here</b> ${this.troopsHtml(s.troops)}</div></div>
+      ${train ? `<div class="hulls">${train}</div>${tq ? `<div class="prod">${tq}</div>` : ''}` : '<div class="muted small">Barracks train scouts, infiltrators and defenders.</div>'}`;
+  }
+
+  /** The player's fleets in this system: troop space, troops aboard, and their ground orders. */
+  private orbitHtml(s: Settlement | null): string {
+    const fr = this.frontier;
+    if (!fr) return '';
+    const fleets = this.ownFleetsHere();
+    if (!fleets.length) return '';
+    const own = s && s.side === this.side && !fr.occupationOf(s) ? s : null;
+    const rows = fleets
+      .map((f) => {
+        const cap = fr.capacity(f);
+        const aboard = fr.cargo.get(f.id) ?? [];
+        const strike = fr.strikes.get(f.id);
+        const btn = (a: string, label: string, extra = '', title = '') => `<button class="btn mini" data-a="${a}" data-fleet="${f.id}" ${extra} ${title ? `title="${escapeHtml(title)}"` : ''}>${label}</button>`;
+        const embark = own && cap > 0 ? own.troops.map((t) => btn('embark', `Embark ${UNIT_LABEL[t.unit]}`, `data-unit="${t.unit}"`)).join('') : '';
+        const disembark = own ? aboard.map((t) => btn('disembark', `Unload ${UNIT_LABEL[t.unit]}`, `data-unit="${t.unit}"`)).join('') : '';
+        const scout = aboard.some((t) => t.unit === 'scout') ? btn('scout', 'Scout world', '', 'Scouts reveal nests, defenders, levels and stores') : '';
+        const lure = btn('lure', 'Energy surge', '', `Vent ${big(fr.data.roamers.lepidex.surge.lureEnergy)} TJ to lure Lepidex swarms toward this system`);
+        return `<div class="orbit-fleet"><div><b>${escapeHtml(f.name)}</b> <span class="muted mono">troops ${big(fr.carried(f))} / ${big(cap)}</span>${strike ? ` <span class="tag warn">${['', 'shields down', 'weapons down', 'engines down'][strike.stage] || 'swarm contact'}</span>` : ''}</div>
+          <div class="muted">${aboard.length ? this.troopsHtml(aboard) : cap ? 'No troops aboard.' : 'No troop space: dropships and warships carry troops.'}</div>
+          <div class="n">${embark}${disembark}${scout}${lure}</div></div>`;
+      })
+      .join('');
+    return `<h4>In orbit</h4><div class="orbit">${rows}</div>`;
+  }
+
+  private forceHtml(f: GroundForce, b: GroundBattle, label: string): string {
+    const n = f.stacks.reduce((a, x) => a + Math.max(0, x.count), 0);
+    const who = f.side === 'astrovalent' ? this.frontier!.species(b.species!).name : f.side === this.side ? 'Your troops' : 'Enemy';
+    return `<div class="gside ${f.side}"><div><b>${label}</b> ${escapeHtml(who)}</div><div class="mono">${big(n)} <span class="muted">of ${big(f.start)}</span></div>
+      <div class="bar"><i style="width:${Math.min(100, (n / Math.max(1, f.start)) * 100)}%"></i></div><div class="muted small">morale ${fmt(Math.max(0, f.morale) * 100)}%</div><div class="bar morale"><i style="width:${Math.max(0, Math.min(100, f.morale * 100))}%"></i></div></div>`;
+  }
+
+  /** The world panel simulation: the ground battle here, live or just ended. */
+  private groundBattleHtml(): string {
+    const fr = this.frontier;
+    if (!fr) return '';
+    const live = fr.battleAt(this.node, this.sys);
+    const recent = [...fr.finished].reverse().find((b) => b.node === this.node && b.sys === this.sys && this.forces.now - (b.startedAt + b.rounds * 30) < this.eco.hoursPerCycle);
+    const b = live ?? recent;
+    if (!b) return '';
+    const title = b.target.kind === 'nest' ? `Clearing a nest on ${b.name}` : b.target.kind === 'raid' ? `Cybat raid on ${b.name}` : b.target.kind === 'occupation' ? `Counter-landing on ${b.name}` : `Assault on ${b.name}`;
+    const end = b.outcome ? `<div class="gend ${(b.outcome.winner === 'attacker') === (b.attacker.side === this.side) ? 'won' : 'lost'}">${b.outcome.winner === 'attacker' ? 'Attackers win' : 'Defenders hold'} · ${escapeHtml(b.outcome.reason)}</div>` : `<div class="muted small">Sol ${b.rounds}</div>`;
+    return `<div class="ground-battle"><h4>⚔ ${escapeHtml(title)}</h4><div class="gsides">${this.forceHtml(b.attacker, b, 'Attack')}${this.forceHtml(b.defender, b, 'Defence')}</div>${end}<div class="glog">${b.log.slice(-4).map((l) => `<div>${escapeHtml(l)}</div>`).join('')}</div></div>`;
   }
 }

@@ -1,6 +1,7 @@
 import './fonts';
 import './style.css';
-import { BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, ECONOMY_DATA, MAP_DATA, UNITS_DATA } from './data/load';
+import { ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, ECONOMY_DATA, MAP_DATA, UNITS_DATA } from './data/load';
+import { Frontier } from './sim/frontier';
 import { Economy } from './sim/economy';
 import { SystemView } from './ui/systemView';
 import type { CampaignLength, FactionId } from './data/types';
@@ -37,6 +38,7 @@ interface Session {
   log: EventLog;
   battleView: BattleView;
   economy: Economy;
+  frontier: Frontier;
   systemView: SystemView;
   fogKey: string;
   uiTimer: number;
@@ -90,6 +92,8 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   forces.spawnStartForces();
   const economy = new Economy(map, ECONOMY_DATA, forces, clock.calendar.hoursPerYear, clock.calendar.solsPerCycle * clock.calendar.hoursPerSol, CALENDAR_DATA.campaignStartYear, length, MAP_DATA.control.claimShare);
   economy.setupStart();
+  const frontier = new Frontier(economy, forces, UNITS_DATA.ground, ASTROVALENT_DATA);
+  frontier.seed();
   theater.forces = forces;
   refog(forces, fog, economy);
   theater.refreshFog();
@@ -109,10 +113,12 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   const fleetList = new FleetList(forces, faction, cmd, theater);
   const card = new CommandCard(cmd, faction);
   const log = new EventLog(forces, faction, cmd, economy);
+  log.frontier = frontier;
   session?.battleView.dispose();
   const battleView = new BattleView(forces, clock, faction);
   session?.systemView.dispose();
   const systemView = new SystemView(economy, forces, faction, MAP_DATA);
+  systemView.frontier = frontier;
   const openSystem = (node: string, sys: number) => {
     if (battleView.open) return;
     const own = node === (faction === 'rajian' ? 'rajia' : 'helio');
@@ -131,7 +137,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
     if (systemView.open) systemView.close();
     if (!battleView.show(id)) cmd.toast('That battle is over.');
   };
-  const topbar = new TopBar(clock, CALENDAR_DATA, faction, seed, economy, {
+  const topbar = new TopBar(clock, CALENDAR_DATA, faction, seed, economy, frontier, {
     help: () => help.classList.toggle('hidden'),
     debug: () => debug.toggle(),
     menu: () => showStart(seed),
@@ -143,7 +149,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   };
   theater.onRegion = () => selection.show(theater.selected, map, fog, theater.viewSide);
   cmd.onChange = () => refreshPanels();
-  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, systemView, fogKey: '', uiTimer: 0 };
+  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, systemView, fogKey: '', uiTimer: 0 };
   refreshPanels();
   // Open on the first fleet, so the player starts with something in hand.
   const first = forces.fleets.find((f) => f.side === faction);
@@ -223,18 +229,21 @@ const SLICE_HOURS = 2;
 function stepWorld(s: Session): void {
   const target = s.clock.hours;
   const f = s.forces;
-  const alerts = () => f.events.reduce((n, e) => n + (e.side === s.faction && e.alert ? 1 : 0), 0);
+  const alerts = () =>
+    f.events.reduce((n, e) => n + (e.side === s.faction && e.alert ? 1 : 0), 0) + s.frontier.events.reduce((n, e) => n + (e.side === s.faction && e.alert ? 1 : 0), 0);
   const before = alerts();
   let t = f.now;
   while (t < target) {
     t = Math.min(target, t + SLICE_HOURS);
     f.advance(t);
     s.economy.advance(t);
+    s.frontier.advance(t);
     if (!s.battleView.open && alerts() > before) {
       s.clock.hours = t;
       if (!s.clock.paused) s.clock.togglePause();
-      const ev = [...f.events].reverse().find((e) => e.side === s.faction && e.alert);
-      s.cmd.toast(`${ev?.text ?? 'Battle!'} Paused · Take command from Reports, or Tab to let it run.`);
+      const ev = [...f.events, ...s.frontier.events].filter((e) => e.side === s.faction && e.alert).sort((a, b) => a.hours - b.hours).pop();
+      const ground = ev && 'ground' in ev;
+      s.cmd.toast(`${ev?.text ?? 'Battle!'} Paused · ${ground ? 'Open the world panel from Reports' : 'Take command from Reports'}, or Tab to let it run.`);
       return;
     }
   }
@@ -259,6 +268,11 @@ function loop(now: number): void {
       theater.refreshFog();
     }
     theater.visibleFleets = visibleFleets(s.forces, theater, side, theater.reveal);
+    // Roaming swarms in sight of the viewing side's sensors.
+    const eyes = [...s.forces.sensorSources(side), ...s.economy.sensorSources(side)];
+    theater.roamers = s.frontier.roamers
+      .filter((r) => theater.reveal || eyes.some((e) => Math.hypot(e.pos[0] - r.pos[0], e.pos[1] - r.pos[1], e.pos[2] - r.pos[2]) <= e.radius))
+      .map((r) => ({ id: r.id, name: r.name, pos: r.pos, moving: !!r.travel }));
     s.topbar.update();
     s.debug.tick();
     s.uiTimer -= dt;

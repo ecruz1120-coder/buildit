@@ -108,6 +108,14 @@ export class Forces implements BattleHost {
   energyGate: (side: FactionId, amount: number) => boolean = () => true;
   /** Share of resistance a side's shields give (the economy drops it when energy runs out). */
   shieldFactor: (side: FactionId) => number = () => 1;
+  /** Per-fleet shield and weapon shares, engine locks and order delays (Astrovalents install these; milestone 5). */
+  fleetShield: (fleet: number) => number = () => 1;
+  fleetWeapons: (fleet: number) => number = () => 1;
+  engineLocked: (fleet: Fleet) => boolean = () => false;
+  orderDelay: (fleet: Fleet) => number = () => 0;
+  revealAll: (node: string, sys: number) => boolean = () => false;
+  /** Called for every jump, fold or lane hop with where the energy was spent (energy surges). */
+  onEnergyUse: (side: FactionId, at: Place, amount: number) => void = () => {};
   /** Energy spent on movement, per side; the economy draws it from the energy stock. */
   readonly energySpent: Record<FactionId, number> = { rajian: 0, helian: 0 };
   /** Systems each side has explored (visited, or surveyed by a recon ship's arrival). */
@@ -540,6 +548,9 @@ export class Forces implements BattleHost {
       if (fleet.orders.length === 1) fleet.legs = plan.legs;
     }
     fleet.holding = false;
+    // Psyonites scramble the orders of fleets near them: the order starts late.
+    const delay = queue || fleet.transit ? 0 : this.orderDelay(fleet);
+    if (delay > 0) fleet.time = Math.max(fleet.time, this.now + delay);
     if (fleet.battle !== null && !queue) this.leaveBattle(fleet, `${fleet.name} withdraws from battle.`);
     return { ok: true };
   }
@@ -698,6 +709,11 @@ export class Forces implements BattleHost {
         continue;
       }
       const leg = fleet.legs[0];
+      if (this.engineLocked(fleet)) {
+        // Engines out (a Lepidex swarm): the fleet waits where it is.
+        fleet.time = until;
+        break;
+      }
       if (leg.kind === 'fold' || leg.kind === 'jump') {
         const start = Math.max(fleet.time, fleet.driveReadyAt);
         if (start > until) break;
@@ -745,6 +761,7 @@ export class Forces implements BattleHost {
           fleet.jumpUsed = 0;
         } else fleet.driveReadyAt = at;
         this.energySpent[fleet.side] += leg.kind === 'fold' ? r.foldEnergy : r.clusterJumpEnergy;
+        this.onEnergyUse(fleet.side, leg.to, leg.kind === 'fold' ? r.foldEnergy : r.clusterJumpEnergy);
         this.markExplored(fleet, leg.to);
         if (this.contact(fleet)) break;
         continue;
@@ -767,6 +784,7 @@ export class Forces implements BattleHost {
         duration = this.laneHours(fleet, leg.link, fleet.at.node, fleet.at.sys, leg.to.sys);
         path = this.laneRoute(leg.link, fleet.at.node, fleet.at.sys, leg.to.sys).path;
         this.energySpent[fleet.side] += h.laneHopEnergy * l.travelFactor;
+        this.onEnergyUse(fleet.side, fleet.at, h.laneHopEnergy * l.travelFactor);
         link = leg.link;
       } else {
         duration = this.clusterHours(fleet, fleet.at.node, fleet.at.sys, leg.to.sys);

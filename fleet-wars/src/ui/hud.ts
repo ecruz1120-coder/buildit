@@ -8,6 +8,7 @@ import { dist } from '../sim/vec';
 import type { Pickable, Theater } from '../render/theater';
 import { el, escapeHtml, fmt } from './dom';
 import type { Forces } from '../sim/forces';
+import type { Frontier } from '../sim/frontier';
 import type { Economy } from '../sim/economy';
 import { big } from './systemView';
 
@@ -24,7 +25,7 @@ export class TopBar {
 
   private stocksEl: HTMLElement;
   private lastStocks = '';
-  constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, handlers: { help: () => void; debug: () => void; menu: () => void }) {
+  constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, private frontier: Frontier | null, handlers: { help: () => void; debug: () => void; menu: () => void }) {
     this.root = el(`
       <div class="topbar">
         <div class="side">
@@ -56,6 +57,9 @@ export class TopBar {
     this.root.querySelector('[data-a=help]')!.addEventListener('click', handlers.help);
     this.root.querySelector('[data-a=debug]')!.addEventListener('click', handlers.debug);
     this.root.querySelector('[data-a=menu]')!.addEventListener('click', handlers.menu);
+    this.stocksEl.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-a=sellcore]')) this.frontier?.sellCores(this.faction, 1);
+    });
   }
 
   update(): void {
@@ -73,7 +77,11 @@ export class TopBar {
       const r = this.economy.rates(this.faction);
       const item = (k: 'materials' | 'capital' | 'energy' | 'research', label: string, title: string) =>
         `<div class="stock ${st[k] <= 0 && k !== 'research' ? 'empty' : ''}" title="${title} · income ${big(r.income[k])}/yr · upkeep ${big(r.upkeep[k])}/yr"><span class="k">${label}</span><span class="v mono">${big(st[k])}</span><span class="d mono ${r.net[k] < 0 ? 'neg' : ''}">${r.net[k] >= 0 ? '+' : ''}${big(r.net[k])}/yr</span></div>`;
-      const html = item('materials', 'Materials', 'Materials (kt)') + item('capital', 'Capital', 'Capital (UC)') + item('energy', 'Energy', 'Energy (TJ)') + item('research', 'Research', 'Research points (spent from milestone 6)');
+      const cores = this.frontier ? this.frontier.avCores[this.faction] : 0;
+      const coreHtml = this.frontier
+        ? `<div class="stock cores" data-a="sellcore" title="AV cores from cleared Astrovalents: spent on research from milestone 6. Click to sell one for ${big(this.economy.cost({ materials: 0, capital: this.frontier.data.rewards.avCoreSellUC, energy: 0 }).capital)} UC."><span class="k">AV core</span><span class="v mono">${cores}</span><span class="d mono">${cores ? 'sell 1' : '&nbsp;'}</span></div>`
+        : '';
+      const html = item('materials', 'Materials', 'Materials (kt)') + item('capital', 'Capital', 'Capital (UC)') + item('energy', 'Energy', 'Energy (TJ)') + item('research', 'Research', 'Research points (spent from milestone 6)') + coreHtml;
       if (html !== this.lastStocks) {
         this.stocksEl.innerHTML = html;
         this.lastStocks = html;

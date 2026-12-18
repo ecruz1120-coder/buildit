@@ -27,6 +27,12 @@ export interface BattleHost {
   splitDrone(side: FactionId, fleet: number, i: number, parts: number): number[];
   /** Share of resistance a side's shields give now (below 1 when its energy runs out). */
   shieldFactor?(side: FactionId): number;
+  /** Share of resistance one fleet's shields give (a Lepidex swarm can strip them; milestone 5). */
+  fleetShield?(fleet: number): number;
+  /** Share of attack one fleet's weapons give (a Lepidex swarm can knock them out). */
+  fleetWeapons?(fleet: number): number;
+  /** Is everything in this system seen at full distance (Sirensight Wrems; milestone 5)? */
+  revealAll?(node: string, sys: number): boolean;
 }
 
 export interface SquadOrder {
@@ -281,7 +287,8 @@ export class Battle {
     const r = this.detectBU(q);
     const full = this.c.space.detectBU;
     const them = this.host.def(q.type);
-    return this.squads.some((o) => o.side === side && this.present(o) && dist(o.pos, q.pos) <= (r < full && this.reveals(this.host.def(o.type), them) ? full : r));
+    const all = r < full && !!this.host.revealAll?.(this.node, this.sys);
+    return this.squads.some((o) => o.side === side && this.present(o) && dist(o.pos, q.pos) <= (r < full && (all || this.reveals(this.host.def(o.type), them)) ? full : r));
   }
 
   private reveals(seer: UnitDef, target: UnitDef): boolean {
@@ -484,7 +491,7 @@ export class Battle {
     if (this.shots.length > 600) this.shots.splice(0, this.shots.length - 600);
     for (const i of q.units.slice()) {
       if (!t.units.length) break;
-      const attack = this.unitStat(q.side, i, 'attack');
+      const attack = this.unitStat(q.side, i, 'attack') * (this.host.fleetWeapons?.(q.fleet) ?? 1);
       this.shoot(q, t, attack, mult, defense, minShare, k.pierce, k.blast);
       for (let s = 0; s < pd && t.units.length; s++) this.shoot(q, t, attack * this.c.pointDefense.attackShare, 1, defense, minShare);
     }
@@ -495,7 +502,7 @@ export class Battle {
     while (t.units.length) {
       const target = t.units[0];
       const rec = this.host.record(t.side, target);
-      const resistance = this.host.stat(rec.type, rec.version, 'resistance', rec.split) * defense * (1 - pierce) * (this.host.shieldFactor?.(t.side) ?? 1);
+      const resistance = this.host.stat(rec.type, rec.version, 'resistance', rec.split) * defense * (1 - pierce) * (this.host.shieldFactor?.(t.side) ?? 1) * (this.host.fleetShield?.(t.fleet) ?? 1);
       if (dmg < 0) dmg = Battle.hit(attack, resistance, minShare) * mult;
       this.damageDealt[q.side] += Math.min(dmg, rec.health);
       this.lastDamageAt = this.time;

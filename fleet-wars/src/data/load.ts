@@ -4,7 +4,8 @@ import unitsJson from '../../data/units.json';
 import balanceJson from '../../data/balance.json';
 import combatJson from '../../data/combat.json';
 import economyJson from '../../data/economy.json';
-import type { BalanceData, CalendarData, CombatData, EconomyData, MapData, UnitsData } from './types';
+import astrovalentsJson from '../../data/astrovalents.json';
+import type { AstrovalentData, BalanceData, CalendarData, CombatData, EconomyData, MapData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -65,6 +66,12 @@ export function checkUnitsData(d: UnitsData): UnitsData {
   }
   for (const u of d.units) for (const c of u.carries) if (!ids.has(c)) fail(f, `${u.id} carries unknown ${c}`);
   if (d.units.length > 255) fail(f, 'unit types must fit a byte');
+  const g = d.ground;
+  if (!g) fail(f, 'missing ground forces');
+  for (const id of ['scout', 'infiltrator', 'defender']) if (!g.units.find((u) => u.id === id)) fail(f, `ground unit ${id} is missing`);
+  for (const u of g.units) if (!(u.stats.health > 0 && u.buildHours > 0)) fail(f, `ground unit ${u.id} needs health and a build time`);
+  if (!(g.round.minShare > 0 && g.round.minShare < 1)) fail(f, 'ground.round.minShare must be in (0, 1)');
+  if (!(g.morale.breakAt >= 0 && g.morale.breakAt < 1)) fail(f, 'ground.morale.breakAt must be in [0, 1)');
   return d;
 }
 
@@ -119,12 +126,29 @@ export function checkEconomyData(d: EconomyData, units: UnitsData): EconomyData 
     if (x.minClass !== 'station' && !classes.includes(x.minClass)) fail(f, `building ${x.id} needs unknown class ${x.minClass}`);
     for (const u of x.builds ?? []) if (!ids.has(u)) fail(f, `building ${x.id} builds unknown unit ${u}`);
   }
+  const ground = new Set(units.ground.units.map((u) => u.id));
+  for (const x of d.buildings) for (const u of x.buildsGround ?? []) if (!ground.has(u)) fail(f, `building ${x.id} trains unknown ground unit ${u}`);
   for (const id of Object.keys(d.buildHours)) if (!id.startsWith('_') && !ids.has(id)) fail(f, `build time for unknown unit ${id}`);
   for (const u of units.units) if (!(d.buildHours[u.id] > 0)) fail(f, `no build time for ${u.id}`);
-  for (const k of ['homeworld', 'colony'] as const) for (const id of Object.keys(d.starts[k])) if (!b.has(id)) fail(f, `start building ${id} is unknown`);
+  for (const k of ['homeworld', 'colony'] as const) for (const id of Object.keys(d.starts[k])) if (!id.startsWith('_') && !b.has(id)) fail(f, `start building ${id} is unknown`);
   for (const c of d.worldClasses.list) for (const n of c.needs ?? []) if (!b.has(n)) fail(f, `class ${c.id} needs unknown building ${n}`);
   if (d.stations.levels.length !== 5) fail(f, 'stations need five levels, S-1 to S-5');
   return d;
 }
 
 export const ECONOMY_DATA: EconomyData = checkEconomyData(economyJson as unknown as EconomyData, UNITS_DATA);
+
+export function checkAstrovalentData(d: AstrovalentData): AstrovalentData {
+  const f = 'astrovalents.json';
+  if (d.species.length !== 10) fail(f, `expected the spec's ten species, found ${d.species.length}`);
+  for (const s of d.species) {
+    if (!(s.threat >= 1 && s.threat <= 5)) fail(f, `${s.id} threat must be 1 to 5`);
+    if (s.weight > 0 && !(s.creature && s.nestSize)) fail(f, `${s.id} nests need creature stats and a nest size`);
+    if (s.roamer && !d.roamers[s.roamer]) fail(f, `${s.id} roams as unknown ${s.roamer}`);
+  }
+  if (d.phaseThreat.length < 6) fail(f, 'phaseThreat needs a value for Pre-war and each of the five phases');
+  if (!(d.nests.worldChance >= 0 && d.nests.worldChance <= 1)) fail(f, 'nests.worldChance must be a share');
+  return d;
+}
+
+export const ASTROVALENT_DATA: AstrovalentData = checkAstrovalentData(astrovalentsJson as unknown as AstrovalentData);
