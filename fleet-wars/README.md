@@ -143,7 +143,7 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 
 ## Open questions for the designer
 
-- **Inside a system.** The system view (milestone 4) needs travel times between a system's bodies, whether those flights cost energy, and how many planets, moons and belts each kind of system holds. Answered: Rajian moves inside a system need a recalibration in cycles, as their other jumps do.
+- **Inside a system.** The system view (milestone 4) needs travel times between a system's bodies, whether those flights cost energy, and how many planets, moons and belts each kind of system holds. Answered: every Rajian move inside a system needs a 6-cycle recalibration.
 - **Command ships.** "A fleet is a group under one command ship or mothership", but no command-ship hull exists in Phase 1. Which ship commands a fighter fleet, for the Rajian command range and the Helian swarm link?
 
 - **Astrovalent share.** 80% of unclaimed fronts start Astrovalent-held, for "mostly held by Astrovalents".
