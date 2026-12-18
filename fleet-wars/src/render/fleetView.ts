@@ -351,6 +351,16 @@ export class FleetView {
     return best;
   }
 
+  /** The fleet name labels on screen, for the theater's label declutter. */
+  shownLabels(): { id: number; el: HTMLDivElement; pos: Vector3; selected: boolean }[] {
+    const out: { id: number; el: HTMLDivElement; pos: Vector3; selected: boolean }[] = [];
+    for (const [id, l] of this.labels) {
+      if (l.el.style.display === 'none' || !l.obj.visible) continue;
+      out.push({ id, el: l.el, pos: l.obj.getWorldPosition(new Vector3()), selected: l.el.classList.contains('selected') });
+    }
+    return out;
+  }
+
   private fleetLabel(ctx: FleetViewContext, fleet: Fleet, anchor: Vector3, unit: number, rows: number): void {
     let l = this.labels.get(fleet.id);
     if (!l) {

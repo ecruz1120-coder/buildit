@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "e2e": "node scripts/e2e.cjs",
+    "audit:ui": "node scripts/ui-audit.cjs",
     "build:artifact": "tsc --noEmit && vite build --mode artifact"
   },
   "dependencies": {

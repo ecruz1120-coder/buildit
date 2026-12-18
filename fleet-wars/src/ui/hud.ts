@@ -390,10 +390,33 @@ export class DebugPanel {
   }
 }
 
+const LEGEND_KEY = 'fleet-wars-legend';
+
+/** The map legend; its heading folds it away (kept in the browser; folded by default on short screens). */
 export function legend(): HTMLElement {
+  const root = legendEl();
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(LEGEND_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+  root.classList.toggle('collapsed', saved ? saved === 'collapsed' : window.innerHeight < 820);
+  root.querySelector('h3')!.addEventListener('click', () => {
+    root.classList.toggle('collapsed');
+    try {
+      localStorage.setItem(LEGEND_KEY, root.classList.contains('collapsed') ? 'collapsed' : 'open');
+    } catch {
+      /* storage unavailable */
+    }
+  });
+  return root;
+}
+
+function legendEl(): HTMLElement {
   return el(`
     <div class="legend panel">
-      <h3>Theater</h3>
+      <h3 title="Show or hide the legend">Theater</h3>
       <div class="item"><span class="sw" style="background:#b08cff"></span>Vetra Run</div>
       <div class="item"><span class="sw" style="background:#ff6fae"></span>Rift Corridor</div>
       <div class="item"><span class="sw" style="background:#6fe3cf"></span>Hollow Reach Passage</div>

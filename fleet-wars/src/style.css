@@ -619,3 +619,95 @@ button, input, select { font: inherit; color: inherit; }
 .topbar .clock .meta { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1500px) { .topbar .clock .meta { max-width: 300px; } .topbar .clock .date { font-size: 14px; } }
 @media (max-width: 1340px) { .topbar .clock .meta { max-width: 220px; } .speeds .btn { width: 25px; } }
+
+/* ═════════════ UI layout pass ═════════════
+   One frame for the map HUD: a left column (fleets, legend), a right column (reports, orders),
+   the top bar, and the centre between them for the selection panel, toasts and the tutorial.
+   Every panel is bounded by the space it owns and scrolls inside it rather than spilling over. */
+:root { --top: 72px; --edge: 16px; --gap: 12px; --lw: 250px; --rw: 300px; --cardh: 182px; --legendh: 214px; }
+@media (max-width: 1440px) { :root { --lw: 224px; --rw: 272px; } }
+@media (max-height: 800px) { :root { --edge: 12px; --top: 68px; } }
+
+/* Layers: the 3D map and its labels never draw over the interface. */
+#theater { z-index: 0; isolation: isolate; }
+#ui { z-index: 1; isolation: isolate; }
+
+/* Left column */
+.fleet-list { left: var(--edge); top: var(--top); width: var(--lw); max-height: calc(100vh - var(--top) - var(--legendh) - var(--edge) - var(--gap)); }
+.legend { left: var(--edge); bottom: var(--edge); width: var(--lw); max-height: var(--legendh); overflow: auto; }
+.legend h3 { cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; }
+.legend h3::after { content: '−'; color: var(--ink-faint); font-size: 14px; }
+.legend.collapsed h3 { margin-bottom: 0; }
+.legend.collapsed h3::after { content: '+'; }
+.legend.collapsed .item { display: none; }
+#ui:has(.legend.collapsed) { --legendh: 44px; }
+
+/* Right column */
+.event-log { right: var(--edge); top: var(--top); width: var(--rw); max-height: calc(100vh - var(--top) - var(--cardh) - var(--edge) - var(--gap)); overflow: auto; }
+.command-card { right: var(--edge); bottom: var(--edge); width: var(--rw); }
+.debug { right: var(--edge); top: var(--top); width: max(var(--rw), 300px); max-height: calc(100vh - var(--top) - var(--cardh) - var(--edge) - var(--gap)); z-index: 5; }
+
+/* Centre: the selection and fleet panels sit between the columns and scroll if tall. */
+.selection { left: calc(var(--edge) + var(--lw) + var(--gap)); right: calc(var(--edge) + var(--rw) + var(--gap)); bottom: var(--edge); transform: none; width: auto; max-width: 760px; margin: 0 auto; max-height: clamp(220px, 42vh, 520px); overflow: auto; overscroll-behavior: contain; }
+.selection .head { flex-wrap: wrap; }
+.selection .title { font-size: clamp(17px, 1.5vw, 24px); overflow-wrap: anywhere; }
+.selection .actions { flex-wrap: wrap; }
+
+/* Centre top: one stack, no two notices on the same spot. */
+.toast { top: var(--top); max-width: calc(100vw - 2 * (var(--edge) + var(--gap)) - var(--lw) - var(--rw)); text-align: center; }
+.order-toast { top: calc(var(--top) + 46px); bottom: auto; z-index: 27; }
+.tutorial { top: calc(var(--top) + 92px); width: min(520px, calc(100vw - 2 * (var(--edge) + var(--gap)) - var(--lw) - var(--rw))); max-height: calc(100vh - var(--top) - 260px); overflow: auto; }
+
+/* Full-screen views own the screen: opaque, and the map HUD steps aside under them. */
+.research-view, .designer-view, .campaign-view { background: rgba(2, 3, 10, 0.96); }
+body.view-open #ui > .fleet-list, body.view-open #ui > .legend, body.view-open #ui > .selection,
+body.view-open #ui > .command-card, body.view-open #ui > .event-log, body.view-open #ui > .order-toast { visibility: hidden; }
+body.view-open .tutorial { top: auto; bottom: var(--edge); left: auto; right: var(--edge); transform: none; width: min(380px, 40vw); z-index: 45; }
+
+/* System view: its body labels stay under its panels. */
+.sv-labels { z-index: 1; }
+.sv-head, .sv-list, .sv-panel, .sv-toast { z-index: 3; }
+.sv-panel { width: min(430px, 40vw); }
+
+/* Controls overlay fits the screen and scrolls. */
+.help .panel { width: min(760px, 94vw); max-height: calc(100vh - 32px); overflow: auto; }
+.help { z-index: 50; }
+
+/* Start screen: the column scrolls on short screens, so Take command is always reachable. */
+.start { grid-template-rows: minmax(0, 1fr); }
+.start .col { min-height: 0; }
+@media (max-height: 800px) {
+  .start .col { padding: 28px 36px; gap: 14px; }
+  .start .brand h1 { font-size: 48px; }
+}
+.start .col > .launch { position: sticky; bottom: -48px; margin-bottom: -20px; padding: 12px 0 20px; background: linear-gradient(180deg, rgba(2,3,10,0) 0%, rgba(2,3,10,0.96) 30%); z-index: 2; }
+@media (max-height: 800px) { .start .col > .launch { bottom: -28px; } }
+
+/* Panels read as solid surfaces: the map behind them no longer shows through as stray text. */
+:root { --panel: rgba(8, 12, 22, 0.9); }
+.panel { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.selection, .fleet-panel, .tutorial, .toast { background: var(--panel-solid); }
+
+/* Fleet rows stay one line; the full name is in the tooltip. */
+.fleet-list .row > * { min-width: 0; }
+.fleet-list .row .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Start screen buttons never wrap. */
+.launch { flex-wrap: wrap; }
+.launch .btn { white-space: nowrap; }
+.label[data-culled] { visibility: hidden; }
+
+/* Top bar: three columns, so the centre (clock and speeds) can never slide under the stocks.
+   The sides keep their size, the speed buttons never shrink, and the clock text ellipsizes. */
+.topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px; }
+.topbar .center-cluster { justify-self: center; max-width: 100%; min-width: 0; }
+.topbar .clock { min-width: 0; align-items: center; overflow: hidden; }
+.topbar .clock .date, .topbar .clock .meta { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .speeds { flex-shrink: 0; }
+.topbar .side.right { flex-wrap: nowrap; }
+.topbar .side.right > * { flex-shrink: 0; }
+@media (max-width: 1700px) { .topbar .seed-chip { display: none; } }
+/* The date is never cut; only the meta line under it may ellipsize. */
+.topbar .clock .date { overflow: visible; text-overflow: clip; }
+.topbar .clock { overflow: visible; }
+@media (max-width: 1720px) { .topbar .clock .date { font-size: 15px; letter-spacing: 0.02em; } .topbar .side.right { gap: 6px; } .topbar .side.right .btn.icon { padding: 4px 7px; } }

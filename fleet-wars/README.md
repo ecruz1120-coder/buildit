@@ -8,6 +8,8 @@ The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the tec
 
 Milestone 11 finishes the game. Games are saved to the browser's IndexedDB as a full snapshot of the simulation: Ctrl+S or the SAVE button takes a slot of its own (up to 12), an autosave is written every 5 in-game years and when you leave for the menu, and the start screen lists the saves to load or delete. A loaded game continues exactly as the saved one would have. A first game opens with the tutorial, a guided session in the pre-war years in the spec's eight parts: the camera, selecting and orders; the clocks and speed; the recon ship and scouting; a nest cleared and the world held; one building of each path; research; a fleet formed, its doctrine, auto and manual; a first skirmish and repairs. Each step finishes when you have done it, and the tutorial can be skipped. The Fleet Academy on the start screen teaches strategy and tactics in eight lessons: which craft counters which, holding a choke point, when to skip a system, orbital backing and infiltration, fleet morale and distance, handling a Quicksilver Lepidex swarm, running fronts with auto fleets, and when to retreat. Each lesson sets out a situation and two plans; **Run it** plays a plan out by the game's own rules in a moment, **Play it** opens the scenario in the theater with that plan in place. Sound is synthesized in the browser: battle and ground alarms, orders, selections, clicks, saves, a lesson's verdict and a low ambient drone, with M or the SND button to mute. A balance pass opens the Astrovalent fronts to the AI and keeps Phase 1's full fleet ceiling from the start. Milestones 1 to 10 are below it.
 
+**Interface pass.** The map screen is laid out as one frame: fleets and the legend in a left column, reports and orders in a right column, and the selection panel, notices and tutorial in the centre between them, each bounded by its space and scrolling inside it; the selection panel stops at about 42% of the screen height so the middle of the map stays clickable. The top bar is a three-column grid: the clock and speed buttons can no longer slide under the stockpile readouts, and the date is never cut. Full-screen views (research, war room, designer, a system, a battle) are opaque and hide the map panels underneath. Map labels never draw over the interface, and fleet names join the label declutter so names do not pile on each other. Short screens get a foldable legend, a scrolling start screen with Take command pinned in view, and a scrolling Controls overlay. `npm run audit:ui` checks this at four screen sizes, top bar included.
+
 | Built in milestone 11 | Where |
 | --- | --- |
 | Save format: a versioned snapshot of every system, shared data by path, the map as its changes from a fresh map, random generators by state, classes by registered name | `src/sim/snapshot.ts`, `src/sim/rng.ts` |
@@ -162,6 +164,7 @@ npm run dev        # http://localhost:5173
 npm test           # unit tests (Vitest)
 npm run build && npm run preview &   # then:
 npm run e2e        # browser check: every front selectable, fog blocks unknown fronts, clock runs
+npm run audit:ui   # layout check at 1280×720 to 1920×1080: overlapping panels, panels off-screen, clipped text
 npm run build:artifact   # dist-artifact/: only project code; three.js from a pinned CDN, fonts from Google Fonts
 ```
 
@@ -219,6 +222,7 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Opening tutorial | Ticked on the start screen for a first game; Next and Skip on its card |
 | Fleet Academy | **Fleet Academy** on the start screen; **Run it** or **Play it** under each plan; **Back to the Academy** after a lesson |
 | Sound on or off | M or the SND button |
+| Show or hide the map legend | Click its **Theater** heading (folded by default on short screens) |
 | Controls | F1 |
 
 ## Tests

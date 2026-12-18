@@ -565,7 +565,9 @@ function loop(now: number): void {
       s.tutorialView?.update();
     }
   }
-  const overlay = !!(session?.battleView.open || session?.systemView.open || session?.researchView.open || session?.campaignView.open);
+  const overlay = !!(session?.battleView.open || session?.systemView.open || session?.researchView.open || session?.campaignView.open || session?.designerView.open);
+  // Full-screen views own the screen: the map HUD steps aside under them (style.css, body.view-open).
+  if (document.body.classList.contains('view-open') !== overlay) document.body.classList.toggle('view-open', overlay);
   const mapLabels = document.querySelector<HTMLElement>('.theater-labels');
   if (mapLabels) mapLabels.style.visibility = overlay ? 'hidden' : '';
   if (session?.battleView.open) session.battleView.frame();

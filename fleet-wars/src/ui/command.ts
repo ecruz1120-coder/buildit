@@ -655,7 +655,7 @@ export class FleetList {
         const sel = this.theater.selectedFleets.has(f.id);
         const comms = this.forces.comms(f).linked;
         const loc = f.transit ? `→ ${this.forces.nodeName(f.transit.to.node)}` : this.forces.nodeName(f.at.node);
-        return `<div class="row ${sel ? 'sel' : ''}" data-fleet="${f.id}"><span class="n">${escapeHtml(f.name)}</span><span class="c mono">${fmt(this.forces.size(f))}</span>
+        return `<div class="row ${sel ? 'sel' : ''}" data-fleet="${f.id}"><span class="n" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span><span class="c mono">${fmt(this.forces.size(f))}</span>
           <span class="s">${STATUS(this.forces, f)}${comms ? '' : ' · <b class="warn">no comms</b>'}</span><span class="l">${escapeHtml(loc)}</span></div>`;
       })
       .join('');

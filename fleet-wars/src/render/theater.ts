@@ -845,11 +845,22 @@ export class Theater {
     for (const [id, v] of this.homes) add(id, v.labelEl, v.pos, id === HOME_OF[this.viewSide] ? 60 : id === 'kundal' ? 35 : 50);
     for (const [id, v] of this.fronts) add(id, v.labelEl, v.pos, v.front.key ? 40 : 10);
     for (const l of this.systemLabels) add(l.id, l.el, l.pos, l.el.classList.contains('primary') ? 30 : 5);
+    // Fleet names: measured where they were drawn; a selected fleet's name outranks all but the selection.
+    const fleets = new Set<HTMLDivElement>();
+    const host = this.labels.domElement.getBoundingClientRect();
+    for (const f of this.fleetView.shownLabels()) {
+      const r = f.el.getBoundingClientRect();
+      if (!r.width) continue;
+      fleets.add(f.el);
+      entries.push({ el: f.el, x: r.left - host.left + r.width / 2, y: r.top - host.top + r.height / 2, w: r.width, h: r.height, prio: f.selected ? 95 : this.hoverFleet === f.id ? 88 : 25, depth: this.camera.position.distanceTo(f.pos) });
+    }
     entries.sort((a, b) => b.prio - a.prio || a.depth - b.depth);
     const placed: Entry[] = [];
     for (const e of entries) {
       const clash = placed.some((p) => Math.abs(p.x - e.x) * 2 < p.w + e.w && Math.abs(p.y - e.y) * 2 < p.h + e.h);
-      e.el.classList.toggle('culled', clash);
+      // Fleet labels rebuild their class each frame, so they carry the mark as an attribute.
+      if (fleets.has(e.el)) e.el.toggleAttribute('data-culled', clash);
+      else e.el.classList.toggle('culled', clash);
       if (!clash) placed.push(e);
     }
   }
