@@ -513,6 +513,13 @@ export class Autonomy {
       if (ships.transit || ships.battle !== null) continue;
       // They gather at the yard until the order that made them is done, then sail as one.
       if (this.economy.of(ships.side).some((s) => s.node === ships.at.node && s.sys === ships.at.sys && s.production.some((q) => q.forFleet === targetId))) continue;
+      // The fleet ceiling would not let them join (milestone 10): they stay a fleet of their own.
+      const capped = this.forces.mergeCap(target, ships);
+      if (capped) {
+        this.bound.delete(shipId);
+        this.log(ships, `${ships.name} cannot join ${target.name}: ${capped} They stay a fleet of their own.`);
+        continue;
+      }
       if (!this.forces.mergeBlock(target, ships)) {
         const n = this.forces.size(ships);
         this.forces.merge(target, ships);

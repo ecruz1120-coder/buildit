@@ -519,7 +519,7 @@ export interface TechData {
     ranks: string[];
     rankXp: number[];
     rankCeiling: number[];
-    fleetCeiling: { fleets: number; warships: number; spacecraft: number }[];
+    fleetCeiling: { fleets: number; warships: number; spacecraft: number; anyKind?: boolean }[];
     victoryCapitalShare: number;
     defeatCapitalShare: number;
     salvage: { researchSpacecraft: number; researchWarship: number; materialsShare: number };
@@ -683,4 +683,60 @@ export interface AiData {
   tactics: { focusFire: number; escortHulls: string[]; screenCraft: string[]; suppressHulls: string[]; lureRangeLy: number };
   covert: { cloakTech: string; cloakDetectLy: number; interdictionTech: string; fieldEnergy: number; fieldYears: number };
   profile: { reactionSols: number; laneWeight: number; earlyGuard: number; pursueAfter: 'retreat' | 'reinforce' | 'counterattack' | 'hold'; counterWeight: number; counters: Record<string, string>; formationCounter: Record<FormationKind, FormationKind> };
+}
+
+// ───────────────────────────── campaign (milestone 10) ─────────────────────────────
+
+export type ObjectiveKind = 'explore' | 'settle' | 'fronts' | 'research' | 'ships' | 'victories' | 'keys' | 'anchor' | 'intel' | 'rank' | 'morale';
+
+export interface ObjectiveDef {
+  kind: ObjectiveKind;
+  n?: number;
+  anchor?: string;
+  text: string;
+}
+
+export interface ActDef {
+  id: string;
+  phase: number;
+  tag: string;
+  name: string;
+  start: number;
+  end: number;
+  /** The pre-war act ends at first contact. */
+  untilContact?: boolean;
+  /** Story gates this act opens. */
+  opens?: StoryGateId[];
+  objectives: ObjectiveDef[];
+}
+
+export interface AnchorDef {
+  id: string;
+  name: string;
+  /** A year, or 'contact': it fires at first contact. */
+  year: number | 'contact';
+  /** A front id, 'rajia', 'helio', 'contact' or 'rift'. */
+  front: string;
+  attacker: FactionId;
+  kundal?: boolean;
+  forces: Record<FactionId, { name: string; units: Record<string, number> }[]>;
+}
+
+export interface AnchorReward {
+  experience: number;
+  reputation: number;
+  intel: number;
+  morale: number;
+}
+
+export interface ActsData {
+  startYear: number;
+  firstContact: { earliestYearsIn: number; forcedYear: number };
+  acts: ActDef[];
+  objectiveReward: { experience: number; reputation: number };
+  anchors: { list: AnchorDef[]; reward: { winner: AnchorReward; loser: AnchorReward } };
+  intel: { perVictory: number; perEnemyShip: number; perBattleMax: number; full: number };
+  noKnockout: { untilPhase: number; moraleFloor: number };
+  victory: { fromPhase: number; holdHomeYears: number; keyFronts: number; frontsHeld: number };
+  ending: { year: number; frontsWeight: number; lanesWeight: number; moraleWeight: number; termsAt: number; forcedAt: number };
 }

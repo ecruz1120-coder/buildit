@@ -214,8 +214,20 @@ export class Economy {
   year(hours = this.now): number {
     return this.startYear + hours / this.hoursPerYear;
   }
-  /** Campaign phase by year (milestone 10 replaces this with first contact and the acts). */
+  /**
+   * The story the campaign has reached (milestone 10): its phase, and the year its act stands for,
+   * which can run ahead of the clock when an act is advanced early. Null: phase by year alone.
+   */
+  story: { phase: number; year: number } | null = null;
+  /** The later of the clock's year and the act's: what tech tiers, story gates and hull dates go by. */
+  storyYear(hours = this.now): number {
+    return Math.max(this.year(hours), this.story?.year ?? -Infinity);
+  }
+  /** Ships of this kind a side may still order under its fleet ceiling (milestone 10). */
+  shipRoom: (side: FactionId, unit: string) => number = () => Infinity;
+  /** Campaign phase: the act's, or by year without a campaign. */
   phase(hours = this.now): number {
+    if (this.story) return this.story.phase;
     const y = this.year(hours);
     let p = 0;
     for (const x of this.data.phases.list) if (y >= x.from) p = x.phase;
@@ -551,10 +563,11 @@ export class Economy {
   shipBlock(s: Settlement, unit: string): string | null {
     const d = this.forces.types.def(this.forces.types.idx(unit));
     if (d.faction && d.faction !== s.side) return 'The other empire builds this.';
-    if (d.firstYear !== null && this.year() < d.firstYear) return `Not in service until ${d.firstYear}.`;
+    if (d.firstYear !== null && this.storyYear() < d.firstYear) return `Not in service until ${d.firstYear}.`;
     const tech = this.research?.unitBlock(s.side, unit);
     if (tech) return tech;
     if (!this.lines(s, unit)) return 'No yard here builds it.';
+    if (this.shipRoom(s.side, unit) <= 0) return 'Fleet ceiling reached: your rank and the phase allow no more of these.';
     for (const [b, hulls] of Object.entries(this.data.hullMaterials)) {
       if (b.startsWith('_') || !hulls.includes(unit)) continue;
       if (!this.of(s.side).some((x) => x.buildings.includes(b) && this.isSupplied(x))) return `Needs a supplied ${this.building(b).name.toLowerCase()}.`;
@@ -577,6 +590,8 @@ export class Economy {
   queueShips(s: Settlement, unit: string, count: number, forFleet?: number): OrderResult {
     const block = this.shipBlock(s, unit);
     if (block) return { ok: false, reason: block };
+    const room = this.shipRoom(s.side, unit);
+    if (count > room) return { ok: false, reason: `Fleet ceiling: room for ${room} more.` };
     const one = this.shipCost(s, unit);
     const c = { materials: one.materials * count, capital: one.capital * count, energy: one.energy * count };
     if (!this.canAfford(s.side, c)) return { ok: false, reason: this.shortfall(s.side, c) };

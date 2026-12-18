@@ -1,0 +1,159 @@
+{
+ "_doc": "The campaign (spec: Campaign; Victory and defeat; Fog of war → the enemy homeworld; milestone 10). Fixed by the spec: the pre-war opening about 2210; first contact when the two sides' forces meet, no sooner than 20 years in, forced by the loss of the Valor by 2248; Phase 1 at first contact; the phase years 2303, 2453 (about), 2650 (about) and 2920 (about); Phase 2's acts A2 2383, A3 2390–2420, A4 2425–2453; 3 to 5 objectives an act; an act ends at its last year, or earlier when its objectives are done and the player advances; nothing above the act's tech tier for either side; the anchor battles, their years and fronts; no homeworld attacks and no enemy morale below 20 in Phases 1 and 2; the homeworld-intel meter, the homeworld shown when it is full and Phase 3 has begun; the three victory conditions from Phase 3 (the homeworld held 5 years, morale 0, all nine lane keys and 25 of 35 fronts); the Kundalian ending at 2930, graded. Everything else here is proposed: act splits inside Phases 1, 3 and 4, objectives and their numbers, anchor forces and rewards, intel values and the ending's grading.",
+ "startYear": 2210,
+ "firstContact": {
+  "_doc": "Forces meet when a side's sensors see an enemy fleet or the two fight. Contact cannot come before earliestYearsIn years; if it has not come by forcedYear, the loss of the Valor forces it.",
+  "earliestYearsIn": 20,
+  "forcedYear": 2248
+ },
+ "acts": [
+  { "id": "prewar", "phase": 0, "tag": "Pre-war", "name": "Before the war", "start": 2210, "end": 2248, "untilContact": true,
+    "objectives": [
+     { "kind": "explore", "n": 6, "text": "Chart 6 fronts" },
+     { "kind": "settle", "n": 8, "text": "Hold 8 worlds and stations" },
+     { "kind": "research", "n": 3, "text": "Complete the 3 pre-war technologies" },
+     { "kind": "ships", "n": 20, "text": "Field 20 ships" }
+    ] },
+  { "id": "P1A1", "phase": 1, "tag": "P1A1", "name": "First contact", "start": 2248, "end": 2262,
+    "objectives": [
+     { "kind": "anchor", "anchor": "valor", "text": "Survive the loss of the Valor" },
+     { "kind": "victories", "n": 2, "text": "Win 2 battles" },
+     { "kind": "settle", "n": 10, "text": "Hold 10 worlds and stations" }
+    ] },
+  { "id": "P1A2", "phase": 1, "tag": "P1A2", "name": "Patrols hunt each other", "start": 2262, "end": 2276,
+    "objectives": [
+     { "kind": "victories", "n": 5, "text": "Win 5 battles" },
+     { "kind": "fronts", "n": 4, "text": "Claim 4 fronts" },
+     { "kind": "research", "n": 6, "text": "Complete 6 technologies" }
+    ] },
+  { "id": "P1A3", "phase": 1, "tag": "P1A3", "name": "The first true fleets", "start": 2276, "end": 2290,
+    "objectives": [
+     { "kind": "anchor", "anchor": "mothership", "text": "Fight the battle of the Helian mothership" },
+     { "kind": "ships", "n": 40, "text": "Field 40 ships" },
+     { "kind": "rank", "n": 1, "text": "Reach the rank of Captain" }
+    ] },
+  { "id": "P1A4", "phase": 1, "tag": "P1A4", "name": "Corvettes", "start": 2290, "end": 2303,
+    "objectives": [
+     { "kind": "keys", "n": 2, "text": "Hold 2 lane keys" },
+     { "kind": "fronts", "n": 5, "text": "Claim 5 fronts" },
+     { "kind": "research", "n": 11, "text": "Complete 11 technologies" }
+    ] },
+  { "id": "P2A1", "phase": 2, "tag": "P2A1", "name": "The Skirmish Era", "start": 2303, "end": 2383,
+    "objectives": [
+     { "kind": "anchor", "anchor": "nareth", "text": "Fight the Nareth-6 ambush" },
+     { "kind": "anchor", "anchor": "hollow", "text": "Fight at Hollow Reach" },
+     { "kind": "anchor", "anchor": "veil", "text": "Fight at the Silent Veil" },
+     { "kind": "victories", "n": 12, "text": "Win 12 battles" }
+    ] },
+  { "id": "P2A2", "phase": 2, "tag": "P2A2", "name": "Barrier shields", "start": 2383, "end": 2390,
+    "objectives": [
+     { "kind": "ships", "n": 150, "text": "Field 150 ships" },
+     { "kind": "fronts", "n": 7, "text": "Claim 7 fronts" },
+     { "kind": "rank", "n": 2, "text": "Reach the rank of Commodore" }
+    ] },
+  { "id": "P2A3", "phase": 2, "tag": "P2A3", "name": "The Energy Barrier Wars", "start": 2390, "end": 2425, "opens": ["gravitic_break"],
+    "objectives": [
+     { "kind": "keys", "n": 3, "text": "Hold 3 lane keys" },
+     { "kind": "victories", "n": 20, "text": "Win 20 battles" },
+     { "kind": "research", "n": 18, "text": "Complete 18 technologies" }
+    ] },
+  { "id": "P2A4", "phase": 2, "tag": "P2A4", "name": "Speed against the cloak", "start": 2425, "end": 2453, "opens": ["first_cloak"],
+    "objectives": [
+     { "kind": "intel", "n": 60, "text": "Fill the homeworld-intel meter to 60%" },
+     { "kind": "fronts", "n": 9, "text": "Claim 9 fronts" },
+     { "kind": "settle", "n": 20, "text": "Hold 20 worlds and stations" }
+    ] },
+  { "id": "P3A1", "phase": 3, "tag": "P3A1", "name": "Homeworld Escalation", "start": 2453, "end": 2640,
+    "objectives": [
+     { "kind": "intel", "n": 100, "text": "Locate the enemy homeworld" },
+     { "kind": "ships", "n": 1500, "text": "Field 1,500 ships" },
+     { "kind": "keys", "n": 4, "text": "Hold 4 lane keys" },
+     { "kind": "rank", "n": 4, "text": "Reach the rank of Admiral" }
+    ] },
+  { "id": "P3A2", "phase": 3, "tag": "P3A2", "name": "The homeworld strikes", "start": 2640, "end": 2650,
+    "objectives": [
+     { "kind": "anchor", "anchor": "rajia", "text": "Fight the defense of Rajia Prime" },
+     { "kind": "anchor", "anchor": "revenge", "text": "Fight Valor's Revenge at Helio Prime" },
+     { "kind": "anchor", "anchor": "rift", "text": "Fight the Battle of the Void Rift" }
+    ] },
+  { "id": "P4A1", "phase": 4, "tag": "P4A1", "name": "Colony and proxy war", "start": 2650, "end": 2830,
+    "objectives": [
+     { "kind": "settle", "n": 40, "text": "Hold 40 worlds and stations" },
+     { "kind": "fronts", "n": 14, "text": "Claim 14 fronts" },
+     { "kind": "victories", "n": 60, "text": "Win 60 battles" }
+    ] },
+  { "id": "P4A2", "phase": 4, "tag": "P4A2", "name": "The research race", "start": 2830, "end": 2870,
+    "objectives": [
+     { "kind": "research", "n": 36, "text": "Complete 36 technologies" },
+     { "kind": "morale", "n": 0.6, "text": "Keep empire morale at 60% or more" },
+     { "kind": "keys", "n": 5, "text": "Hold 5 lane keys" }
+    ] },
+  { "id": "P4A3", "phase": 4, "tag": "P4A3", "name": "Stagnation and the breakthrough", "start": 2870, "end": 2920,
+    "objectives": [
+     { "kind": "research", "n": 41, "text": "Complete 41 technologies" },
+     { "kind": "fronts", "n": 17, "text": "Claim 17 fronts" },
+     { "kind": "anchor", "anchor": "deception", "text": "Fight Void's Deception" }
+    ] },
+  { "id": "P5A1", "phase": 5, "tag": "P5", "name": "Final Armada", "start": 2920, "end": 2930,
+    "objectives": [
+     { "kind": "anchor", "anchor": "armada", "text": "Fight the Final Armada" },
+     { "kind": "keys", "n": 6, "text": "Hold 6 lane keys" },
+     { "kind": "fronts", "n": 20, "text": "Claim 20 fronts" }
+    ] }
+ ],
+ "objectiveReward": { "_doc": "Each objective done (spec: experience is earned by objectives completed).", "experience": 60, "reputation": 4 },
+ "anchors": {
+  "_doc": "Each fires at its year (the story's year: an act advanced early brings them sooner) at its front. front: a front id, 'rajia' or 'helio', 'contact' (where the two sides met, or the lane midpoint key of the Hollow Reach), or 'rift' (the front nearest the Void Rift). attacker arrives on the defender. Forces are spawned for both sides as fleets of their own. The winner gains, the loser loses; the outcome does not stop the next phase.",
+  "list": [
+   { "id": "valor", "name": "Loss of the Valor", "year": "contact", "front": "contact", "attacker": "helian",
+     "forces": { "rajian": [{ "name": "RSS Valor", "units": { "recon": 1, "fighter": 4 } }], "helian": [{ "name": "Helian Patrol", "units": { "fighter": 14 } }] } },
+   { "id": "mothership", "name": "Fleet C against the Helian mothership", "year": 2285, "front": "H5", "attacker": "rajian",
+     "forces": { "rajian": [{ "name": "Fleet C", "units": { "fighter": 18, "interceptor": 8 } }, { "name": "Fleet D", "units": { "bomber": 8, "fighter": 6 } }, { "name": "Fleet B", "units": { "interceptor": 8, "stealth_fighter": 6 } }], "helian": [{ "name": "Helian Mothership Group", "units": { "mothership": 1, "swarm_drone": 30, "fighter": 12 } }] } },
+   { "id": "nareth", "name": "Nareth-6 ambush", "year": 2307, "front": "H3", "attacker": "helian",
+     "forces": { "rajian": [{ "name": "Nareth Convoy Escort", "units": { "corvette": 6, "fighter": 20 } }], "helian": [{ "name": "Nareth Ambush", "units": { "swarm_drone": 40, "bomber": 12, "corvette": 4 } }] } },
+   { "id": "hollow", "name": "Hollow Reach", "year": 2310, "front": "H5", "attacker": "rajian",
+     "forces": { "rajian": [{ "name": "Hollow Strike", "units": { "corvette": 10, "interceptor": 20, "bomber": 10 } }], "helian": [{ "name": "Hollow Picket", "units": { "corvette": 8, "swarm_drone": 50, "fighter": 20 } }] } },
+   { "id": "veil", "name": "Silent Veil", "year": 2321, "front": "D3", "attacker": "rajian",
+     "forces": { "rajian": [{ "name": "Veil Hunters", "units": { "corvette": 8, "stealth_fighter": 30 } }], "helian": [{ "name": "Veil Convoy", "units": { "corvette": 10, "swarm_drone": 40 } }] } },
+   { "id": "rajia", "name": "Three-month defense of Rajia Prime", "year": 2640, "front": "rajia", "attacker": "helian",
+     "forces": { "rajian": [{ "name": "Home Fleet", "units": { "battleship": 20, "cruiser": 40, "frigate": 60, "dreadnought": 6, "stealth_fighter": 400 } }], "helian": [{ "name": "Colossus Armada", "units": { "mothership": 4, "battleship": 20, "carrier": 10, "cruiser": 40, "swarm_drone": 1500, "bomber": 400 } }] } },
+   { "id": "revenge", "name": "Valor's Revenge at Helio Prime", "year": 2645, "front": "helio", "attacker": "rajian",
+     "forces": { "rajian": [{ "name": "Valor's Revenge", "units": { "dreadnought": 10, "battleship": 30, "cruiser": 40, "frigate": 40, "stealth_fighter": 500 } }], "helian": [{ "name": "Helio Home Swarm", "units": { "mothership": 3, "battleship": 15, "cruiser": 40, "swarm_drone": 1800, "bomber": 300 } }] } },
+   { "id": "rift", "name": "Battle of the Void Rift", "year": 2650, "front": "rift", "attacker": "helian",
+     "forces": { "rajian": [{ "name": "Rift Line", "units": { "dreadnought": 8, "battleship": 30, "cruiser": 60, "carrier": 6, "stealth_fighter": 600 } }], "helian": [{ "name": "Rift Swarm", "units": { "mothership": 5, "battleship": 25, "cruiser": 50, "carrier": 10, "swarm_drone": 2500, "bomber": 500 } }] } },
+   { "id": "deception", "name": "Void's Deception", "year": 2920, "front": "rift", "attacker": "rajian",
+     "forces": { "rajian": [{ "name": "Deception Fleet", "units": { "dreadnought": 30, "battleship": 60, "cruiser": 100, "carrier": 20, "stealth_fighter": 2000 } }], "helian": [{ "name": "Rift Vanguard", "units": { "mothership": 10, "battleship": 50, "cruiser": 100, "carrier": 25, "swarm_drone": 6000, "bomber": 1500 } }] } },
+   { "id": "armada", "name": "The Final Armada", "year": 2928, "front": "rift", "attacker": "helian", "kundal": true,
+     "forces": { "rajian": [{ "name": "Final Armada", "units": { "dreadnought": 60, "battleship": 120, "cruiser": 200, "carrier": 40, "stealth_fighter": 4000 } }], "helian": [{ "name": "Final Swarm", "units": { "mothership": 20, "battleship": 100, "cruiser": 200, "carrier": 50, "swarm_drone": 12000, "bomber": 3000 } }] } }
+  ],
+  "reward": {
+   "_doc": "The winner: experience, reputation, intel and an empire morale shock; the loser the reverse. A stalemate gives nothing.",
+   "winner": { "experience": 150, "reputation": 12, "intel": 10, "morale": 0.06 },
+   "loser": { "experience": 0, "reputation": -8, "intel": 0, "morale": -0.06 }
+  }
+ },
+ "intel": {
+  "_doc": "The homeworld-intel meter (0 to 100): salvage, prisoners and intercepted signals from won battles. perVictory for each battle won, plus perEnemyShip for each enemy ship destroyed in it (at most perBattleMax a battle).",
+  "perVictory": 4,
+  "perEnemyShip": 0.05,
+  "perBattleMax": 15,
+  "full": 100
+ },
+ "noKnockout": { "_doc": "Spec: in Phases 1 and 2 (and before them) homeworlds cannot be attacked and empire morale cannot fall below 20.", "untilPhase": 3, "moraleFloor": 0.2 },
+ "victory": {
+  "_doc": "Spec, from Phase 3: take the enemy homeworld and hold it 5 years with no battle in its system; enemy morale 0; all nine lane keys and 25 of the 35 fronts.",
+  "fromPhase": 3,
+  "holdHomeYears": 5,
+  "keyFronts": 9,
+  "frontsHeld": 25
+ },
+ "ending": {
+  "_doc": "Spec: no winner by 2930 brings the Kundalian intervention and the Treaty of Dalit, graded by fronts held, lanes secured and morale. Score = frontsWeight × (own fronts − enemy fronts) / 35 + lanesWeight × (own lanes − enemy lanes) / 3 + moraleWeight × (own morale − enemy morale). A lane is secured by holding its three keys. terms at or above termsAt, forced at or below forcedAt, an equal peace between.",
+  "year": 2930,
+  "frontsWeight": 0.5,
+  "lanesWeight": 0.3,
+  "moraleWeight": 0.2,
+  "termsAt": 0.12,
+  "forcedAt": -0.12
+ }
+}

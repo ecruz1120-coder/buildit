@@ -4,9 +4,22 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 9 of 11 — enemy AI
+## Status: milestone 10 of 11 — campaign
 
-Milestone 9 puts the other empire in the hands of an AI that plays under the player's rules: the same economy, the same fog, the same orders and the same fleet automation. A strategic layer scores fronts by yield, lane-key status and threat and gives each fleet a job: defend, attack, raid or expand. An economic layer follows a build order, keeps upkeep under income, builds to its personality's ship mix under the fleet ceiling, researches, upgrades, founds outposts, clears nests and draws on influence. A tactical layer focuses fire, forms escorts, screens and suppression groups and breaks off below its threshold. The Helians raid along the lanes, mass on one front at a time and raise interdiction fields over the lane keys they hold. The Rajians fortify, wait cloaked in ambush at their keys and fold onto quiet deep-space fronts. Easy plays the safe game. Medium mirrors the player and burns slowly, never going for the homeworld. Hard sets out to eradicate the player: it plans fifteen fronts ahead, spends whole fleets on choke points and reads the player profile, which is recorded from the first launch and kept in the browser between games. Cloaking and interdiction fields are open to the player too. Anchor battles arrive with the campaign in milestone 10. Milestones 1 to 8 are below it.
+Milestone 10 gives the war its story. The game opens in the pre-war: both empires chart, settle and research with no enemy in sight. First contact comes when their forces first meet, no sooner than 20 years in, or in 2248 at the latest with the loss of the RSS Valor, fought where the two met. From there the war runs through fourteen acts in five phases, P1A1 to the Final Armada, each with three to five objectives that pay experience and reputation. An act ends at its last year, or earlier when its objectives are done and you advance from the war room (C). The act sets the tech tier and the story year for both sides, so advancing early opens hulls, story gates and anchor battles sooner. Ten anchor battles fire at their year and front with forces of their own: the Valor, Fleet C against the mothership, Nareth-6, Hollow Reach, the Silent Veil, the defense of Rajia Prime, Valor's Revenge, the Void Rift, Void's Deception and the Final Armada, where the Kundalians show themselves. Won battles fill the homeworld-intel meter; full, and from Phase 3, the enemy homeworld appears. Before Phase 3 no homeworld can be attacked and empire morale holds at 20%. The fleet ceiling is enforced on ships ordered, fleets joined and fleets split off, and rises act by act. From Phase 3 the war is won by holding the enemy homeworld five years, by breaking the enemy's morale, or by holding all nine lane keys and 25 fronts; otherwise the Kundalians impose the Treaty of Dalit in 2930, graded by fronts, lanes and morale. Milestones 1 to 9 are below it.
+
+| Built in milestone 10 | Where |
+| --- | --- |
+| The acts, objectives, anchor battles, intel, no-knockout rule, victory conditions and the treaty's grading | `data/acts.json`, `src/data/load.ts` (`checkActsData`) |
+| The campaign: first contact, acts and story year, objectives, anchors, intel, homeworld location, victory and the treaty | `src/sim/campaign.ts` |
+| Story phase and year for tech tiers, hull dates and story gates; the act-by-act fleet ceiling and "30 ships of any kind" | `src/sim/economy.ts`, `src/sim/research.ts`, `data/tech.json` |
+| Hooks: no homeworld entry before Phase 3, the merge cap, the fleet-count cap, the morale floor, the enemy homeworld hidden until located | `src/sim/forces.ts`, `src/sim/morale.ts`, `src/sim/fog.ts` |
+| The war room (C), the act in the top bar, campaign reports and the end-of-war screen | `src/ui/campaignView.ts`, `src/ui/hud.ts`, `src/ui/command.ts`, `src/main.ts` |
+| The enemy AI keeps to the campaign: no homeworld targets before Phase 3, reinforcements that the ceiling turns back stay a fleet of their own | `src/sim/enemyAI.ts`, `src/sim/autonomy.ts` |
+
+### Milestone 9 — enemy AI
+
+Milestone 9 puts the other empire in the hands of an AI that plays under the player's rules: the same economy, the same fog, the same orders and the same fleet automation. A strategic layer scores fronts by yield, lane-key status and threat and gives each fleet a job: defend, attack, raid or expand. An economic layer follows a build order, keeps upkeep under income, builds to its personality's ship mix under the fleet ceiling, researches, upgrades, founds outposts, clears nests and draws on influence. A tactical layer focuses fire, forms escorts, screens and suppression groups and breaks off below its threshold. The Helians raid along the lanes, mass on one front at a time and raise interdiction fields over the lane keys they hold. The Rajians fortify, wait cloaked in ambush at their keys and fold onto quiet deep-space fronts. Easy plays the safe game. Medium mirrors the player and burns slowly, never going for the homeworld. Hard sets out to eradicate the player: it plans fifteen fronts ahead, spends whole fleets on choke points and reads the player profile, which is recorded from the first launch and kept in the browser between games. Cloaking and interdiction fields are open to the player too.
 
 | Built in milestone 9 | Where |
 | --- | --- |
@@ -156,6 +169,9 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Lure Lepidex swarms | **Energy surge** on a fleet in the world panel's In orbit list |
 | Sell an AV core | Click AV cores in the top bar |
 | Research command: tree, upgrades, standing, yards | R or the R&D button in the top bar; R or Esc closes |
+| War room: the act, objectives, anchor battles, intel, fleet ceiling and victory | C or the WAR button in the top bar; C or Esc closes |
+| Advance to the next act | **Advance to the next act** in the war room, once every objective is done |
+| Watch an anchor battle | **Fighting · watch** in the war room, or Take command in Reports |
 | Research a technology · open a path · start an upgrade | Research, Open path and → V*n* buttons in the research command |
 | Study a body with a science ship | Select the body in a system view; **Study with** a fleet carrying a science or research ship |
 | Repair a fleet · replace its losses | **Repair** and **Replace** in the fleet panel at your own world or station with a fitting yard |
@@ -186,6 +202,11 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Controls | F1 |
 
 ## Tests
+
+Milestone 10:
+
+- `tests/campaign.test.ts`: the acts in order with 3 to 5 objectives, the pre-war first, Phases 2 to 5 opening in 2303, 2453, 2650 and 2920 and the last act ending in 2930; the act setting the phase and the story year; an act ending at its last year; advancing early only with every objective done and never out of the pre-war; the gravitic break opening with P2A3 and the first cloak with P2A4; 60 experience and 4 reputation an objective, for either side, once; first contact not before 20 years in, forced in 2248 at the Hollow Reach midpoint key, or where the sides first met; anchors firing at their story year at their front with their own forces, sooner when an act is advanced early; the Void Rift battle at the front nearest the rift; the Final Armada revealing Kundal; an anchor's rewards (150 xp, +12 and −8 reputation, 10 intel, ±6 morale); intel at 4 a victory plus 0.05 an enemy ship destroyed, at most 15 a battle and 100 in all; the homeworld located only with a full meter from Phase 3; no homeworld entered before Phase 3; morale held at 20% until then; ships ordered within fleets × ships per fleet; joining fleets within the per-fleet figure; no fleet split off at the fleet ceiling; Phase 0 and 1 fleets of 30 ships of any kind and never fewer than 30 a fleet; the ceiling rising act by act; the homeworld held 5 years (a battle there restarting the count, and not before Phase 3); enemy morale at zero; all nine lane keys and 25 fronts; the treaty in 2930 and its score (0.5 fronts, 0.3 lanes, 0.2 morale; terms at +0.12, forced at −0.12); the war ending once.
+- `scripts/e2e.cjs` also opens the war room with C on the pre-war, brings first contact and checks P1A1 and the Valor's battle, checks that the act cannot be advanced with objectives undone, the act in the top bar, and the end-of-war screen when the enemy's morale falls to zero.
 
 Milestone 9:
 
@@ -255,6 +276,22 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 8. **Calendar.** The two transition weeks fall at the end of the year (`transitionPosition`). The simulation steps in one-hour ticks.
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
+
+## Milestone 10 interpretations
+
+Every value is in `data/acts.json` (and the ceiling in `data/tech.json`), marked proposed there unless the spec fixes it.
+
+1. **Acts.** The spec fixes Phase 2's acts and the phase years. Phase 1 is split into four acts of about 14 years at its own tags (P1A1 to P1A4: first contact, patrols, the first true fleets, corvettes), Phase 3 into two (the escalation to 2640, then the homeworld strikes to 2650), Phase 4 into three (the colony and proxy war, the research race from 2830, stagnation and the breakthrough from 2870), Phase 5 into one. The pre-war is an act of its own that ends only at first contact.
+2. **Objectives** are drawn from what the game already measures: fronts charted, worlds and stations held, fronts claimed, technologies completed (counted past the start nodes, sized to each phase's share of the trees), ships fielded, battles won, lane keys held, anchors fought, intel, rank and empire morale. Each pays 60 experience and 4 reputation to whichever side does it first or later; the AI earns them too.
+3. **Advancing early** moves the story year to the next act's first year. Tech tiers, hull dates, story gates and anchor battles go by the story year, so an act advanced early brings its anchors with it. The clock's own year still drives the economy, aging and the 2930 ending.
+4. **First contact.** The sides "meet" when either side's sensors see an enemy fleet (not in transit) or the two fight. A meeting before 2230 is remembered, and contact comes at 2230. The Valor's anchor is then fought where they met if that was a front, otherwise at the Hollow Reach lane's midpoint key.
+5. **Anchor battles** spawn both sides' forces as new fleets at the front's primary system, the defender defensive and the attacker aggressive, at the side's current versions. The winner gets 150 experience, 12 reputation, 10 intel and +6% empire morale; the loser −8 reputation and −6% morale. A battle that does not start, or ends with no winner, is a stalemate and pays nothing. The fleets stay afterwards: the "map control" the spec gives the winner is the fleet that survives to hold the ground. Rajia and Helio battles are fought at the homeworld, Void Rift battles at the front nearest the rift.
+6. **Intel** fills at 4 a won battle plus 0.05 an enemy ship destroyed, at most 15 a battle, to 100. Full and from Phase 3, the enemy homeworld appears on the map (surveyed) and in the fog; until then it is not shown even to a fleet's sensors.
+7. **No early knockout.** Before Phase 3 no order can enter the enemy homeworld (the AI does not target it either), and shocks and the yearly drift stop empire morale at 20%.
+8. **Fleet ceiling.** The rank's share applies to the number of fleets (rounded, at least 1) and to the ships per fleet, but a fleet may always hold the opening 30. The pre-war uses Phase 1's figures. Phases 0 and 1 count "30 ships of any kind" as one figure for both kinds. Within a phase the k-th of n acts stands k/n of the way from the previous phase's figures to this phase's. It limits ships ordered (fleets × ships per fleet, less ships held and on order), fleets joined, and fleets split off at the fleet count. Yard deliveries and anchor forces are not blocked; reinforcements that would overfill their fleet stay a fleet of their own.
+9. **Holding the homeworld** means owning its Prime world with no space or ground battle and no occupation in its system; any battle there restarts the five years.
+10. **The treaty.** Score = 0.5 × (own fronts − enemy fronts) ÷ 35 + 0.3 × (own secured lanes − enemy's) ÷ 3 + 0.2 × (own morale − enemy morale). A lane is secured by holding its three keys. +0.12 or more is a peace on one's own terms, −0.12 or less a peace forced upon one, between them an equal peace.
+11. **The war's end** pauses the game and shows the result; you can return to the menu or keep looking at the map.
 
 ## Milestone 9 interpretations
 
@@ -446,7 +483,9 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 - **Pausing for battles.** Should the world pause when your forces enter a battle (built that way now), only slow down, or carry on unless you take command?
 - **Cloaking and interdiction.** The personalities need them and the spec has no rules for them. Both are built as proposed above (60 ly detection, a field of 5,000 energy for 3 years) and open to the player. Confirm the rules or replace them.
 - **How hard is hard.** The hard AI has been run headless, not played against. Its aggression, odds and choke-point sacrifices are the first numbers to tune in play.
-- **The AI's fleet ceiling.** The AI keeps to the same fleet ceiling as the player even though the ceiling is only enforced on the player from milestone 10. Confirm it should not build past it.
+- **The fleet ceiling's scale.** At the opening rank the pre-war and Phase 1 open 2 fleets of 30 ships, about 60 ships a side. Headless runs show both empires at the cap from the first years. Confirm the rank share should also cut the fleet count this hard, or open the whole of Phase 1's 5 fleets from the start.
+- **A quiet theater.** In headless AI-against-AI runs the Astrovalents keep about 25 of the 35 fronts for decades, because claiming one needs ground landings that the early economy and ceiling rarely afford, and the fighting between the empires stays thin through Phase 1. The balance pass in milestone 11 is aimed at this.
+- **Anchor forces.** The fleets of each anchor battle are proposed. Should they be scaled to the forces the two sides actually have, or stay fixed as the history's set pieces?
 - **Fleets on auto by default.** New fleets start on auto with no goals, which leaves them where they are, but on auto they also break off by their doctrine. Should new fleets start under manual command instead?
 - **Ship fits.** The spec names a fit per hull without saying what it changes. Built as 10% trades between attack, defense, speed and range. Confirm or replace with named fittings.
 - **Morale scale.** World morale tops out at 70% from contribution alone and fleets rest at 80%, which keeps the empire in the spec's usual 60–70%. Only victories lift above that. Confirm.

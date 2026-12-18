@@ -28,7 +28,9 @@ export class TopBar {
   private lastStocks = '';
   /** Empire morale (milestone 7). */
   morale: Morale | null = null;
-  constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, private frontier: Frontier | null, handlers: { help: () => void; debug: () => void; menu: () => void; research?: () => void }) {
+  /** The current act (milestone 10). */
+  act: (() => string) | null = null;
+  constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, private frontier: Frontier | null, handlers: { help: () => void; debug: () => void; menu: () => void; research?: () => void; campaign?: () => void }) {
     this.root = el(`
       <div class="topbar">
         <div class="side">
@@ -41,6 +43,7 @@ export class TopBar {
         </div>
         <div class="side right">
           <div class="stocks"></div>
+          ${handlers.campaign ? '<button class="btn icon war" data-a="campaign" title="War room: acts, objectives, anchor battles and victory (C)">WAR</button>' : ''}
           ${handlers.research ? '<button class="btn icon rnd" data-a="research" title="Research, upgrades, standing and yards (R)">R&amp;D</button>' : ''}
           <span class="seed-chip">SEED <b>${escapeHtml(seed)}</b></span>
           <button class="btn icon" data-a="debug" title="Debug (F9)">DBG</button>
@@ -62,6 +65,7 @@ export class TopBar {
     this.root.querySelector('[data-a=debug]')!.addEventListener('click', handlers.debug);
     this.root.querySelector('[data-a=menu]')!.addEventListener('click', handlers.menu);
     if (handlers.research) this.root.querySelector('[data-a=research]')!.addEventListener('click', handlers.research);
+    if (handlers.campaign) this.root.querySelector('[data-a=campaign]')!.addEventListener('click', handlers.campaign);
     this.stocksEl.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-a=sellcore]')) this.frontier?.sellCores(this.faction, 1);
     });
@@ -76,7 +80,7 @@ export class TopBar {
     }
     const mode = c.mode === 'world' ? 'World clock' : '<span class="battle">Battle clock</span>';
     const rate = c.mode === 'world' ? `1 yr / ${fmt(c.length.secondsPerYear / (c.speed.factor || 1))} s` : `${fmt(c.length.battleSolsPerMinute * c.speed.factor, 2)} sol/min`;
-    const meta = `${mode} · <b>${c.length.label}</b> · ${c.paused ? '<b>Paused</b>' : rate} · ${this.economy?.phaseLabel() ?? 'Pre-war'}`;
+    const meta = `${mode} · <b>${c.length.label}</b> · ${c.paused ? '<b>Paused</b>' : rate} · ${this.economy?.phaseLabel() ?? 'Pre-war'}${this.act ? ` · <b>${escapeHtml(this.act())}</b>` : ''}`;
     if (this.economy) {
       const st = this.economy.stocks[this.faction];
       const r = this.economy.rates(this.faction);
@@ -407,6 +411,7 @@ export function helpOverlay(onClose: () => void): HTMLElement {
           <tr><td>Region map of a front</td><td>Zoom in, <kbd>Double click</kbd> or <kbd>Enter</kbd>; <kbd>Backspace</kbd> back out</td></tr>
           <tr><td>Jump to the last report</td><td><kbd>Space</kbd></td></tr>
           <tr><td>Research, upgrades, standing and yards</td><td><kbd>R</kbd> or the Research button</td></tr>
+          <tr><td>War room: act, objectives, anchor battles, intel, victory</td><td><kbd>C</kbd> or the WAR button</td></tr>
           <tr><td>Pan</td><td><kbd>Right drag</kbd>, <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> or screen edge</td></tr>
           <tr><td>Zoom</td><td><kbd>Mouse wheel</kbd></td></tr>
           <tr><td>Orbit and tilt</td><td><kbd>Middle drag</kbd> or <kbd>Alt</kbd>+<kbd>Left drag</kbd>, <kbd>Q</kbd><kbd>E</kbd> to turn</td></tr>

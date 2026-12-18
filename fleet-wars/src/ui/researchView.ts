@@ -275,7 +275,7 @@ export class ResearchView {
         <div class="big">${escapeHtml(p.ranks[rank])}</div>
         <div class="bar"><i style="width:${pct}%"></i></div>
         <div class="small dim">${Math.floor(sp.xp)} XP${nextXp ? ` · ${p.ranks[rank + 1]} at ${nextXp}` : ' · highest rank'}. Experience never falls below the floor of your rank.</div>
-        <div class="small">Fleet ceiling open: <b>${Math.round(ceil.share * 100)}%</b> — ${ceil.fleets} fleets, ${fmt(ceil.warships, 0)} warships and ${fmt(ceil.spacecraft, 0)} spacecraft per fleet <span class="dim">(enforced from milestone 8)</span>.</div>
+        <div class="small">Fleet ceiling open: <b>${Math.round(ceil.share * 100)}%</b> — ${ceil.fleets} fleets, ${fmt(ceil.warships, 0)} warships and ${fmt(ceil.spacecraft, 0)} spacecraft per fleet <span class="dim">(limits ships ordered, fleets joined and fleets formed)</span>.</div>
       </section>
       <section><h4>Reputation and influence</h4>
         <div class="small">Reputation <b>${Math.floor(sp.reputation)}</b> with ${sd === 'rajian' ? 'the High Council' : 'Helian command'}. Lane keys held: <b>${this.rs.laneKeys(sd)}</b>.</div>

@@ -215,8 +215,11 @@ export class Research implements ResearchHooks {
     return scaleCost(base * (this.stagnant() ? this.data.stagnation.multiplier : 1), this.economy.length);
   }
 
+  /** Story gates the campaign's acts have opened (milestone 10). */
+  gateOpened: (gate: StoryGateId) => boolean = () => false;
+
   gateOpen(gate: StoryGateId): boolean {
-    return this.year() >= this.data.storyGates[gate].year;
+    return this.gateOpened(gate) || this.economy.storyYear() >= this.data.storyGates[gate].year;
   }
 
   /** The first hull date among what a node unlocks, if it is still in the future. */
@@ -224,7 +227,7 @@ export class Research implements ResearchHooks {
     let y: number | null = null;
     for (const u of n.unlocks?.units ?? []) {
       const d = this.forces.types.def(this.forces.types.idx(u));
-      if (d.firstYear !== null && this.year() < d.firstYear) y = Math.max(y ?? 0, d.firstYear);
+      if (d.firstYear !== null && this.economy.storyYear() < d.firstYear) y = Math.max(y ?? 0, d.firstYear);
     }
     return y;
   }
@@ -314,12 +317,51 @@ export class Research implements ResearchHooks {
     return this.data.progression.ranks[this.rank(side)];
   }
 
-  /** The share of the phase's fleet ceiling the player's rank opens, and the numbers it gives. */
-  ceiling(side: FactionId): { fleets: number; warships: number; spacecraft: number; share: number } {
+  /**
+   * How far the campaign is through the phase, 0 to 1 (milestone 10: the k-th of n acts gives k/n).
+   * The ceiling stands that far from the previous phase's figures to this phase's.
+   */
+  ceilingStep: () => number = () => 1;
+
+  /**
+   * The share of the phase's fleet ceiling the rank opens, and the numbers it gives: fleets, and
+   * ships per fleet of each kind. anyKind: one figure for both kinds together (Phase 1's "30 ships
+   * of any kind").
+   */
+  ceiling(side: FactionId): { fleets: number; warships: number; spacecraft: number; share: number; anyKind: boolean } {
     const p = this.data.progression;
-    const c = p.fleetCeiling[Math.min(this.phase(), p.fleetCeiling.length - 1)];
+    const list = p.fleetCeiling;
+    const ph = Math.min(this.phase(), list.length - 1);
+    const cur = list[ph];
+    const prev = list[Math.max(0, ph - 1)];
+    const k = Math.max(0, Math.min(1, this.ceilingStep()));
+    const at = (key: 'fleets' | 'warships' | 'spacecraft') => prev[key] + (cur[key] - prev[key]) * k;
     const share = p.rankCeiling[this.rank(side)];
-    return { fleets: Math.max(1, Math.floor(c.fleets * share)), warships: Math.max(1, Math.floor(c.warships * share)), spacecraft: Math.max(1, Math.floor(c.spacecraft * share)), share };
+    const base = list[0];
+    return {
+      fleets: Math.max(1, Math.round(at('fleets') * share)),
+      warships: Math.max(base.warships, Math.floor(at('warships') * share)),
+      spacecraft: Math.max(base.spacecraft, Math.floor(at('spacecraft') * share)),
+      share,
+      anyKind: !!cur.anyKind,
+    };
+  }
+
+  /**
+   * Ships of each kind a side may still order under its ceiling: fleets × ships per fleet, less the
+   * ships it has and has on order (with anyKind, both kinds draw on the one figure). May be negative.
+   */
+  room(side: FactionId): Record<'warship' | 'spacecraft', number> {
+    const c = this.ceiling(side);
+    const used = { warship: 0, spacecraft: 0 };
+    const types = this.forces.types;
+    for (const f of this.forces.fleets) if (f.side === side) f.counts.forEach((n, t) => n && (used[types.def(t).category] += n));
+    for (const s of this.economy.of(side)) for (const q of s.production) if (q.kind === 'ship') used[types.def(types.idx(q.id)).category] += q.count - q.built;
+    if (c.anyKind) {
+      const left = c.fleets * c.warships - used.warship - used.spacecraft;
+      return { warship: left, spacecraft: left };
+    }
+    return { warship: c.fleets * c.warships - used.warship, spacecraft: c.fleets * c.spacecraft - used.spacecraft };
   }
 
   /** Experience never drops below the floor of the current rank. */
@@ -404,7 +446,7 @@ export class Research implements ResearchHooks {
     this.forces.types.defs.forEach((d, i) => {
       if (d.category !== 'spacecraft' || d.id === 'recon' || d.id === 'dropship' || !(d.stats.attack ?? 0)) return;
       if (d.faction && d.faction !== side) return;
-      if (d.firstYear !== null && this.year() < d.firstYear) return;
+      if (d.firstYear !== null && this.economy.storyYear() < d.firstYear) return;
       if (this.unitBlock(side, d.id)) return;
       if (best === null || d.costUC[0] > this.forces.types.def(best).costUC[0]) best = i;
     });

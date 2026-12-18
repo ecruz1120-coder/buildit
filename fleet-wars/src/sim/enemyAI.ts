@@ -235,6 +235,8 @@ export class EnemyAI {
 
   /** Whether a front is one it may attack at this difficulty. */
   mayTarget(node: string): boolean {
+    // The campaign's rules first: no homeworld before Phase 3 (milestone 10).
+    if (this.forces.mayEnter(this.side, node)) return false;
     if (node === HOME_OF[this.player]) return this.diff.targetEnemyHome;
     if (node === HOME_OF[this.side]) return false;
     return true;
@@ -555,18 +557,13 @@ export class EnemyAI {
    * each kind), counting what is already in production. The AI keeps to the ceiling the player has.
    */
   room(): Record<'warship' | 'spacecraft', number> {
-    const c = this.research.ceiling(this.side);
-    const out = { warship: c.fleets * c.warships, spacecraft: c.fleets * c.spacecraft };
-    for (const f of this.forces.fleets) if (f.side === this.side) f.counts.forEach((n, t) => n && (out[this.forces.types.def(t).category] -= n));
-    for (const s of this.economy.of(this.side))
-      for (const q of s.production) if (q.kind === 'ship') out[this.forces.types.def(this.forces.types.idx(q.id)).category] -= q.count - q.built;
-    return out;
+    return this.research.room(this.side);
   }
 
   /** Ships per fleet before new ships form a new fleet: fleetShips, or the ceiling's per-fleet size if smaller. */
   fullFleet(): number {
     const c = this.research.ceiling(this.side);
-    return Math.min(this.data.economy.fleetShips, c.warships + c.spacecraft);
+    return Math.min(this.data.economy.fleetShips, c.anyKind ? c.warships : c.warships + c.spacecraft);
   }
 
   /** Ships: shipShare of spare capital, in batches, at yards with a free line. */
@@ -598,13 +595,24 @@ export class EnemyAI {
     return out;
   }
 
+  /** Ships already ordered or on their way for a fleet. */
+  inbound(f: Fleet): number {
+    let n = 0;
+    for (const s of this.economy.of(this.side)) for (const q of s.production) if (q.forFleet === f.id) n += q.count - q.built;
+    for (const [id, to] of this.sys.autonomy.bound) {
+      const g = to === f.id ? this.forces.fleet(id) : undefined;
+      if (g) n += this.forces.size(g);
+    }
+    return n;
+  }
+
   /** The nearest fleet within reinforceLy that defends or attacks and is under fleetShips: new ships go to it. */
   reinforceTarget(s: Settlement): Fleet | null {
     const pos = this.forces.placePos({ node: s.node, sys: s.sys });
     const d = (f: Fleet) => dist(pos, this.forces.positionOf(f));
     const list = this.forces.fleets.filter((f) => {
       const r = this.roles.get(f.id)?.role;
-      return f.side === this.side && (r === 'defend' || r === 'attack') && this.forces.size(f) > 0 && this.forces.size(f) < this.fullFleet() && d(f) <= this.data.economy.reinforceLy;
+      return f.side === this.side && (r === 'defend' || r === 'attack') && this.forces.size(f) > 0 && this.forces.size(f) + this.inbound(f) < this.fullFleet() && d(f) <= this.data.economy.reinforceLy;
     });
     list.sort((a, b) => d(a) - d(b));
     return list[0] ?? null;

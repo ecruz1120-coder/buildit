@@ -443,6 +443,47 @@ const { chromium } = require('playwright');
   if (!(await page.isVisible('.fleet-panel .cloaked'))) failures.push('the fleet panel does not show the fleet as cloaked');
   await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/cloak.png` : '/tmp/fw-cloak.png' });
 
+  // The campaign (milestone 10): the war room opens on C, first contact brings Phase 1 and the Valor's battle.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('KeyC');
+  await page.waitForTimeout(400);
+  if (!(await page.isVisible('.campaign-view'))) failures.push('C did not open the war room');
+  const preText = (await page.textContent('.cv-body').catch(() => '')) || '';
+  if (!/Pre-war/.test(preText) || !/Objectives/.test(preText) || !/Anchor battles/.test(preText)) failures.push(`the war room does not show the pre-war act: ${preText.slice(0, 120)}`);
+  const contact = await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    s.campaign.firstContact(true);
+    const v = s.campaign.anchors.get('valor');
+    return { act: s.campaign.act.id, phase: s.economy.phase(), fired: v.fired, battle: v.battle, place: v.place };
+  });
+  if (contact.act !== 'P1A1' || contact.phase !== 1 || !contact.fired || contact.battle === null) failures.push(`first contact did not open P1A1 with the Valor's battle: ${JSON.stringify(contact)}`);
+  await page.waitForTimeout(600);
+  const p1Text = (await page.textContent('.cv-body').catch(() => '')) || '';
+  if (!/P1A1/.test(p1Text) || !/Loss of the Valor/.test(p1Text)) failures.push('the war room did not move to P1A1');
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/warroom.png` : '/tmp/fw-warroom.png' });
+  await page.click('.campaign-view [data-a="advance"]').catch(() => failures.push('no Advance button in the war room'));
+  await page.waitForTimeout(300);
+  if (await page.evaluate(() => window.fleetWars.session.campaign.act.id) !== 'P1A1') failures.push('the act advanced with its objectives undone');
+  await page.keyboard.press('KeyC');
+  await page.waitForTimeout(300);
+  if (await page.isVisible('.campaign-view')) failures.push('C did not close the war room');
+  if (!/P1A1/.test((await page.textContent('.topbar .meta')) || '')) failures.push('the top bar does not show the act');
+  // The war's end: the end screen offers the way back.
+  await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    s.campaign.goTo('P3A1');
+    s.morale.empire.helian = 0;
+  });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    s.campaign.advance(s.forces.now + 31);
+  });
+  await page.waitForSelector('.outcome-overlay', { timeout: 5000 }).catch(() => failures.push('no end-of-war screen when the enemy morale fell to zero'));
+  const endText = (await page.textContent('.outcome-overlay').catch(() => '')) || '';
+  if (!/Victory/.test(endText) || !/Return to menu/.test(endText)) failures.push(`the end-of-war screen is wrong: ${endText.slice(0, 120)}`);
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/victory.png` : '/tmp/fw-victory.png' });
+
   console.log(`Enemy AI: ${aiState.status}`);
   console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians; recon folded to ${fold}.`);
   if (errors.length) failures.push(...errors.map((e) => `page error: ${e}`));

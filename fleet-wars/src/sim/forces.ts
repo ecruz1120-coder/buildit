@@ -143,6 +143,11 @@ export class Forces implements BattleHost {
   interdicted: (side: FactionId, node: string) => boolean = () => false;
   /** The enemy AI's focus-fire weight for its fleets (milestone 9). */
   focusFire: (fleet: number) => number = () => 1;
+  /** The campaign (milestone 10): places a side may not go yet, the fleet ceiling, and the homeworld intel. */
+  mayEnter: (side: FactionId, node: string) => string | null = () => null;
+  mergeCap: (into: Fleet, from: Fleet) => string | null = () => null;
+  newFleetBlock: (side: FactionId) => string | null = () => null;
+  homeKnown: (side: FactionId) => boolean = () => false;
   /** Energy spent on movement, per side; the economy draws it from the energy stock. */
   readonly energySpent: Record<FactionId, number> = { rajian: 0, helian: 0 };
   /** Systems each side has explored (visited, or surveyed by a recon ship's arrival). */
@@ -602,6 +607,8 @@ export class Forces implements BattleHost {
     const side = fleet.side;
     if (!this.nodeSystems.has(to.node) || !this.nodeSystems.get(to.node)![to.sys]) return { ok: false, reason: 'No such place.' };
     if (this.fogState(side, to.node) === 'unknown') return { ok: false, reason: 'Unknown space cannot be targeted.' };
+    const barred = this.mayEnter(side, to.node);
+    if (barred) return { ok: false, reason: barred };
     if (from.node === to.node && from.sys === to.sys) return { ok: true, legs: [] };
     return side === 'helian' ? this.planHelian(fleet, from, to) : this.planRajian(fleet, from, to);
   }
@@ -878,7 +885,7 @@ export class Forces implements BattleHost {
       const p = this.positionOf(fleet);
       for (const [node, pos] of this.nodePos) {
         // The enemy homeworld stays hidden until intel finds it (a later milestone).
-        if (node === HOME_OF[ENEMY[fleet.side]]) continue;
+        if (node === HOME_OF[ENEMY[fleet.side]] && !this.homeKnown(fleet.side)) continue;
         if (dist(p, pos) <= r) this.surveyed[fleet.side].add(node);
       }
     }
@@ -1090,7 +1097,13 @@ export class Forces implements BattleHost {
     if (into.side !== from.side) return 'Not your fleet.';
     if (into.transit || from.transit || into.battle !== null || from.battle !== null) return 'Both fleets must be idle, out of battle.';
     if (into.at.node !== from.at.node || into.at.sys !== from.at.sys) return 'Both fleets must be in the same system.';
-    return null;
+    return this.mergeCap(into, from);
+  }
+
+  /** A fleet arriving here now: fight whatever enemy is present (the campaign's anchor battles). */
+  engage(fleet: Fleet): boolean {
+    fleet.time = Math.max(fleet.time, this.now);
+    return this.contact(fleet);
   }
 
   /** `from` joins `into`: its ships, groups (renumbered) and the later drive readiness of the two. */
@@ -1117,7 +1130,7 @@ export class Forces implements BattleHost {
   /** A hand-made group leaves to form a fleet of its own at the same place. */
   detach(fleet: Fleet, group: number, name: string): Fleet | null {
     const g = fleet.groups.get(group);
-    if (!g || fleet.transit || fleet.battle !== null) return null;
+    if (!g || fleet.transit || fleet.battle !== null || this.newFleetBlock(fleet.side)) return null;
     const st = this.stores[fleet.side];
     const nf = this.createFleet(fleet.side, name, fleet.at);
     nf.driveReadyAt = fleet.driveReadyAt;

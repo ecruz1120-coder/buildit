@@ -9,7 +9,8 @@ import techJson from '../../data/tech.json';
 import moraleJson from '../../data/morale.json';
 import doctrineJson from '../../data/doctrine.json';
 import aiJson from '../../data/ai.json';
-import type { AiData, AstrovalentData, BalanceData, CalendarData, CombatData, DoctrineData, EconomyData, MapData, MoraleData, TechData, UnitsData } from './types';
+import actsJson from '../../data/acts.json';
+import type { ActsData, AiData, AstrovalentData, BalanceData, CalendarData, CombatData, DoctrineData, EconomyData, MapData, MoraleData, TechData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -269,3 +270,27 @@ export function checkAiData(d: AiData, units: UnitsData, economy: EconomyData, t
 }
 
 export const AI_DATA: AiData = checkAiData(aiJson as unknown as AiData, UNITS_DATA, ECONOMY_DATA, TECH_DATA, DOCTRINE_DATA);
+
+export function checkActsData(d: ActsData, units: UnitsData, map: MapData, tech: TechData): ActsData {
+  const f = 'acts.json';
+  const ids = new Set(units.units.map((u) => u.id));
+  const fronts = new Set(map.fronts.map((x) => x.id));
+  const anchors = new Set(d.anchors.list.map((a) => a.id));
+  let prev = -Infinity;
+  for (const a of d.acts) {
+    if (a.start < prev) fail(f, `act ${a.id} starts before the one before it`);
+    if (a.end <= a.start) fail(f, `act ${a.id} ends before it starts`);
+    prev = a.start;
+    if (a.objectives.length < 3 || a.objectives.length > 5) fail(f, `act ${a.id}: 3 to 5 objectives (spec)`);
+    for (const o of a.objectives) if (o.kind === 'anchor' && !anchors.has(o.anchor ?? '')) fail(f, `act ${a.id}: unknown anchor ${o.anchor}`);
+    for (const g of a.opens ?? []) if (!(g in tech.storyGates)) fail(f, `act ${a.id}: unknown story gate ${g}`);
+  }
+  if (d.acts[0].phase !== 0 || !d.acts[0].untilContact) fail(f, 'the first act is the pre-war, ending at first contact');
+  for (const a of d.anchors.list) {
+    if (!['rajia', 'helio', 'contact', 'rift'].includes(a.front) && !fronts.has(a.front)) fail(f, `anchor ${a.id}: unknown front ${a.front}`);
+    for (const side of ['rajian', 'helian'] as const) for (const fl of a.forces[side]) for (const u of Object.keys(fl.units)) if (!ids.has(u)) fail(f, `anchor ${a.id}: unknown unit ${u}`);
+  }
+  return d;
+}
+
+export const ACTS_DATA: ActsData = checkActsData(actsJson as unknown as ActsData, UNITS_DATA, MAP_DATA, TECH_DATA);

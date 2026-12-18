@@ -515,3 +515,49 @@ button, input, select { font: inherit; color: inherit; }
 .battle-bottom .plays .k { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-faint); }
 @media (max-width: 1400px) { .topbar .side { min-width: 0; } .topbar { padding: 0 10px; } }
 @media (max-width: 1320px) { .topbar .faction-sub, .topbar .side .sub { display: none; } .topbar .stock .d { display: none; } .topbar .stock { min-width: 40px; } }
+
+/* ───── War room (milestone 10) ───── */
+.campaign-view { position: absolute; top: 58px; left: 0; right: 0; bottom: 0; z-index: 27; background: rgba(2, 3, 10, 0.72); display: flex; align-items: stretch; justify-content: center; padding: 16px 20px; }
+.cv-frame { position: relative; display: flex; flex-direction: column; width: min(1400px, 100%); background: var(--panel-solid); padding: 10px 16px 12px; overflow: hidden; }
+.cv-title { font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
+.cv-body { flex: 1; overflow: auto; padding-right: 4px; font-size: 13px; }
+.cv-body .dim { color: var(--ink-dim); }
+.cv-body .small { font-size: 11.5px; margin-top: 4px; }
+.cv-body .good { color: #9ff0a8; }
+.cv-body .warn { color: #ff8f6a; }
+.cv-body h4 { margin: 12px 0 6px; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-dim); font-weight: 600; }
+.cv-body section > h4:first-child { margin-top: 0; }
+.cv-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+.cv-head .k { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-faint); }
+.cv-head b { font-size: 19px; color: var(--ink); }
+.cv-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 420px; text-align: right; }
+.cv-timeline { display: flex; gap: 3px; margin: 12px 0 14px; }
+.cv-act { flex: 1; text-align: center; padding: 4px 0; font-size: 10.5px; border: 1px solid var(--line); color: var(--ink-faint); border-radius: 2px; }
+.cv-act.past { color: var(--ink-dim); background: rgba(255,255,255,0.04); }
+.cv-act.now { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.cv-cols { display: grid; grid-template-columns: 1.1fr 1.3fr 1fr; gap: 22px; align-items: start; }
+@media (max-width: 1100px) { .cv-cols { grid-template-columns: 1fr 1fr; } }
+.cv-obj { display: grid; grid-template-columns: 18px 1fr auto; gap: 2px 6px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cv-obj .tick { color: var(--ink-faint); }
+.cv-obj.done .tick, .cv-obj.done .p { color: #9ff0a8; }
+.cv-obj .bar { grid-column: 2 / 4; }
+.cv-body .bar { height: 4px; background: rgba(255,255,255,0.07); border-radius: 2px; overflow: hidden; }
+.cv-body .bar i { display: block; height: 100%; background: var(--accent); }
+.cv-anchor { display: grid; grid-template-columns: 112px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.cv-anchor .y { color: var(--ink-dim); font-size: 11.5px; }
+.cv-anchor.fired .y { color: var(--accent); }
+.cv-intel { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.cv-intel .bar { height: 8px; }
+.cv-vcs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cv-vc { border: 1px solid var(--line); padding: 5px 7px; border-radius: 2px; display: flex; flex-direction: column; }
+.cv-vc .k { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+.cv-vc.ok b { color: #9ff0a8; }
+.cv-outcome { padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--accent); color: var(--ink); }
+.topbar .btn.war { letter-spacing: 0.08em; }
+.outcome-overlay { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(2, 3, 10, 0.8); }
+.oo-frame { width: min(620px, 92vw); padding: 26px 30px; background: var(--panel-solid); text-align: center; }
+.oo-frame .k { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-dim); }
+.oo-frame h2 { font-size: 34px; letter-spacing: 0.12em; text-transform: uppercase; margin: 10px 0 12px; color: var(--accent); }
+.outcome-overlay.loss .oo-frame h2 { color: #ff8f6a; }
+.oo-frame p { color: var(--ink-dim); line-height: 1.5; }
+.oo-actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }

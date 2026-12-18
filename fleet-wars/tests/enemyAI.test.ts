@@ -338,15 +338,16 @@ describe('the economic layer (spec: a build order, upkeep under income)', () => 
     const c = s.rs.ceiling('helian');
     const have = s.forces.fleets.filter((f) => f.side === 'helian').reduce((a, f) => a + s.forces.size(f), 0);
     const cap = c.fleets * c.spacecraft;
+    expect(c.anyKind).toBe(true);
     if (have + 4 <= cap) fleetAt(s, 'helian', home('helian'), { fighter: cap - have - 4 }, 'Filler');
-    else s.rs.ceiling = () => ({ fleets: 1, warships: 0, spacecraft: have + 4, share: 1 });
+    else s.rs.ceiling = () => ({ fleets: 1, warships: 0, spacecraft: have + 4, share: 1, anyKind: false });
     expect(s.ai.room().spacecraft).toBe(4);
     const out = s.ai.shipStep();
     expect(out.length).toBe(1);
     expect(out[0]).toMatch(/:4 /);
     expect(s.ai.room().spacecraft).toBe(0);
     expect(s.ai.shipStep().length).toBe(0);
-    s.rs.ceiling = () => ({ fleets: 100, warships: 100, spacecraft: 1000, share: 1 });
+    s.rs.ceiling = () => ({ fleets: 100, warships: 100, spacecraft: 1000, share: 1, anyKind: false });
     for (const x of s.eco.of('helian')) x.production = [];
     const more = s.ai.shipStep();
     for (const o of more) expect(o).toMatch(new RegExp(`:${A.economy.batch} `));
@@ -354,7 +355,7 @@ describe('the economic layer (spec: a build order, upkeep under income)', () => 
 
   it(`new ships go to the nearest fleet under ${A.economy.fleetShips} ships within ${A.economy.reinforceLy} ly of the yard`, () => {
     const s = setup('helian', 'medium');
-    s.rs.ceiling = () => ({ fleets: 100, warships: 1000, spacecraft: 1000, share: 1 });
+    s.rs.ceiling = () => ({ fleets: 100, warships: 1000, spacecraft: 1000, share: 1, anyKind: false });
     const yard = s.eco.of('helian')[0];
     const near = fleetAt(s, 'helian', { node: yard.node, sys: yard.sys }, { fighter: 5 });
     const full = fleetAt(s, 'helian', { node: yard.node, sys: yard.sys }, { fighter: A.economy.fleetShips });

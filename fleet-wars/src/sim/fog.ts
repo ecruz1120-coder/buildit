@@ -9,7 +9,10 @@ import { dist, type Vec3 } from './vec';
 
 export type FogState = 'unknown' | 'surveyed' | 'visible';
 export type SideFog = Map<string, FogState>;
-export type FogOfWar = Record<FactionId, SideFog>;
+export type FogOfWar = Record<FactionId, SideFog> & {
+  /** Homeworlds a side has located by intel (milestone 10): sensors may then see them. */
+  intel?: Record<FactionId, Set<string>>;
+};
 
 export interface SensorSource {
   pos: Vec3;
@@ -56,7 +59,7 @@ export function updateFog(fog: FogOfWar, map: GameMap, data: MapData, side: Fact
   const seen = (p: Vec3) => sources.some((s) => dist(s.pos, p) <= s.radius);
   const sideFog = fog[side];
   const visit = (id: string, p: Vec3) => {
-    if (sensorBlind(id, side, map)) return;
+    if (sensorBlind(id, side, map) && !fog.intel?.[side].has(id)) return;
     const prev = sideFog.get(id)!;
     if (seen(p)) sideFog.set(id, 'visible');
     else if (prev === 'visible') sideFog.set(id, 'surveyed');

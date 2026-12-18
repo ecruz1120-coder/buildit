@@ -379,8 +379,11 @@ export class Morale {
     return { worlds, fleets, battles, target: e.worldsWeight * worlds + e.fleetsWeight * fleets + e.battlesWeight * battles };
   }
 
+  /** The lowest empire morale may fall (milestone 10: 20% before Phase 3, when neither side can reach the other's home). */
+  floor: (side: FactionId) => number = () => 0;
+
   shock(side: FactionId, amount: number, text: string, place?: Place): void {
-    this.empire[side] = clamp(this.empire[side] + amount);
+    this.empire[side] = Math.max(this.floor(side), clamp(this.empire[side] + amount));
     this.log(side, `${text} Empire morale ${amount >= 0 ? '+' : ''}${Math.round(amount * 100)} → ${Math.round(this.empire[side] * 100)}%.`, place, amount <= this.data.shocks.majorLost);
   }
 
@@ -471,6 +474,7 @@ export class Morale {
       const b = this.breakdown(side);
       this.empire[side] = clamp(emp + (b.target - emp) * Math.min(1, e.driftPerYear * years));
       if (this.economy.stocks[side].capital <= 0) this.empire[side] = clamp(this.empire[side] - e.brokeCapitalPerYear * years);
+      this.empire[side] = Math.max(this.floor(side), this.empire[side]);
       if (this.empire[side] <= 0 && !this.collapsed[side]) {
         this.collapsed[side] = true;
         this.log(side, `Empire morale has collapsed: no one supports the war. The war is lost.`, undefined, true);

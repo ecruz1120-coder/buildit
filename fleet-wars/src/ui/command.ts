@@ -717,6 +717,8 @@ export class EventLog {
   private shown = '';
   /** Automated fleets' reports (milestone 8). */
   autonomy: { events: { hours: number; side: FactionId; fleet: number; text: string; place?: Place; battle?: number }[] } | null = null;
+  /** Campaign reports: acts, objectives, anchor battles, contact and the war's end (milestone 10). */
+  campaign: { events: { hours: number; side: FactionId; text: string; place?: Place; alert?: boolean; battle?: number }[] } | null = null;
   /** Cloak and interdiction reports (milestone 9). */
   covert: { events: { hours: number; side: FactionId; text: string; place?: Place }[] } | null = null;
   /** Morale and commander reports (milestone 7). */
@@ -753,7 +755,8 @@ export class EventLog {
     const mo = (this.morale?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place, alert: e.alert }));
     const au = (this.autonomy?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: e.fleet, text: e.text, place: e.place, battle: e.battle }));
     const cv = (this.covert?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
-    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr, ...rs, ...mo, ...au, ...cv].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
+    const cp = (this.campaign?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place, alert: e.alert, battle: e.battle }));
+    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr, ...rs, ...mo, ...au, ...cv, ...cp].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
     const tail = mine.slice(-6);
     const key = tail.map((e) => `${e.hours}|${e.text}|${e.battle !== undefined && !!this.forces.battle(e.battle)}`).join('#');
     if (key === this.shown) return;
