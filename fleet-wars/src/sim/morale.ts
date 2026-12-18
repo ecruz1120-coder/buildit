@@ -96,6 +96,22 @@ export class Morale {
       }
     };
     forces.onAddUnits = (fleet, _type, n) => this.crewJoin(fleet, n);
+    // Fleets that join pool their crews and morale; the receiving fleet's commander keeps command (milestone 8).
+    forces.onMerge = (into, from) => {
+      const a = this.state(into), b = this.state(from);
+      const na = forces.size(into), nb = forces.size(from);
+      const w = na + nb || 1;
+      a.morale = (a.morale * na + b.morale * nb) / w;
+      a.grade = (a.grade * na + b.grade * nb) / w;
+      a.away = Math.max(a.away, b.away);
+      if (!a.commander) a.commander = b.commander;
+      this.fleets.delete(from.id);
+    };
+    // A detached group keeps its crews and morale and gets a commander of its own.
+    forces.onDetach = (from, to) => {
+      const a = this.state(from);
+      this.fleets.set(to.id, { morale: a.morale, grade: a.grade, commander: this.newCommander(to.side), away: a.away });
+    };
     forces.squadEdge = (fleet, type) => this.edge(fleet, type);
     forces.commsSources = (side) => this.relays(side);
     forces.commsUnlimited = (side) => !!research && data.signature.unlimitedTech.some((id) => research.sides[side].done.has(id));

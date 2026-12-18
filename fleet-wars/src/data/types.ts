@@ -575,3 +575,52 @@ export interface MoraleData {
   };
   signature: { outOfCommsAttack: number; outOfCommsDefense: number; relayBuilding: string; quantumNode: string; quantumNodeLy: number; unlimitedTech: string[]; linkAttack: number; linkSpeed: number };
 }
+
+// ───────────────────────────── milestone 8: doctrines and automation ─────────────────────────────
+
+export type FormationKind = 'line' | 'wedge' | 'screen' | 'sphere';
+export type DoctrineId = 'aggressive' | 'defensive' | 'raiding' | 'siege' | 'screening';
+export type RoleId = 'advance' | 'defend' | 'flank' | 'hold';
+export type StandingOrder = 'screen' | 'advance' | 'defend' | 'suppress' | 'jam' | 'flank' | 'escort' | 'hold' | 'regroup';
+export type PlayCondition = 'outnumbered' | 'outnumbering' | 'attacking' | 'defending' | 'station' | 'choke' | 'always';
+export type GoalKind = 'take' | 'hold' | 'patrol' | 'raid';
+
+export interface DoctrineDef {
+  label: string;
+  stance: Stance;
+  retreatLoss: number;
+  retreatOdds: number;
+  targets: Record<string, number>;
+  moveOrder: 'move' | 'attackMove';
+  raidReturnHours?: number;
+  tip: string;
+}
+
+export interface FitDef {
+  id: string;
+  label: string;
+  attack: number;
+  defense: number;
+  speed: number;
+  range: number;
+}
+
+export interface DoctrineData {
+  space: { kmPerBU: number; legMinKm: number; legMaxKm: number; maxLegs: number; maxPlays: number; maxGroups: number };
+  formations: { list: FormationKind[]; default: FormationKind; spacingBU: number; rankGapBU: number; screenAheadBU: number; sphereRadiusBU: number };
+  doctrines: { list: DoctrineId[]; default: DoctrineId } & Record<DoctrineId, DoctrineDef>;
+  roles: { list: RoleId[]; default: RoleId };
+  standing: {
+    list: StandingOrder[];
+    screenBU: number;
+    escortBU: number;
+    flankBU: number;
+    jamBU: number;
+    jamLockMult: number;
+    screenCraftWeight: number;
+    suppressWeight: number;
+  };
+  playbook: { conditions: PlayCondition[]; outnumberedRatio: number };
+  fits: { list: FitDef[]; default: string };
+  auto: { reviewHours: number; reinforceBelow: number; reinforceEveryHours: number; requestEveryHours: number; goalKinds: GoalKind[]; maxGoals: number };
+}

@@ -1,0 +1,72 @@
+{
+ "_doc": "Fleet doctrines and automation (spec: Fleet doctrines and automation; Core loop and controls). Fixed by the spec: each fleet carries ship designs, a composition, a formation, a doctrine and a strategy; the formations are line, wedge, screen and sphere; the doctrines are aggressive, defensive, raiding, siege and screening; the roles are advance, defend, flank and hold; the standing orders are screen, advance, defend, suppress, jam, flank, escort, hold and regroup; play legs are measured in kilometres; auto fleets run their plays and report wins, losses and requests for reinforcement. Every number here is proposed.",
+ "space": {
+  "_doc": "Proposed: one battle unit is 10,000 km, so a fighter's 4 BU reach is 40,000 km and a play leg of 100,000 km is 10 BU.",
+  "kmPerBU": 10000,
+  "legMinKm": 10000,
+  "legMaxKm": 500000,
+  "maxLegs": 8,
+  "maxPlays": 6,
+  "maxGroups": 12
+ },
+ "formations": {
+  "_doc": "Slots in battle units, x toward the enemy and y across. Proposed shapes: a line is one rank across the front, warships ahead of their strike craft; a wedge is a V with its point toward the enemy; a screen puts strike craft and escorts in a thin rank ahead of the warships; a sphere rings the heavy hulls with everything else. Formation shape sets where squads deploy and so which hidden group bonuses they earn; it carries no stat bonus of its own.",
+  "list": ["line", "wedge", "screen", "sphere"],
+  "default": "line",
+  "spacingBU": 2.5,
+  "rankGapBU": 3,
+  "screenAheadBU": 6,
+  "sphereRadiusBU": 5
+ },
+ "doctrines": {
+  "_doc": "Proposed. stance: the battle stance its squads take. retreatLoss: the share of the ships it had at the start of a battle whose loss sends an auto fleet out (evade). retreatOdds: it also leaves when the enemy's strength in the battle is this many times its own. targets: weights on what its squads choose to shoot (higher is preferred), by unit id or @warship, @spacecraft, @unarmed. moveOrder: how an auto fleet travels toward its goals. raidReturnHours: a raiding fleet goes home this long after reaching its target if no battle holds it.",
+  "list": ["aggressive", "defensive", "raiding", "siege", "screening"],
+  "default": "defensive",
+  "aggressive": { "label": "Aggressive", "stance": "aggressive", "retreatLoss": 0.75, "retreatOdds": 4, "targets": {}, "moveOrder": "attackMove", "tip": "Closes on the enemy and fights to the end" },
+  "defensive": { "label": "Defensive", "stance": "defensive", "retreatLoss": 0.6, "retreatOdds": 3, "targets": {}, "moveOrder": "move", "tip": "Holds its line and answers any fire" },
+  "raiding": { "label": "Raiding", "stance": "aggressive", "retreatLoss": 0.3, "retreatOdds": 1.5, "targets": { "@unarmed": 3, "carrier": 2, "bomber": 1.5, "recon": 3 }, "moveOrder": "attackMove", "raidReturnHours": 450, "tip": "Strikes soft targets and leaves before it is caught" },
+  "siege": { "label": "Siege", "stance": "aggressive", "retreatLoss": 0.7, "retreatOdds": 3, "targets": { "@warship": 1.5, "battleship": 2, "dreadnought": 2, "mothership": 2 }, "moveOrder": "attackMove", "tip": "Grinds down the heavy hulls holding a front" },
+  "screening": { "label": "Screening", "stance": "defensive", "retreatLoss": 0.5, "retreatOdds": 2, "targets": { "@spacecraft": 2, "bomber": 3 }, "moveOrder": "move", "tip": "Shields friendly fleets from strike craft and bombers" }
+ },
+ "roles": {
+  "_doc": "Spec: each group is told who advances, who defends, who flanks and who holds. A role is the group's default standing order.",
+  "list": ["advance", "defend", "flank", "hold"],
+  "default": "advance"
+ },
+ "standing": {
+  "_doc": "Proposed behaviour of each standing order. advance: close on the enemy. defend: hold near its slot and answer fire. hold: keep its slot, fire only at what comes in reach. screen: keep screenBU ahead of the fleet's main body toward the enemy, preferring strike craft. escort: keep within escortBU of the fleet's largest warship squad and fire at what threatens it. flank: swing flankBU out to the side of the enemy, then close. suppress: fire at the enemy's strongest armed squads first. jam: hold near its slot; enemy squads within jamBU take jamLockMult times as long to lock on. regroup: return to its slot.",
+  "list": ["screen", "advance", "defend", "suppress", "jam", "flank", "escort", "hold", "regroup"],
+  "screenBU": 8,
+  "escortBU": 3,
+  "flankBU": 14,
+  "jamBU": 10,
+  "jamLockMult": 2,
+  "screenCraftWeight": 2,
+  "suppressWeight": 1
+ },
+ "playbook": {
+  "_doc": "When an auto fleet runs a saved play (spec: when outnumbered, when attacking a station, when defending a choke point). Proposed conditions: outnumbered (enemy strength at least outnumberedRatio times its own), outnumbering (its own at least that times the enemy's), attacking (it arrived to fight), defending (the enemy came to it), station (an enemy settlement is in the system), choke (the battle is at a key front), always. The first entry whose condition holds runs when the fleet enters a battle. Strength is attack times health summed over the ships present.",
+  "conditions": ["outnumbered", "outnumbering", "attacking", "defending", "station", "choke", "always"],
+  "outnumberedRatio": 1.25
+ },
+ "fits": {
+  "_doc": "Ship designs (spec: which version and fit each hull uses). Proposed fits trade one battle stat for another by 10%: attack, defense (resistance), speed and range multipliers. Recon ships take no fit.",
+  "list": [
+   { "id": "standard", "label": "Standard", "attack": 1, "defense": 1, "speed": 1, "range": 1 },
+   { "id": "assault", "label": "Assault", "attack": 1.1, "defense": 1, "speed": 1, "range": 0.9 },
+   { "id": "armored", "label": "Armored", "attack": 1, "defense": 1.1, "speed": 0.9, "range": 1 },
+   { "id": "longRange", "label": "Long range", "attack": 0.9, "defense": 1, "speed": 1, "range": 1.1 },
+   { "id": "fast", "label": "Fast", "attack": 1, "defense": 0.9, "speed": 1.1, "range": 1 }
+  ],
+  "default": "standard"
+ },
+ "auto": {
+  "_doc": "Proposed. New fleets start on auto with no goals, which holds them where they are. A direct order from the player takes a fleet into manual command; handing it back resumes its goals. An auto fleet reviews its goals once a sol. It reinforces when it falls below reinforceBelow of its composition: the missing ships are ordered at the nearest own shipyard able to build them (paid as any order) and sail to join it; it asks again no sooner than reinforceEveryHours. When nothing can be ordered it posts a request for reinforcement instead, no more than once per requestEveryHours. Its design versions above what the empire fields are posted as upgrade requests on the same clock. A take goal is met when the front is claimed by its side; a hold goal keeps the fleet there; a patrol goal walks it between two fronts; a raid goal sends it to the front and home again.",
+  "reviewHours": 30,
+  "reinforceBelow": 0.75,
+  "reinforceEveryHours": 900,
+  "requestEveryHours": 4500,
+  "goalKinds": ["take", "hold", "patrol", "raid"],
+  "maxGoals": 5
+ }
+}

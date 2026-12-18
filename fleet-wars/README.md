@@ -4,7 +4,20 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 7 of 11 — morale and commanders
+## Status: milestone 8 of 11 — fleet designer and autonomy
+
+Milestone 8 gives every fleet its own standing orders, so whole theaters can run themselves. A fleet carries ship designs (version and fit per hull), a composition it reinforces toward, a formation, a doctrine and goals. The holographic fleet designer draws every ship individually: the commander drags stacks and groups into position, forms groups and gives them roles and standing orders, draws plays leg by leg in kilometres, and sets the playbook that says when each play runs. On auto a fleet takes, holds, patrols or raids its fronts, runs its plays, breaks off when its doctrine says, orders its own reinforcements and reports back; any direct order takes it under manual command until it is handed back. Milestones 1 to 7 are below it.
+
+| Built in milestone 8 | Where |
+| --- | --- |
+| Formations, doctrines, roles, standing orders, playbook conditions, fits, goal kinds and the automation clock | `data/doctrine.json`, `src/data/load.ts` (`checkDoctrineData`) |
+| The four formations as slots, drawn plays as legs of turns and kilometres, formation space to battle space | `src/sim/formations.ts` |
+| Squads deploying at their slots facing the enemy; the nine standing orders (screen, advance, defend, suppress, jam, flank, escort, hold, regroup); plays flown leg by leg with a regroup; doctrine target weights and fit range | `src/sim/battle.ts` |
+| Hand-made groups, joining and splitting fleets, reinforcement orders bound for a fleet | `src/sim/forces.ts`, `src/sim/economy.ts`, `src/sim/morale.ts` |
+| Fleet plans: auto and manual, doctrines, goals, retreat, playbooks, composition and reinforcement, designs and fits, fleet reports | `src/sim/autonomy.ts` |
+| The holographic fleet designer (formation and plays, doctrine and goals, composition and designs); auto and manual in the fleet panel; plays called with one order in the battle view | `src/ui/designerView.ts`, `src/ui/command.ts`, `src/ui/battleView.ts` |
+
+### Milestone 7 — morale and commanders
 
 Milestone 7 adds morale on three levels and the people who lead the fleets. Every world, station and fleet has its own morale; the empire's is built from them and the battle record, moves gradually, and jumps with shocks when strongholds and major worlds change hands. Every fleet has a named commander who is promoted, demoted, killed and replaced, and crews that grade up from green to elite. In battle a fleet's morale, crews and commander set its edge, with the Rajian command range and the Helian swarm link on top. Milestones 1 to 6 are below it.
 
@@ -136,6 +149,11 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Rebuild a lost fleet | Yards tab of the research command |
 | Appoint a new commander | **Appoint** in the fleet panel of a fleet whose commander died |
 | Empire morale and its make-up | Morale in the top bar (hover for worlds, fleets and battles) |
+| Fleet designer | <kbd>D</kbd> with one fleet selected, or **Designer** in the fleet panel; <kbd>D</kbd> or <kbd>Esc</kbd> closes it |
+| Place a stack or group | Drag it on the hologram (snaps to half a battle unit) |
+| Draw a play | **Draw a new play**, pick a group, click its legs on the hologram (right click undoes one), name it, **Save play** |
+| Auto or manual | **Take over** / **Hand back to auto** in the fleet panel, or Auto and Manual in the designer. Any move, attack, patrol, stop or hold order takes a fleet off auto |
+| Call a saved play in battle | The play buttons under the stances in the battle view |
 | In a system: select a body; orbit and zoom | Left click a body or a row of the list; drag, wheel |
 | Jump to the last battle alert or report | Space |
 | Fleet stance: aggressive, defensive, hold fire, evade | Command card stance buttons |
@@ -152,6 +170,12 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Controls | F1 |
 
 ## Tests
+
+Milestone 8:
+
+- `tests/formations.test.ts`: the four formations (a line of warships with strike craft one rank behind, a wedge with the heaviest hull at the point, a screen 6 BU ahead, a sphere of radius 5 BU); a hand-placed slot wins over the preset; formation space turned to face the enemy; 10,000 km to a battle unit; a play of forward, left, forward, about; drawn legs replaying to the same points; squads deploying at their slots; hold keeping its slot; jamming doubling lock time within 10 BU; a screen 8 BU ahead of the main body; a flank swinging 14 BU out; suppress choosing the strongest squad; an escort within 3 BU of its ward; a play flown leg by leg, then a regroup at the slot.
+- `tests/autonomy.test.ts`: new fleets on auto, defensive, in a line; the five doctrines and their stances; take over and hand back; doctrine target weights; fits at 10% (recon none) and versions capped at V5; forming, disbanding and detaching groups (crews and morale kept, a new commander); joining fleets (morale pooled by size, groups renumbered); at most six plays, legs between 10,000 and 500,000 km; the playbook's first matching play run at the start of a battle; outnumbered at 1.25 times; a play called by hand; breaking off by the doctrine's odds, but not in a battle fought by hand; the retreat thresholds; review once a sol; take, hold, patrol and raid goals (450 hours on target); a direct order stopping the goals; reinforcing below 75% of the composition at the nearest yard, the ships joining the fleet; requests at most once in 4,500 hours; design upgrade requests; victory reports.
+- `scripts/e2e.cjs` also opens the designer with D, sets a wedge, forms a group, draws and saves a two-leg play on the hologram, sets the aggressive doctrine and a goal, and checks that a direct order takes the fleet off auto.
 
 Milestone 7:
 
@@ -209,6 +233,24 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 8. **Calendar.** The two transition weeks fall at the end of the year (`transitionPosition`). The simulation steps in one-hour ticks.
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
+
+## Milestone 8 interpretations
+
+Every value is in `data/doctrine.json` and marked proposed there unless the spec fixes it.
+
+1. **Formations** are slots in battle units, x toward the enemy and y to the right. A line is one rank of warships with strike craft 3 BU behind; a wedge puts the heaviest hull at the point and the rest back in pairs; a screen puts strike craft and the lighter half of the warships 6 BU ahead; a sphere rings the heaviest third of the warships with everything else at 5 BU. A formation sets where squads deploy (and so which hidden group bonuses they earn); it carries no stat bonus of its own. Hand-placed positions override the preset per stack or group.
+2. **Facing.** Fleets holding a system face the way a newcomer comes in; the newcomer faces back at them.
+3. **Kilometres.** One battle unit is 10,000 km, so a fighter's reach is 40,000 km. Play legs run from 10,000 to 500,000 km, at most 8 legs a route, 6 plays a fleet, 12 groups a fleet.
+4. **Roles** (advance, defend, flank, hold) are a group's default standing order; a standing order overrides the role. Loose stacks follow the fleet's stance.
+5. **Standing orders.** Advance closes on the enemy. Defend holds near its slot and answers fire. Hold keeps its slot and fires only at what comes into reach. Screen keeps 8 BU ahead of the fleet's main body, intercepting what comes at it and preferring strike craft (×2). Escort keeps within 3 BU of the fleet's largest warship squad and fires at what threatens it. Flank swings 14 BU out to the side of the enemy (the side of its slot), then closes. Suppress fires at the enemy's strongest armed squads first. Jam holds its slot; enemy squads within 10 BU take twice as long to lock on. Regroup returns to its slot.
+6. **Doctrines.** Aggressive (aggressive stance, attack-moves, breaks off at 75% lost or 4:1 odds); defensive (defensive stance, moves, 60% or 3:1); raiding (aggressive, prefers unarmed ships ×3, recon ×3, carriers ×2, bombers ×1.5, 30% or 1.5:1, home after 450 hours); siege (aggressive, prefers warships ×1.5 and battleships, dreadnoughts and motherships ×2, 70% or 3:1); screening (defensive, prefers strike craft ×2 and bombers ×3, 50% or 2:1). Odds are attack × health of everything present. A fleet that breaks off takes the evade stance and leaves as the evade rules allow (a recalibrating Rajian drive still holds it).
+7. **Auto and manual.** New fleets start on auto with no goals, which holds them where they are. Any move, attack-move, patrol, fold, stop or hold order from the commander takes the fleet under manual command; stance changes do not. In a battle the commander fights by hand, the side's fleets run no plays and do not break off by themselves.
+8. **Goals,** reviewed once a sol, up to five, worked in turn: take (go there by the doctrine's order and fight what is known in the front until the front is claimed, then the next goal), hold (go there and meet what comes), patrol (walk between two fronts), raid (attack-move there, stay 450 hours, return to the nearest held world or station with a yard or depot, or the homeworld).
+9. **Playbook conditions:** outnumbered or outnumbering (1.25 times the strength), attacking (it arrived to fight), defending (the enemy came to it), station (an enemy settlement in the system), choke (a key front), always. The first that holds runs as the fleet enters a battle.
+10. **Composition and reinforcement.** Below 75% of its composition an auto fleet orders what is missing at the nearest own yard able to build each hull, paid as any order, no more often than once a cycle (900 hours). The ships gather as "<fleet> Reinforcements", sail to the fleet and join it. When nothing can be built or paid for it posts a request, at most once in 4,500 hours (five cycles).
+11. **Designs.** Fit is proposed as a 10% trade between two battle stats: assault (+attack, −range), armored (+defense, −speed), long range (+range, −attack), fast (+speed, −defense). Recon ships take no fit. Versions are retrofitted empire-wide (milestone 6), so a fleet's design version is a target: one above what the empire fields is posted as an upgrade request; the project itself is run from R&D.
+12. **Joining and splitting.** Two idle fleets in one system can join: crews and morale pool by size, the receiving commander keeps command, groups are renumbered, and the later drive readiness holds. A group can leave as a fleet of its own, keeping its crews and morale under a new Lieutenant Commander.
+13. **Reports.** Auto fleets report victories, defeats and stalemates with their losses, the plays they run, breaking off, reinforcements ordered and joined, and requests for reinforcement and upgrades.
 
 ## Milestone 7 interpretations
 
@@ -358,6 +400,8 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 - **Ground war scale.** Militia at 0.1% makes a 100-million colony a 100,000-strong garrison, against 1,800 troops a dropship. Taking settled worlds is therefore a late, large-fleet affair, while nests (1,000 to 8,000 creatures) are within reach early. Confirm that is the intended balance.
 - **The economy's scale.** The starting stocks, taxes and building outputs are first guesses: a homeworld earns about 260 billion UC a year, enough for some 800 fighters or 17 corvettes. These are the first numbers to tune in play.
 - **Pausing for battles.** Should the world pause when your forces enter a battle (built that way now), only slow down, or carry on unless you take command?
+- **Fleets on auto by default.** New fleets start on auto with no goals, which leaves them where they are, but on auto they also break off by their doctrine. Should new fleets start under manual command instead?
+- **Ship fits.** The spec names a fit per hull without saying what it changes. Built as 10% trades between attack, defense, speed and range. Confirm or replace with named fittings.
 - **Morale scale.** World morale tops out at 70% from contribution alone and fleets rest at 80%, which keeps the empire in the spec's usual 60–70%. Only victories lift above that. Confirm.
 
 - **Inside a system.** Built with proposed values: flights at 0.05 AU an hour that cost no energy, and planets by star class (0–3 for O, 3–10 for F and G). Rajian flights inside a system recalibrate in cycles; how many is open (proposed: 1, as inside a front).

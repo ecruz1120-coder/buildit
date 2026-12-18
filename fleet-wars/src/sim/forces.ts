@@ -11,7 +11,7 @@
  * point within jump range, and the drive then recalibrates; inside a cluster they make short
  * jumps with a short recalibration. Strike craft without a carrier hop one front per order.
  */
-import type { BalanceData, CombatData, FactionId, MapData, Stance, StatKey, UnitDef, UnitsData } from '../data/types';
+import type { BalanceData, CombatData, DoctrineData, FactionId, MapData, Stance, StandingOrder, StatKey, UnitDef, UnitsData } from '../data/types';
 import { Battle, type BattleHost } from './battle';
 import type { GameMap, StarSystem } from './mapTypes';
 import type { FogOfWar, SensorSource } from './fog';
@@ -125,6 +125,17 @@ export class Forces implements BattleHost {
   commsUnlimited: (side: FactionId) => boolean = () => false;
   onAddUnits: (fleet: Fleet, type: number, n: number) => void = () => {};
   onLoss: (side: FactionId, fleetId: number, type: number, version: number) => void = () => {};
+  /** Doctrines install these (milestone 8): formation slots and standing orders as a fleet deploys, target weights, fit reach, plays and retreats. */
+  formation: (fleet: Fleet, squads: { type: number; group: number; units: number[] }[]) => { slots: Vec3[]; standing: (StandingOrder | null)[] } | null = () => null;
+  targetWeight: (fleet: number, type: number) => number = () => 1;
+  squadRange: (fleet: number, type: number) => number = () => 1;
+  standingCfg: DoctrineData['standing'] | null = null;
+  afterStep: (b: Battle) => void = () => {};
+  onBattleJoin: (b: Battle, fleet: Fleet, arriving: boolean) => void = () => {};
+  /** Two fleets become one: `from`'s ships now sail with `into`. */
+  onMerge: (into: Fleet, from: Fleet) => void = () => {};
+  /** A group has left `from` to form `to`. */
+  onDetach: (from: Fleet, to: Fleet) => void = () => {};
   /** Energy spent on movement, per side; the economy draws it from the energy stock. */
   readonly energySpent: Record<FactionId, number> = { rajian: 0, helian: 0 };
   /** Systems each side has explored (visited, or surveyed by a recon ship's arrival). */
@@ -992,7 +1003,9 @@ export class Forces implements BattleHost {
     const b = new Battle(this.nextBattle++, this, here.node, here.sys, fleet.time);
     this.battles.push(b);
     // Those already here hold the centre; the newcomer deploys along its approach.
-    for (const e of enemies) this.joinBattle(b, e, false);
+    // Those holding the system face the way the newcomer comes in.
+    const face = scale(fleet.heading, -1);
+    for (const e of enemies) this.joinBattle(b, e, false, face);
     for (const f of this.fleets)
       if (f !== fleet && f.side === fleet.side && !f.transit && f.battle === null && f.at.node === here.node && f.at.sys === here.sys && this.size(f) > 0) this.joinBattle(b, f, false);
     this.joinBattle(b, fleet, true);
@@ -1001,10 +1014,12 @@ export class Forces implements BattleHost {
     return true;
   }
 
-  private joinBattle(b: Battle, fleet: Fleet, arriving: boolean): void {
+  private joinBattle(b: Battle, fleet: Fleet, arriving: boolean, face: Vec3 | null = null): void {
     fleet.battle = b.id;
     const from = arriving ? scale(fleet.heading, -1) : null;
-    b.join({ id: fleet.id, side: fleet.side, stance: fleet.stance, attacking: arriving }, this.squadsFor(fleet), from, !this.isUncarried(fleet));
+    const squads = this.squadsFor(fleet);
+    b.join({ id: fleet.id, side: fleet.side, stance: fleet.stance, attacking: arriving }, squads, from, !this.isUncarried(fleet), this.formation(fleet, squads), face);
+    this.onBattleJoin(b, fleet, arriving);
   }
 
   /** Spec: Rajians cannot retreat while recalibrating. */
@@ -1018,6 +1033,94 @@ export class Forces implements BattleHost {
     if (b) b.withdraw(fleet.id);
     fleet.battle = null;
     this.log(fleet, this.now, text);
+  }
+
+  // ───────────────────────────── groups and fleets (milestone 8) ─────────────────────────────
+
+  /** Loose ships of a type not yet in a hand-made group. */
+  looseOf(fleet: Fleet, type: number): number {
+    let n = fleet.counts[type];
+    for (const g of fleet.groups.values()) n -= g.get(type) ?? 0;
+    return n;
+  }
+
+  /** Form a hand-made group from loose ships of one type, or add them to an existing group. Returns the group id. */
+  formGroup(fleet: Fleet, type: number, n: number, into = 0): number {
+    const take = Math.min(n, this.looseOf(fleet, type));
+    if (take <= 0) return 0;
+    const id = into || Math.max(0, ...fleet.groups.keys()) + 1;
+    const st = this.stores[fleet.side];
+    let left = take;
+    for (const i of st.unitsOf(fleet.id)) {
+      if (!left) break;
+      if (st.type[i] !== type || st.group[i] !== 0) continue;
+      st.group[i] = id;
+      left--;
+    }
+    const g = fleet.groups.get(id) ?? new Map<number, number>();
+    g.set(type, (g.get(type) ?? 0) + take);
+    fleet.groups.set(id, g);
+    return id;
+  }
+
+  /** A group's ships go back to the loose stacks. */
+  disbandGroup(fleet: Fleet, id: number): void {
+    const st = this.stores[fleet.side];
+    for (const i of st.unitsOf(fleet.id)) if (st.group[i] === id) st.group[i] = 0;
+    fleet.groups.delete(id);
+  }
+
+  /** Can these two fleets join? Same side and place, both idle. */
+  mergeBlock(into: Fleet, from: Fleet): string | null {
+    if (into === from) return 'The same fleet.';
+    if (into.side !== from.side) return 'Not your fleet.';
+    if (into.transit || from.transit || into.battle !== null || from.battle !== null) return 'Both fleets must be idle, out of battle.';
+    if (into.at.node !== from.at.node || into.at.sys !== from.at.sys) return 'Both fleets must be in the same system.';
+    return null;
+  }
+
+  /** `from` joins `into`: its ships, groups (renumbered) and the later drive readiness of the two. */
+  merge(into: Fleet, from: Fleet): OrderResult {
+    const block = this.mergeBlock(into, from);
+    if (block) return { ok: false, reason: block };
+    const st = this.stores[from.side];
+    const base = Math.max(0, ...into.groups.keys());
+    const remap = new Map<number, number>();
+    [...from.groups.keys()].sort((a, b) => a - b).forEach((g, k) => remap.set(g, base + k + 1));
+    this.onMerge(into, from);
+    for (const i of st.unitsOf(from.id)) {
+      st.fleet[i] = into.id;
+      if (st.group[i]) st.group[i] = remap.get(st.group[i]) ?? 0;
+    }
+    for (const [g, units] of from.groups) into.groups.set(remap.get(g)!, units);
+    from.counts.forEach((n, t) => (into.counts[t] += n));
+    into.driveReadyAt = Math.max(into.driveReadyAt, from.driveReadyAt);
+    into.jumpUsed = Math.max(into.jumpUsed, from.jumpUsed);
+    this.fleets.splice(this.fleets.indexOf(from), 1);
+    return { ok: true };
+  }
+
+  /** A hand-made group leaves to form a fleet of its own at the same place. */
+  detach(fleet: Fleet, group: number, name: string): Fleet | null {
+    const g = fleet.groups.get(group);
+    if (!g || fleet.transit || fleet.battle !== null) return null;
+    const st = this.stores[fleet.side];
+    const nf = this.createFleet(fleet.side, name, fleet.at);
+    nf.driveReadyAt = fleet.driveReadyAt;
+    nf.jumpUsed = fleet.jumpUsed;
+    nf.stance = fleet.stance;
+    for (const i of st.unitsOf(fleet.id)) {
+      if (st.group[i] !== group) continue;
+      st.fleet[i] = nf.id;
+      st.group[i] = 0;
+    }
+    for (const [t, n] of g) {
+      fleet.counts[t] -= n;
+      nf.counts[t] += n;
+    }
+    fleet.groups.delete(group);
+    this.onDetach(fleet, nf);
+    return nf;
   }
 
   setStance(fleet: Fleet, stance: Stance): void {

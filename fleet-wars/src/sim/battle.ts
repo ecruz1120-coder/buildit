@@ -10,8 +10,9 @@
  * step, the drone split into five, the stealth fighter seen at half distance, the bomber's kill
  * boost and the hidden bonuses between 5% and 25%. The rest comes from data/combat.json.
  */
-import type { CombatData, FactionId, Stance, StatKey, UnitDef } from '../data/types';
+import type { CombatData, DoctrineData, FactionId, Stance, StandingOrder, StatKey, UnitDef } from '../data/types';
 import { add, dist, norm, scale, sub, type Vec3 } from './vec';
+import { playPoints, toBattle, type PlayLeg } from './formations';
 
 /** What the battle needs from the forces it is fought with. */
 export interface BattleHost {
@@ -35,6 +36,14 @@ export interface BattleHost {
   squadEdge?(fleet: number, type: number): { attack: number; defense: number; speed: number };
   /** Is everything in this system seen at full distance (Sirensight Wrems; milestone 5)? */
   revealAll?(node: string, sys: number): boolean;
+  /** Doctrine target weights: how much a fleet prefers to shoot this type (milestone 8). */
+  targetWeight?(fleet: number, type: number): number;
+  /** A fleet's fit for this hull stretches or shortens its reach (milestone 8). */
+  squadRange?(fleet: number, type: number): number;
+  /** Standing-order distances (milestone 8); without them squads ignore standing orders. */
+  readonly standingCfg?: DoctrineData['standing'] | null;
+  /** Called after every battle step: auto fleets retreat and plays move on (milestone 8). */
+  afterStep?(b: Battle): void;
 }
 
 export interface SquadOrder {
@@ -73,6 +82,15 @@ export interface Squad {
   left: boolean;
   /** Battle hour this squad last fired: defensive enemies answer it wherever it fires from. */
   firedAt: number;
+  /** The group's standing order (milestone 8), or null to follow the stance. */
+  standing: StandingOrder | null;
+  /** Waypoints of a play still to fly. */
+  path: Vec3[];
+  /** Back to its slot when the play ends. */
+  regroupAfter: boolean;
+  /** Flank: has it swung out yet, and to which side (+1 right, -1 left)? */
+  flanked: boolean;
+  flankSign: number;
 }
 
 export interface BattleFleet {
@@ -83,6 +101,10 @@ export interface BattleFleet {
   left: boolean;
   /** Arrived to fight: with no target in sight its squads close on the enemy. */
   attacking: boolean;
+  /** The way its formation faces: toward the enemy as it deployed. */
+  facing: Vec3;
+  /** The play it is running, if any (milestone 8). */
+  play: string | null;
 }
 
 export type BattleOutcome = { winner: FactionId | null; reason: 'destroyed' | 'withdrew' | 'stalemate' };
@@ -99,6 +121,8 @@ export class Battle {
   lastDamageAt = 0;
   outcome: BattleOutcome | null = null;
   manual = false;
+  /** The side the commander fights by hand, when manual. */
+  manualSide: FactionId | null = null;
   /** Damage dealt per side, for reports. */
   readonly damageDealt: Record<string, number> = { rajian: 0, helian: 0 };
   readonly losses: Record<string, number> = { rajian: 0, helian: 0 };
@@ -132,6 +156,10 @@ export class Battle {
     squads: { type: number; group: number; units: number[] }[],
     from: Vec3 | null,
     carried: boolean,
+    /** Formation slots (x toward the enemy, y right) and standing orders per squad (milestone 8). */
+    plan: { slots: Vec3[]; standing: (StandingOrder | null)[] } | null = null,
+    /** Which way a fleet already here faces: toward where the newcomer comes from. */
+    face: Vec3 | null = null,
   ): void {
     const sideHere = [...this.fleets.values()].some((f) => f.side === fleet.side && !f.left);
     const enemyHere = [...this.fleets.values()].some((f) => f.side !== fleet.side && !f.left);
@@ -144,7 +172,10 @@ export class Battle {
       const enemy = this.centroid(this.otherSide(fleet.side));
       anchor = enemy ? sub([0, 0, 0], scale(norm(enemy[0] === 0 && enemy[1] === 0 ? [1, 0, 0] : enemy), s.deployBU / 2)) : [0, 0, 0];
     }
-    this.fleets.set(fleet.id, { id: fleet.id, side: fleet.side, stance: fleet.stance, joined: this.time, left: false, attacking: !!fleet.attacking });
+    const enemyC = this.centroid(this.otherSide(fleet.side));
+    let facing: Vec3 = face ? norm(face) : from ? scale(norm(from), -1) : enemyC ? norm(sub(enemyC, anchor)) : [1, 0, 0];
+    if (!Number.isFinite(facing[0]) || Math.hypot(facing[0], facing[1]) < 1e-9) facing = [1, 0, 0];
+    this.fleets.set(fleet.id, { id: fleet.id, side: fleet.side, stance: fleet.stance, joined: this.time, left: false, attacking: !!fleet.attacking, facing, play: null });
     const carriers = squads.filter((q) => this.host.def(q.type).carries.length > 0);
     let wave = 0;
     squads.forEach((q, k) => {
@@ -152,7 +183,8 @@ export class Battle {
       const off: Vec3 = [((k % ring) - ring / 2) * s.spreadBU, (Math.floor(k / ring) - ring / 2) * s.spreadBU, ((k * 7) % 3) - 1];
       const d = this.host.def(q.type);
       const docked = carried && d.carriable && carriers.length > 0;
-      const pos = add(anchor, off);
+      const slot = plan?.slots[k];
+      const pos = slot ? toBattle(anchor, facing, slot) : add(anchor, off);
       this.squads.push({
         id: this.nextSquad++,
         side: fleet.side,
@@ -178,6 +210,11 @@ export class Battle {
         moving: [0, 0, 0],
         left: false,
         firedAt: -Infinity,
+        standing: d.id === 'recon' ? null : plan?.standing[k] ?? null,
+        path: [],
+        regroupAfter: false,
+        flanked: false,
+        flankSign: slot && slot[1] < 0 ? -1 : 1,
       });
     });
   }
@@ -199,6 +236,7 @@ export class Battle {
       const q = this.squad(id);
       if (!q || !this.alive(q)) continue;
       q.order = order ? { ...order, point: order.point ? (order.point.slice() as Vec3) : undefined } : null;
+      q.path = [];
       if (order?.kind === 'attack' && order.target !== undefined) this.retarget(q, order.target);
     }
   }
@@ -265,7 +303,7 @@ export class Battle {
   squadStat(q: Squad, stat: StatKey): number {
     let v = Infinity;
     for (const i of q.units) v = Math.min(v, this.host.record(q.side, i).version);
-    const base = this.host.stat(q.type, Number.isFinite(v) ? v : 1, stat);
+    const base = this.host.stat(q.type, Number.isFinite(v) ? v : 1, stat) * (stat === 'range' ? this.host.squadRange?.(q.fleet, q.type) ?? 1 : 1);
     if (stat === 'range' && (q.bonusKind === 'range')) return base * (1 + q.bonus);
     return base;
   }
@@ -346,6 +384,7 @@ export class Battle {
     this.time += dt;
     this.evaders();
     this.checkEnd();
+    this.host.afterStep?.(this);
   }
 
   private launch(): void {
@@ -393,13 +432,26 @@ export class Battle {
     if (cur && this.present(cur) && this.detected(q.side, cur)) return;
     const me = this.host.def(q.type);
     const leashed = this.leashed(q);
+    const cfg = this.host.standingCfg;
+    const ord = cfg ? q.standing : null;
+    const ward = ord === 'escort' ? this.ward(q) : null;
+    let strongest = 0;
+    if (ord === 'suppress') for (const o of this.squads) if (o.side === enemy && this.present(o)) strongest = Math.max(strongest, this.punch(o));
     let best: Squad | null = null, bestScore = Infinity;
     for (const o of this.squads) {
       if (o.side !== enemy || !this.present(o) || !this.detected(q.side, o)) continue;
-      const d = dist(q.pos, o.pos);
+      // An escort watches its ward: distance is measured from the ship it guards.
+      const d = dist(ward ? ward.pos : q.pos, o.pos);
       if (leashed && !this.firing(o) && dist(o.pos, q.anchor) > this.c.stances.defensiveLeashBU + this.rangeBU(q)) continue;
-      // Prefer what this hull counters; then what is in reach; then the nearest.
-      const score = d / (this.counterMult(me, this.host.def(o.type)) * (this.armed(o) ? 1 : 0.5));
+      if (ord === 'hold' && dist(q.pos, o.pos) > this.rangeBU(q)) continue;
+      if (ward && d > cfg!.escortBU + this.rangeBU(q) * 2) continue;
+      const them = this.host.def(o.type);
+      // Prefer what this hull counters; then what is in reach; then the nearest. Doctrine and
+      // standing orders weigh in on top.
+      let w = this.counterMult(me, them) * (this.armed(o) ? 1 : 0.5) * (this.host.targetWeight?.(q.fleet, o.type) ?? 1);
+      if (ord === 'screen' && them.category === 'spacecraft') w *= cfg!.screenCraftWeight;
+      if (ord === 'suppress' && strongest > 0) w *= 1 + (cfg!.suppressWeight * this.punch(o)) / strongest;
+      const score = d / w;
       if (score < bestScore) (bestScore = score), (best = o);
     }
     this.retarget(q, best ? best.id : null);
@@ -410,15 +462,120 @@ export class Battle {
     return this.time - q.firedAt <= this.c.cadence.volleyHours * 2;
   }
 
-  /** Defensive squads keep near their anchor, unless their fleet came here to attack. */
+  /** Defensive squads keep near their anchor, unless their fleet came here to attack. Defend and jam orders always do. */
   private leashed(q: Squad): boolean {
+    const ord = this.host.standingCfg ? q.standing : null;
+    if (ord === 'defend' || ord === 'jam') return true;
+    if (ord === 'advance' || ord === 'flank' || ord === 'suppress') return false;
     return q.stance === 'defensive' && !this.fleets.get(q.fleet)?.attacking;
+  }
+
+  /** Total attack of a squad's ships: what a suppressing group goes for first. */
+  punch(q: Squad): number {
+    let a = 0;
+    for (const i of q.units) a += this.unitStat(q.side, i, 'attack');
+    return a;
+  }
+
+  /** The ship an escort guards: its fleet's largest warship squad that is not itself escorting. */
+  ward(q: Squad): Squad | null {
+    let best: Squad | null = null;
+    for (const o of this.squads)
+      if (o.fleet === q.fleet && o !== q && this.present(o) && o.standing !== 'escort' && this.host.def(o.type).category === 'warship' && (!best || o.units.length * this.host.def(o.type).costUC[0] > best.units.length * this.host.def(best.type).costUC[0])) best = o;
+    return best;
+  }
+
+  /** Is an enemy jamming squad close enough to slow this squad's lock? */
+  jammed(q: Squad): boolean {
+    const cfg = this.host.standingCfg;
+    if (!cfg) return false;
+    return this.squads.some((o) => o.side !== q.side && o.standing === 'jam' && this.present(o) && dist(o.pos, q.pos) <= cfg.jamBU);
   }
 
   private retarget(q: Squad, id: number | null): void {
     if (q.target === id) return;
     q.target = id;
-    if (id !== null) q.lockUntil = this.time + (this.host.def(q.type).id === STEALTH ? this.c.craft.stealthLockHours : this.c.cadence.lockHours);
+    if (id !== null) q.lockUntil = this.time + (this.host.def(q.type).id === STEALTH ? this.c.craft.stealthLockHours : this.c.cadence.lockHours) * (this.jammed(q) ? this.host.standingCfg!.jamLockMult : 1);
+  }
+
+  /** Where a squad's standing order wants it when nothing else does, or undefined to follow its stance. */
+  private standingGoal(q: Squad): Vec3 | null | undefined {
+    const cfg = this.host.standingCfg;
+    const ord = cfg ? q.standing : null;
+    if (!ord) return undefined;
+    const enemy = this.centroid(this.otherSide(q.side));
+    const home = (): Vec3 | null => (dist(q.pos, q.anchor) > 0.5 ? q.anchor : null);
+    switch (ord) {
+      case 'hold':
+      case 'regroup':
+        return home();
+      case 'screen': {
+        if (!enemy) return home();
+        const body = this.squads.filter((o) => o.fleet === q.fleet && o.standing !== 'screen' && this.present(o));
+        const c = body.length ? scale(body.reduce((a, o) => add(a, o.pos), [0, 0, 0] as Vec3), 1 / body.length) : q.anchor;
+        const t = q.target !== null ? this.squad(q.target) : undefined;
+        const spot = add(c, scale(norm(sub(enemy, c)), cfg!.screenBU));
+        // Intercept what comes at the screen; otherwise keep station ahead of the fleet.
+        if (t && dist(t.pos, spot) <= cfg!.screenBU) return undefined;
+        return dist(q.pos, spot) > 0.5 ? spot : null;
+      }
+      case 'escort': {
+        const w = this.ward(q);
+        if (!w) return undefined;
+        const t = q.target !== null ? this.squad(q.target) : undefined;
+        if (t && dist(t.pos, w.pos) <= cfg!.escortBU + this.rangeBU(q)) return undefined;
+        return dist(q.pos, w.pos) > cfg!.escortBU ? w.pos : null;
+      }
+      case 'flank': {
+        if (q.flanked || !enemy) return undefined;
+        const mine = this.centroid(q.side) ?? q.pos;
+        const ax = norm(sub(enemy, mine));
+        const right: Vec3 = [ax[1], -ax[0], 0];
+        const spot = add(enemy, scale(right, q.flankSign * cfg!.flankBU));
+        if (dist(q.pos, spot) < 2) {
+          q.flanked = true;
+          return undefined;
+        }
+        return spot;
+      }
+      default:
+        return undefined;
+    }
+  }
+
+  /**
+   * Run a drawn play for some of a fleet's squads (milestone 8): each flies its legs in order from
+   * where it is, turned to the fleet's facing, then regroups at its slot if the play says so.
+   */
+  runPlay(fleetId: number, name: string, routes: { squads: number[]; legs: PlayLeg[]; regroup: boolean }[], kmPerBU: number): number {
+    const f = this.fleets.get(fleetId);
+    if (!f || f.left) return 0;
+    let n = 0;
+    const enemy = this.centroid(this.otherSide(f.side));
+    for (const r of routes) {
+      for (const id of r.squads) {
+        const q = this.squad(id);
+        if (!q || q.fleet !== fleetId || !this.alive(q) || !r.legs.length) continue;
+        // Face the enemy as it stands now, or the way the fleet deployed.
+        const facing = enemy ? norm(sub(enemy, this.centroid(f.side) ?? q.pos)) : f.facing;
+        q.path = playPoints(q.pos, Number.isFinite(facing[0]) ? facing : f.facing, r.legs, kmPerBU);
+        q.order = null;
+        q.regroupAfter = r.regroup;
+        n++;
+      }
+    }
+    if (n) f.play = name;
+    return n;
+  }
+
+  /** Attack × health of everything a side (or one fleet) has present: the odds auto fleets weigh. */
+  strength(side: FactionId, fleetId?: number): number {
+    let s = 0;
+    for (const q of this.squads) {
+      if (q.side !== side || !this.alive(q) || (fleetId !== undefined && q.fleet !== fleetId)) continue;
+      for (const i of q.units) s += this.unitStat(q.side, i, 'attack') * this.host.record(q.side, i).health;
+    }
+    return s;
   }
 
   private move(q: Squad, dt: number): void {
@@ -432,9 +589,20 @@ export class Battle {
       }
       return best;
     };
+    if (!q.order && q.path.length) q.order = { kind: 'move', point: q.path.shift()! };
+    else if (!q.order && q.regroupAfter) {
+      q.regroupAfter = false;
+      q.order = { kind: 'move', point: q.anchor.slice() as Vec3 };
+    }
+    const stand = q.order ? undefined : q.stance === 'holdFire' ? undefined : this.standingGoal(q);
+    const ord = this.host.standingCfg ? q.standing : null;
+    const charging = ord === 'advance' || ord === 'suppress' || (ord === 'flank' && q.flanked);
+    const stays = ord === 'defend' || ord === 'jam';
     if (q.order?.kind === 'move' && q.order.point) {
       goal = q.order.point;
       if (dist(q.pos, goal) < 0.5) q.order = null;
+    } else if (stand !== undefined) {
+      goal = stand;
     } else if (q.stance === 'holdFire') {
       goal = null;
     } else if (q.stance === 'evade' || !this.armed(q)) {
@@ -450,11 +618,11 @@ export class Battle {
       if (goal && this.leashed(q) && !this.firing(this.squad(q.target)!) && dist(goal, q.anchor) > this.c.stances.defensiveLeashBU) {
         goal = add(q.anchor, scale(norm(sub(goal, q.anchor)), this.c.stances.defensiveLeashBU));
       }
-    } else if (q.stance === 'aggressive' || this.fleets.get(q.fleet)?.attacking) {
+    } else if (charging || (!stays && (q.stance === 'aggressive' || this.fleets.get(q.fleet)?.attacking))) {
       // Attackers know the enemy is in the system: close on its main body until something is in sight.
       const c = this.centroid(this.otherSide(q.side));
       if (c && dist(c, q.pos) > 1) goal = c;
-    } else if (q.stance === 'defensive' && dist(q.pos, q.anchor) > 0.5) goal = q.anchor;
+    } else if ((q.stance === 'defensive' || stays) && dist(q.pos, q.anchor) > 0.5) goal = q.anchor;
     if (!goal) {
       q.moving = [0, 0, 0];
       return;

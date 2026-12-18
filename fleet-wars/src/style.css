@@ -458,3 +458,45 @@ button, input, select { font: inherit; color: inherit; }
 .fleet-panel { max-height: calc(50vh - 44px); overflow-y: auto; }
 .fleet-panel .command-box .grid3 .stat .v { font-size: 14px; }
 @media (max-width: 1400px) { .topbar .stocks { gap: 7px; } .topbar .stock { min-width: 44px; } .speeds { margin-right: 6px; } }
+
+/* ── milestone 8: fleet designer and autonomy ── */
+.btn.sm { padding: 2px 8px; font-size: 11px; }
+.fleet-panel .auto-box { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 2px; padding: 5px 8px; margin: 6px 0; background: rgba(110, 220, 255, 0.03); }
+.fleet-panel .auto-box .grow { flex: 1; }
+.tag.auto { color: #7ef0ff; border-color: #7ef0ff66; }
+.designer-view { position: absolute; top: 58px; left: 0; right: 0; bottom: 0; z-index: 27; background: rgba(2, 3, 10, 0.72); display: flex; align-items: stretch; justify-content: center; padding: 16px 20px; }
+.dv-frame { width: min(1560px, 100%); }
+.dv-head .title { font-size: 18px; letter-spacing: 0.04em; }
+.dv-mode { display: flex; gap: 6px; }
+.dv-split { display: grid; grid-template-columns: 1fr 380px; gap: 12px; height: 100%; min-height: 460px; }
+.dv-holo { position: relative; border: 1px solid rgba(110, 220, 255, 0.25); border-radius: 2px; background: radial-gradient(ellipse at 50% 60%, rgba(40, 120, 170, 0.22), rgba(2, 6, 16, 0.9) 70%); overflow: hidden; min-height: 440px; }
+.dv-holo::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(126, 240, 255, 0.03) 0 1px, transparent 1px 3px); }
+.dv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.dv-legend { position: absolute; left: 8px; bottom: 6px; font-size: 10.5px; color: rgba(160, 220, 255, 0.7); pointer-events: none; }
+.dv-side { overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 6px; }
+.dv-side h4, .dv-cols h4 { margin: 8px 0 2px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+.dv-side .row, .dv-cols .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.dv-side select, .dv-side input, .dv-cols select, .dv-cols input { background: rgba(10, 16, 30, 0.9); color: var(--ink); border: 1px solid var(--line); border-radius: 2px; font: inherit; font-size: 12px; padding: 2px 4px; }
+.dv-side input.num, .dv-cols input.num { width: 64px; }
+.dv-group { border: 1px solid var(--line); border-radius: 2px; padding: 5px 6px; display: flex; flex-direction: column; gap: 4px; }
+.dv-group.sel { border-color: rgba(126, 240, 255, 0.7); background: rgba(126, 240, 255, 0.05); }
+.dv-group .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.dv-group label { font-size: 11px; color: var(--ink-dim); display: flex; gap: 4px; align-items: center; }
+.dv-form, .dv-draft { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.dv-draft { flex-direction: column; align-items: stretch; border: 1px dashed rgba(126, 240, 255, 0.5); padding: 6px; border-radius: 2px; }
+.dv-play { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding: 3px 0; }
+.dv-play.sel b { color: #7ef0ff; }
+.dv-cols { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }
+.dv-docs { display: flex; flex-direction: column; gap: 6px; }
+.dv-doc { text-align: left; display: flex; flex-direction: column; gap: 2px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--line); border-radius: 2px; color: var(--ink); padding: 7px 9px; cursor: pointer; font: inherit; }
+.dv-doc span { color: var(--ink-dim); font-size: 12px; }
+.dv-doc.sel { border-color: var(--accent); background: rgba(255, 255, 255, 0.05); }
+.dv-doc.sel b { color: var(--accent); }
+.dv-cols tr.now td { color: var(--accent); }
+.dv-cols td.good { color: #8dff9a; }
+.dv-cols td.warn { color: #ffb36b; }
+.clickable { cursor: pointer; }
+.battle-bottom .plays { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.battle-bottom .plays .k { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-faint); }
+@media (max-width: 1400px) { .topbar .side { min-width: 0; } .topbar { padding: 0 10px; } }
+@media (max-width: 1320px) { .topbar .faction-sub, .topbar .side .sub { display: none; } .topbar .stock .d { display: none; } .topbar .stock { min-width: 40px; } }

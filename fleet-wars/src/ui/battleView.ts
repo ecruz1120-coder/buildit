@@ -12,6 +12,7 @@ import type { FactionId, Stance } from '../data/types';
 import type { Battle, Squad } from '../sim/battle';
 import type { GameClock } from '../sim/clock';
 import type { Forces } from '../sim/forces';
+import type { Autonomy } from '../sim/autonomy';
 import { el, escapeHtml, fmt } from './dom';
 
 const STANCES: { id: Stance; label: string; key: string; tip: string }[] = [
@@ -38,6 +39,9 @@ export class BattleView {
   private lastHud = '';
   private moveMarks: { x: number; y: number; t: number }[] = [];
   onClose: () => void = () => {};
+  /** Saved plays of the fleets in this battle (milestone 8). */
+  autonomy: Autonomy | null = null;
+  private lastPlays = '';
 
   constructor(
     private forces: Forces,
@@ -55,6 +59,7 @@ export class BattleView {
         <div class="battle-bottom panel">
           <div class="sel"></div>
           <div class="stances">${STANCES.map((s) => `<button class="btn" data-s="${s.id}" title="${s.tip} (${s.key})">${s.label}<kbd>${s.key}</kbd></button>`).join('')}</div>
+          <div class="plays"></div>
           <div class="hint mono">LMB select · drag box · RMB enemy: attack · RMB space: move · wheel zoom · RMB drag pan</div>
         </div>
         <div class="battle-end panel hidden"></div>
@@ -67,6 +72,8 @@ export class BattleView {
       const s = t.closest<HTMLElement>('[data-s]')?.dataset.s as Stance | undefined;
       if (a === 'auto' || a === 'return') this.close();
       if (s) this.stance(s);
+      const play = t.closest<HTMLElement>('[data-play]');
+      if (play) this.callPlay(Number(play.dataset.fleet), Number(play.dataset.play));
     });
     this.canvas.addEventListener('pointerdown', this.onDown);
     window.addEventListener('pointermove', this.onMove);
@@ -94,6 +101,8 @@ export class BattleView {
     if (!b || b.outcome || ![...b.fleets.values()].some((f) => f.side === this.side && !f.left)) return false;
     this.battle = b;
     b.manual = true;
+    b.manualSide = this.side;
+    this.lastPlays = '';
     this.selected.clear();
     const c = b.centroid(this.side) ?? [0, 0, 0];
     const e = b.centroid(b.otherSide(this.side)) ?? c;
@@ -108,7 +117,10 @@ export class BattleView {
   }
 
   close(): void {
-    if (this.battle) this.battle.manual = false;
+    if (this.battle) {
+      this.battle.manual = false;
+      this.battle.manualSide = null;
+    }
     this.battle = null;
     this.root.classList.add('hidden');
     this.clock.setMode('world');
@@ -426,6 +438,30 @@ export class BattleView {
     g.globalAlpha = 1;
   }
 
+  /** Call a saved play: one order for every group it routes. */
+  private callPlay(fleetId: number, playId: number): void {
+    const f = this.forces.fleet(fleetId);
+    if (!f || !this.autonomy) return;
+    const r = this.autonomy.runPlay(f, playId);
+    const box = this.root.querySelector('.plays')!;
+    box.setAttribute('data-msg', r.ok ? 'Play called' : r.reason);
+    this.lastPlays = '';
+  }
+
+  private playsHtml(): string {
+    const b = this.battle!;
+    if (!this.autonomy) return '';
+    const parts: string[] = [];
+    for (const bf of b.fleets.values()) {
+      if (bf.side !== this.side || bf.left) continue;
+      const f = this.forces.fleet(bf.id);
+      if (!f) continue;
+      for (const p of this.autonomy.plan(f).plays)
+        parts.push(`<button class="btn" data-play="${p.id}" data-fleet="${f.id}" title="${escapeHtml(f.name)}: ${p.routes.length} group${p.routes.length === 1 ? '' : 's'}">▶ ${escapeHtml(p.name)}${bf.play === p.name ? ' <span class="muted">· running</span>' : ''}</button>`);
+    }
+    return parts.length ? `<span class="k">Plays</span>${parts.join('')}` : '<span class="muted small">No saved plays · draw them in the fleet designer (D)</span>';
+  }
+
   private hud(): void {
     const b = this.battle!;
     const fo = this.forces;
@@ -447,6 +483,11 @@ export class BattleView {
         <div class="side ${theirs}"><span class="k">Sighted</span><span class="v mono">${fmt(seen)}</span><span class="sub">destroyed ${fmt(b.losses[theirs])}</span></div>`;
       this.root.querySelector('.sel')!.textContent = selHtml;
       this.root.querySelectorAll<HTMLButtonElement>('[data-s]').forEach((x) => x.classList.toggle('active', x.dataset.s === stanceNow));
+    }
+    const plays = this.playsHtml();
+    if (plays !== this.lastPlays) {
+      this.lastPlays = plays;
+      this.root.querySelector('.plays')!.innerHTML = plays;
     }
     if (b.outcome) this.ended();
   }

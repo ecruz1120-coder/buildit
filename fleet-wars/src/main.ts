@@ -1,8 +1,10 @@
 import './fonts';
 import './style.css';
-import { ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, ECONOMY_DATA, MAP_DATA, MORALE_DATA, TECH_DATA, UNITS_DATA } from './data/load';
+import { ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, DOCTRINE_DATA, ECONOMY_DATA, MAP_DATA, MORALE_DATA, TECH_DATA, UNITS_DATA } from './data/load';
 import { Research } from './sim/research';
 import { Morale } from './sim/morale';
+import { Autonomy } from './sim/autonomy';
+import { DesignerView } from './ui/designerView';
 import { ResearchView } from './ui/researchView';
 import { Frontier } from './sim/frontier';
 import { Economy } from './sim/economy';
@@ -44,7 +46,9 @@ interface Session {
   frontier: Frontier;
   research: Research;
   morale: Morale;
+  autonomy: Autonomy;
   researchView: ResearchView;
+  designerView: DesignerView;
   systemView: SystemView;
   fogKey: string;
   uiTimer: number;
@@ -102,6 +106,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   frontier.seed();
   const research = new Research(economy, forces, frontier, TECH_DATA);
   const morale = new Morale(economy, forces, frontier, research, MORALE_DATA);
+  const autonomy = new Autonomy(forces, economy, research, DOCTRINE_DATA);
   theater.forces = forces;
   refog(forces, fog, economy);
   theater.refreshFog();
@@ -120,20 +125,31 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   const fleetPanel = new FleetPanel(forces, cmd);
   fleetPanel.research = research;
   fleetPanel.morale = morale;
+  fleetPanel.autonomy = autonomy;
+  cmd.autonomy = autonomy;
   const fleetList = new FleetList(forces, faction, cmd, theater);
   const card = new CommandCard(cmd, faction);
   const log = new EventLog(forces, faction, cmd, economy);
   log.frontier = frontier;
   log.research = research;
   log.morale = morale;
+  log.autonomy = autonomy;
   session?.battleView.dispose();
   const battleView = new BattleView(forces, clock, faction);
+  battleView.autonomy = autonomy;
   session?.systemView.dispose();
   const systemView = new SystemView(economy, forces, faction, MAP_DATA);
   systemView.frontier = frontier;
   systemView.research = research;
   const researchView = new ResearchView(research, economy, forces, frontier, faction);
   researchView.onClose = () => refreshPanels();
+  const designerView = new DesignerView(autonomy, forces, research, faction, DOCTRINE_DATA);
+  designerView.onClose = () => refreshPanels();
+  cmd.onDesigner = (f) => {
+    if (battleView.open || systemView.open) return;
+    if (researchView.open) researchView.close();
+    designerView.show(f);
+  };
   const openSystem = (node: string, sys: number) => {
     if (battleView.open) return;
     const own = node === (faction === 'rajian' ? 'rajia' : 'helio');
@@ -158,18 +174,19 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
     menu: () => showStart(seed),
     research: () => {
       if (systemView.open || battleView.open) return;
+      if (designerView.open) designerView.close();
       researchView.toggle();
     },
   });  topbar.morale = morale;
 
-  ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, systemView.root, researchView.root, battleView.root, debug.root, help);
+  ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, systemView.root, researchView.root, designerView.root, battleView.root, debug.root, help);
   theater.onSelect = (p) => {
     selection.show(p, map, fog, theater.viewSide);
     refreshPanels();
   };
   theater.onRegion = () => selection.show(theater.selected, map, fog, theater.viewSide);
   cmd.onChange = () => refreshPanels();
-  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, research, morale, researchView, systemView, fogKey: '', uiTimer: 0 };
+  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, research, morale, autonomy, researchView, designerView, systemView, fogKey: '', uiTimer: 0 };
   refreshPanels();
   // Open on the first fleet, so the player starts with something in hand.
   const first = forces.fleets.find((f) => f.side === faction);
@@ -194,6 +211,7 @@ function refreshPanels(): void {
   session.fleetList.update();
   session.card.update(fleets.length > 0);
   session.log.update();
+  session.designerView.update();
 }
 
 window.addEventListener('keydown', (e) => {
@@ -217,6 +235,7 @@ window.addEventListener('keydown', (e) => {
     case 'Escape':
       if (!session.help.classList.contains('hidden')) session.help.classList.add('hidden');
       else if (session.battleView.key(e)) break;
+      else if (session.designerView.key(e)) break;
       else if (session.researchView.key(e)) break;
       else if (session.systemView.key(e)) break;
       else if (!session.cmd.key(e)) theater.select(null);
@@ -228,11 +247,16 @@ window.addEventListener('keydown', (e) => {
       session.help.classList.toggle('hidden');
       break;
     case 'KeyR':
-      if (session.battleView.open || session.systemView.open || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (session.battleView.open || session.systemView.open || session.designerView.open || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
       session.researchView.toggle();
       break;
+    case 'KeyD':
+      if (session.battleView.open || session.systemView.open || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (session.designerView.open) session.designerView.close();
+      else if (!session.cmd.openDesigner()) return;
+      break;
     default:
-      if (session.researchView.open) return;
+      if (session.researchView.open || session.designerView.open) return;
       if (session.systemView.open && !session.battleView.open) {
         if (e.code === 'Backspace' && session.systemView.key(e)) break;
         return;
@@ -266,6 +290,7 @@ function stepWorld(s: Session): void {
     s.frontier.advance(t);
     s.research.advance(t);
     s.morale.advance(t);
+    s.autonomy.advance(t);
     if (!s.battleView.open && alerts() > before) {
       s.clock.hours = t;
       if (!s.clock.paused) s.clock.togglePause();

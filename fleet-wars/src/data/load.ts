@@ -7,7 +7,8 @@ import economyJson from '../../data/economy.json';
 import astrovalentsJson from '../../data/astrovalents.json';
 import techJson from '../../data/tech.json';
 import moraleJson from '../../data/morale.json';
-import type { AstrovalentData, BalanceData, CalendarData, CombatData, EconomyData, MapData, MoraleData, TechData, UnitsData } from './types';
+import doctrineJson from '../../data/doctrine.json';
+import type { AstrovalentData, BalanceData, CalendarData, CombatData, DoctrineData, EconomyData, MapData, MoraleData, TechData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -221,3 +222,28 @@ export function checkMoraleData(d: MoraleData, economy: EconomyData): MoraleData
 }
 
 export const MORALE_DATA: MoraleData = checkMoraleData(moraleJson as unknown as MoraleData, ECONOMY_DATA);
+
+export function checkDoctrineData(d: DoctrineData, units: UnitsData): DoctrineData {
+  const f = 'doctrine.json';
+  const same = (a: string[], b: string[], what: string) => {
+    if (a.length !== b.length || a.some((x) => !b.includes(x))) fail(f, `${what} must be ${b.join(', ')}`);
+  };
+  same(d.formations.list, ['line', 'wedge', 'screen', 'sphere'], 'formations');
+  same(d.doctrines.list, ['aggressive', 'defensive', 'raiding', 'siege', 'screening'], 'doctrines');
+  same(d.roles.list, ['advance', 'defend', 'flank', 'hold'], 'roles');
+  same(d.standing.list, ['screen', 'advance', 'defend', 'suppress', 'jam', 'flank', 'escort', 'hold', 'regroup'], 'standing orders');
+  if (!d.formations.list.includes(d.formations.default)) fail(f, 'unknown default formation');
+  if (!d.doctrines.list.includes(d.doctrines.default)) fail(f, 'unknown default doctrine');
+  const ids = new Set(units.units.map((u) => u.id));
+  for (const id of d.doctrines.list) {
+    const doc = d.doctrines[id];
+    if (!doc) fail(f, `doctrine ${id} missing`);
+    if (!(doc.retreatLoss > 0 && doc.retreatLoss <= 1)) fail(f, `${id}: retreatLoss must be a share`);
+    for (const t of Object.keys(doc.targets)) if (!t.startsWith('@') && !ids.has(t)) fail(f, `${id}: unknown target ${t}`);
+  }
+  if (!d.fits.list.some((x) => x.id === d.fits.default)) fail(f, 'unknown default fit');
+  if (!(d.space.kmPerBU > 0)) fail(f, 'kmPerBU must be positive');
+  return d;
+}
+
+export const DOCTRINE_DATA: DoctrineData = checkDoctrineData(doctrineJson as unknown as DoctrineData, UNITS_DATA);

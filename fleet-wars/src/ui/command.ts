@@ -18,6 +18,7 @@ import { toThree } from '../render/coords';
 import { el, escapeHtml, fmt } from './dom';
 import type { Research } from '../sim/research';
 import type { Morale } from '../sim/morale';
+import type { Autonomy } from '../sim/autonomy';
 import { big } from './systemView';
 
 type Pending = 'attackMove' | 'patrol' | 'jump' | null;
@@ -41,6 +42,10 @@ export class CommandController {
   onBattle: (id: number) => void = () => {};
   /** Open a system's system view. */
   onSystem: (node: string, sys: number) => void = () => {};
+  /** Open the fleet designer (milestone 8). */
+  onDesigner: (fleet: Fleet) => void = () => {};
+  /** Auto and manual command (milestone 8): a direct order takes a fleet off auto. */
+  autonomy: Autonomy | null = null;
 
   constructor(
     private theater: Theater,
@@ -231,7 +236,10 @@ export class CommandController {
       if (!target) continue;
       const k: OrderKind = kind === 'jump' ? 'move' : (kind as OrderKind);
       const res = this.forces.issue(f, { kind: k, target }, queue);
-      if (res.ok) ok++;
+      if (res.ok) {
+        ok++;
+        this.manual(f);
+      }
       else reason ||= `${f.name}: ${res.reason}`;
     }
     if (reason) this.toast(reason);
@@ -249,12 +257,34 @@ export class CommandController {
   }
 
   stop(): void {
-    for (const f of this.ownSelection) this.forces.stop(f);
+    for (const f of this.ownSelection) {
+      this.forces.stop(f);
+      this.manual(f);
+    }
     this.onChange();
   }
   hold(): void {
-    for (const f of this.ownSelection) this.forces.hold(f);
+    for (const f of this.ownSelection) {
+      this.forces.hold(f);
+      this.manual(f);
+    }
     this.onChange();
+  }
+
+  /** A direct order: the fleet leaves auto until handed back. */
+  private manual(f: Fleet): void {
+    if (this.autonomy?.takeOver(f)) this.toast(`${f.name} is under your command. Hand it back to auto from the fleet panel.`);
+  }
+
+  /** Open the designer for the one own fleet selected; returns false when there is none. */
+  openDesigner(): boolean {
+    const own = this.ownSelection;
+    if (own.length !== 1) {
+      this.toast(own.length ? 'Select one fleet to open the designer.' : 'Select a fleet to open the designer.');
+      return own.length > 0;
+    }
+    this.onDesigner(own[0]);
+    return true;
   }
   arm(p: Pending): void {
     if (!this.ownSelection.length) return;
@@ -385,6 +415,8 @@ export class FleetPanel {
   research: Research | null = null;
   /** Fleet morale, crews and commanders (milestone 7). */
   morale: Morale | null = null;
+  /** Doctrine, goals, auto and manual (milestone 8). */
+  autonomy: Autonomy | null = null;
   constructor(private forces: Forces, private cmd: CommandController) {
     this.root = el(`<div class="selection fleet-panel panel hidden"></div>`);
     this.root.addEventListener('click', (e) => {
@@ -401,6 +433,14 @@ export class FleetPanel {
       if ((a === 'repair' || a === 'replace') && one && this.research) {
         const r = a === 'repair' ? this.research.repair(one) : this.research.replace(one);
         cmd.toast(r.ok ? (a === 'repair' ? `${one.name} docks for repairs.` : `Replacements ordered for ${one.name}.`) : r.reason);
+        this.lastHtml = '';
+        cmd.onChange();
+      }
+      if (a === 'designer' && one) cmd.onDesigner(one);
+      if ((a === 'toauto' || a === 'tomanual') && one && this.autonomy) {
+        if (a === 'toauto') this.autonomy.handBack(one);
+        else this.autonomy.takeOver(one);
+        cmd.toast(a === 'toauto' ? `${one.name} is on auto.` : `${one.name} is under your command.`, true);
         this.lastHtml = '';
         cmd.onChange();
       }
@@ -473,10 +513,29 @@ export class FleetPanel {
         ${drive}
         <div class="stat"><div class="k">Communications</div><div class="v">${comms.linked ? `via ${escapeHtml(comms.via!)}` : 'Out of range'}</div></div>
       </div>
-      ${this.commandHtml(f)}
+      ${this.commandHtml(f)}${this.autoHtml(f)}
       <table class="units"><tr><th>Ship</th><th>Count</th><th>Ver.</th><th>Health</th><th>Sensor</th></tr>${rows.join('')}</table>
       <ul class="orders">${orders}</ul>${note}${this.yardHtml(f)}
       <div class="actions">${f.battle !== null ? `<button class="btn primary" data-a="command" data-battle="${f.battle}">Take command</button>` : ''}<button class="btn" data-a="center">Center view</button><span class="stance-now">Stance · ${STANCE_LABEL[f.stance]}</span></div>`;
+  }
+
+  /** Auto or manual, doctrine and the goal in hand (spec: Fleet doctrines and automation). */
+  private autoHtml(f: Fleet): string {
+    const au = this.autonomy;
+    if (!au) return '';
+    const p = au.plan(f);
+    const doc = au.doctrineOf(f);
+    const goal = p.goals.length ? p.goals[p.goalIndex % p.goals.length] : null;
+    const verb: Record<string, string> = { take: 'Take', hold: 'Hold', patrol: 'Patrol', raid: 'Raid' };
+    const plan = goal ? `${verb[goal.kind]} ${escapeHtml(this.forces.nodeName(goal.node))}${goal.to ? ` ↔ ${escapeHtml(this.forces.nodeName(goal.to))}` : ''}` : 'No goals';
+    const comp = p.composition.size ? ` · ${Math.round(au.strengthShare(f) * 100)}% of composition` : '';
+    return `<div class="auto-box">
+      <span class="tag ${p.auto ? 'auto' : 'warn'}" title="${p.auto ? 'Pursues its goals and runs its plays by itself' : 'Waits for your orders'}">${p.auto ? 'Auto' : 'Manual'}</span>
+      <span class="small"><b>${escapeHtml(doc.label)}</b> · ${plan}${comp}${p.plays.length ? ` · ${p.plays.length} play${p.plays.length === 1 ? '' : 's'}` : ''}</span>
+      <span class="grow"></span>
+      <button class="btn sm" data-a="${p.auto ? 'tomanual' : 'toauto'}">${p.auto ? 'Take over' : 'Hand back to auto'}</button>
+      <button class="btn sm primary" data-a="designer" title="Formation, plays, doctrine, goals, composition (D)">Designer <kbd>D</kbd></button>
+    </div>`;
   }
 
   /** Commander, crews and morale (spec: Fleet commanders; Morale; Training; signature rules). */
@@ -631,6 +690,8 @@ export class CommandCard {
 export class EventLog {
   readonly root: HTMLElement;
   private shown = '';
+  /** Automated fleets' reports (milestone 8). */
+  autonomy: { events: { hours: number; side: FactionId; fleet: number; text: string; place?: Place; battle?: number }[] } | null = null;
   /** Morale and commander reports (milestone 7). */
   morale: { events: { hours: number; side: FactionId; text: string; place?: Place; alert?: boolean }[] } | null = null;
   /** Research, standing and yard reports (milestone 6). */
@@ -663,7 +724,8 @@ export class EventLog {
     const fr = (this.frontier?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place, alert: e.alert, ground: e.ground }));
     const rs = (this.research?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
     const mo = (this.morale?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place, alert: e.alert }));
-    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr, ...rs, ...mo].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
+    const au = (this.autonomy?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: e.fleet, text: e.text, place: e.place, battle: e.battle }));
+    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr, ...rs, ...mo, ...au].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
     const tail = mine.slice(-6);
     const key = tail.map((e) => `${e.hours}|${e.text}|${e.battle !== undefined && !!this.forces.battle(e.battle)}`).join('#');
     if (key === this.shown) return;

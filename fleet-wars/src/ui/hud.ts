@@ -392,6 +392,7 @@ export function helpOverlay(onClose: () => void): HTMLElement {
           <tr><td>Move (fold or ride the lanes)</td><td><kbd>Right click</kbd> a front, system or homeworld, or <kbd>J</kbd></td></tr>
           <tr><td>Attack-move, stop, hold, patrol</td><td><kbd>A</kbd> <kbd>S</kbd> <kbd>H</kbd> <kbd>P</kbd></td></tr>
           <tr><td>Queue orders</td><td><kbd>Shift</kbd> + order</td></tr>
+          <tr><td>Fleet designer</td><td><kbd>D</kbd> with one fleet selected: formation, groups, plays, doctrine, goals, composition</td></tr>
           <tr><td>Control groups</td><td><kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> set, <kbd>1</kbd>–<kbd>9</kbd> recall, double tap to center</td></tr>
           <tr><td>Region map of a front</td><td>Zoom in, <kbd>Double click</kbd> or <kbd>Enter</kbd>; <kbd>Backspace</kbd> back out</td></tr>
           <tr><td>Jump to the last report</td><td><kbd>Space</kbd></td></tr>

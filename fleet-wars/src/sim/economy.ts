@@ -29,6 +29,8 @@ export interface QueueItem {
   progress: number;
   /** What was paid, for refunds. */
   paid: Cost;
+  /** Ships ordered as reinforcements for this fleet (milestone 8). */
+  forFleet?: number;
 }
 
 /** A body of ground troops of one kind (milestone 5). Levels average when stacks merge. */
@@ -572,7 +574,7 @@ export class Economy {
     return this.data.buildHours[unit] * (1 - this.cut(s, 'buildTimeCut'));
   }
 
-  queueShips(s: Settlement, unit: string, count: number): OrderResult {
+  queueShips(s: Settlement, unit: string, count: number, forFleet?: number): OrderResult {
     const block = this.shipBlock(s, unit);
     if (block) return { ok: false, reason: block };
     const one = this.shipCost(s, unit);
@@ -580,10 +582,10 @@ export class Economy {
     if (!this.canAfford(s.side, c)) return { ok: false, reason: this.shortfall(s.side, c) };
     this.pay(s.side, c);
     const last = s.production[s.production.length - 1];
-    if (last && last.id === unit && last.built === 0 && last.progress === 0 && s.production.length > 1) {
+    if (last && last.id === unit && last.forFleet === forFleet && last.built === 0 && last.progress === 0 && s.production.length > 1) {
       last.count += count;
       last.paid = { materials: last.paid.materials + c.materials, capital: last.paid.capital + c.capital, energy: last.paid.energy + c.energy };
-    } else s.production.push({ kind: 'ship', id: unit, count, built: 0, progress: 0, paid: c });
+    } else s.production.push({ kind: 'ship', id: unit, count, built: 0, progress: 0, paid: c, ...(forFleet !== undefined ? { forFleet } : {}) });
     return { ok: true };
   }
 
@@ -748,7 +750,7 @@ export class Economy {
         const batch = Math.min(q.count - q.built, Math.max(1, Math.floor(q.progress / each)));
         q.progress = 0;
         q.built += batch;
-        this.deliver(s, q.id, batch);
+        this.deliver(s, q.id, batch, q.forFleet);
         if (q.built >= q.count) s.production.shift();
       }
     }
@@ -861,14 +863,19 @@ export class Economy {
     this.log(side, text, place);
   }
 
-  /** New ships join the yard's fleet at the settlement, or form one. */
-  private deliver(s: Settlement, unit: string, n: number): void {
+  /** Reinforcements are delivered: the doctrines send them on to their fleet (milestone 8). */
+  onReinforce: (ships: Fleet, forFleet: number) => void = () => {};
+
+  /** New ships join the yard's fleet at the settlement, or form one. Reinforcements gather apart, bound for their fleet. */
+  private deliver(s: Settlement, unit: string, n: number, forFleet?: number): void {
     const place = { node: s.node, sys: s.sys };
-    const name = `${s.name} Yard`;
+    const target = forFleet !== undefined ? this.forces.fleet(forFleet) : undefined;
+    const name = target ? `${target.name} Reinforcements` : `${s.name} Yard`;
     let fleet = this.forces.fleets.find((f) => f.side === s.side && f.name === name && !f.transit && f.battle === null && f.legs.length === 0 && f.at.node === s.node && f.at.sys === s.sys);
     if (!fleet) fleet = this.forces.createFleet(s.side, name, place);
     const t = this.forces.types.idx(unit);
     this.forces.addUnits(fleet, t, n, this.research?.deliverVersion(s.side, t, place) ?? 1);
+    if (target) this.onReinforce(fleet, target.id);
   }
 
   private stepExpeditions(dtH: number): void {
