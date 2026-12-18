@@ -40,7 +40,7 @@ export class TopBar {
     this.meta = this.root.querySelector('.meta')!;
     const speeds = this.root.querySelector('.speeds')!;
     calendar.speeds.forEach((s, i) => {
-      const b = el<HTMLButtonElement>(`<button class="btn" title="${s.id === 'pause' ? 'Pause (Pause key)' : `${s.label} speed (+/−)`}">${s.label}</button>`);
+      const b = el<HTMLButtonElement>(`<button class="btn" title="${s.id === 'pause' ? 'Pause (Tab)' : `${s.label} speed (+/−)`}">${s.label}</button>`);
       b.addEventListener('click', () => this.clock.setSpeed(i));
       speeds.appendChild(b);
       this.speedButtons.push(b);
@@ -236,10 +236,10 @@ export function helpOverlay(onClose: () => void): HTMLElement {
         <h3>Controls</h3>
         <table>
           <tr><td>Select a front or homeworld</td><td><kbd>Left click</kbd></td></tr>
-          <tr><td>Pan</td><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or screen edge</td></tr>
+          <tr><td>Pan</td><td><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> or screen edge</td></tr>
           <tr><td>Zoom</td><td><kbd>Mouse wheel</kbd></td></tr>
           <tr><td>Orbit and tilt</td><td><kbd>Middle drag</kbd> or <kbd>Alt</kbd>+<kbd>Left drag</kbd>, <kbd>Q</kbd><kbd>E</kbd> to turn</td></tr>
-          <tr><td>Pause</td><td><kbd>Pause</kbd> or the <kbd>II</kbd> button</td></tr>
+          <tr><td>Pause</td><td><kbd>Tab</kbd> or the <kbd>II</kbd> button</td></tr>
           <tr><td>Faster / slower</td><td><kbd>+</kbd> <kbd>−</kbd></td></tr>
           <tr><td>Deselect</td><td><kbd>Esc</kbd></td></tr>
           <tr><td>Debug panel · this help</td><td><kbd>F9</kbd> · <kbd>F1</kbd></td></tr>

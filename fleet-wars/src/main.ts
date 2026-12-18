@@ -91,8 +91,10 @@ window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement)?.closest?.('input,select,textarea')) return;
   const c = session.clock;
   switch (e.code) {
+    case 'Tab':
     case 'Pause':
-      c.togglePause();
+      // Tab pauses (designer's decision); the Pause key the spec names works too.
+      if (!e.repeat) c.togglePause();
       break;
     case 'Equal':
     case 'NumpadAdd':

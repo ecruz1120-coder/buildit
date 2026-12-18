@@ -11,7 +11,7 @@ export interface CameraLimits {
 }
 
 /**
- * Strategy-game camera (spec: Controls → Camera). WASD or screen-edge scroll pans, the mouse wheel
+ * Strategy-game camera (spec: Controls → Camera). arrow keys or screen-edge scroll pan, the mouse wheel
  * zooms toward the cursor, middle-drag orbits and tilts. Motion is damped so it glides.
  */
 export class CameraRig {
@@ -104,6 +104,7 @@ export class CameraRig {
   };
   private onKey = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement)?.closest?.('input,select,textarea')) return;
+    if (e.code.startsWith('Arrow')) e.preventDefault();
     this.keys.add(e.code);
   };
   private onKeyUp = (e: KeyboardEvent) => {
@@ -128,10 +129,11 @@ export class CameraRig {
       const fwd = new Vector3(-Math.sin(g.yaw), 0, -Math.cos(g.yaw));
       const right = new Vector3(Math.cos(g.yaw), 0, -Math.sin(g.yaw));
       const move = new Vector3();
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) move.add(fwd);
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) move.sub(fwd);
-      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) move.add(right);
-      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) move.sub(right);
+      // Arrow keys pan (designer's decision: WASD is left free for unit orders such as A and S).
+      if (this.keys.has('ArrowUp')) move.add(fwd);
+      if (this.keys.has('ArrowDown')) move.sub(fwd);
+      if (this.keys.has('ArrowRight')) move.add(right);
+      if (this.keys.has('ArrowLeft')) move.sub(right);
       if (this.edgeScroll && this.pointerInside && !this.dragging) {
         const rect = this.dom.getBoundingClientRect();
         const m = 10;

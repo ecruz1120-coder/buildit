@@ -16,7 +16,7 @@ The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the tec
 | Campaign-length cost and output scaling, in one place | `src/sim/scaling.ts` |
 | Fog of war: unknown, surveyed and visible per front per side | `src/sim/fog.ts` |
 | 3D theater: fronts at height with drop lines, reference plane, lanes, spurs, the Void Rift, gas-cloud boundary, starfield, homeworlds and home territory, volumetric fog | `src/render/*` |
-| RTS camera: WASD and edge pan, wheel zoom to cursor, middle-drag orbit and tilt | `src/render/cameraRig.ts` |
+| RTS camera: arrow-key and edge pan, wheel zoom to cursor, middle-drag orbit and tilt | `src/render/cameraRig.ts` |
 | Front selection and data panel, top bar with date and speeds, debug panel, start screen | `src/ui/*` |
 
 The simulation (`src/sim`) never imports the renderer and runs headless under the tests.
@@ -39,10 +39,10 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Action | Input |
 | --- | --- |
 | Select a front or homeworld | Left click |
-| Pan | WASD, arrow keys, or the screen edge |
+| Pan | Arrow keys or the screen edge |
 | Zoom | Mouse wheel (zooms toward the cursor) |
 | Orbit and tilt | Middle drag, or Alt + left drag; Q and E turn |
-| Pause | Pause key or the II button |
+| Pause | Tab (the Pause key also works) or the II button |
 | Faster or slower | + and − |
 | Deselect | Esc |
 | Debug panel (fog reveal, fog side, world or battle clock, map report) | F9 |
@@ -64,15 +64,19 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 3. **Midpoint travel fairness** is measured along the lane, homeworld to midpoint key. Straight-line distance can't be the measure: the skeleton's Kundal Shelf is 6,900 ly from Rajia and 10,100 ly from Helio (ratio 1.47).
 4. **"The shortest lane differs from game to game."** Left alone, the geometry makes Hollow Reach the shortest 96% of the time. The generator now picks a shortest lane each playthrough. The result: Hollow 56%, Rift 38%, Vetra 6%; Vetra stays the high, long route.
 5. **Gate fronts sit inside home territory**, because the start state says home territory holds them. The skeleton's Vetra Gate is 2,005 ly from Helio, outside the 2,000 ly maximum, so gates are placed at 55–85% of the rolled radius.
-6. **Which fronts keep their type.** Fronts with proper names keep theirs. Numbered working names (Vetra 3, Corridor 7, Passage 4, Deep 1…) draw a new type each playthrough, never fortress.
+6. **Which fronts keep their type** (confirmed by the designer). Fronts with proper names keep theirs. Numbered working names (Vetra 3, Corridor 7, Passage 4, Deep 1…) draw a new type each playthrough, never fortress.
 7. **Yields before the economy exists.** The 10% home-yield rule needs yields, so each front gets a projected yield in abstract units from `generation.yields`. Milestone 4 will replace it with real stocks.
 8. **Calendar.** The two transition weeks fall at the end of the year (`transitionPosition`). The simulation steps in one-hour ticks.
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
 
+## Designer decisions
+
+- Arrow keys pan the camera; WASD stays free for unit orders (A attack-move, S stop). This replaces the spec's "WASD or edge scroll".
+- Tab pauses and resumes.
+- Fronts with proper names keep their type; numbered working names draw a new type each playthrough (confirmed).
+
 ## Open questions for the designer
 
-- **Key conflicts.** WASD panning collides with A (attack-move) and S (stop) once units exist in milestone 2. Which wins, or should panning move to arrow keys?
-- **Pause key.** Many laptops have no Pause key, and P is patrol. Pause is on the Pause key and the II button for now.
 - **Astrovalent share.** 80% of unclaimed fronts start Astrovalent-held, for "mostly held by Astrovalents".
 - **Kundal and spacing.** The 600 ly minimum spacing is applied to the homeworlds and Kundal as well as the fronts.

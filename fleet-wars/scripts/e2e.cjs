@@ -65,6 +65,25 @@ const { chromium } = require('playwright');
   });
   if (!(dates[1] > dates[0])) failures.push('clock did not advance');
 
+  // Controls: arrow keys pan, WASD does not; Tab pauses and resumes.
+  await page.mouse.move(640, 360);
+  const panned = async (key) => {
+    await page.waitForTimeout(2000); // let any earlier glide settle
+    const before = await page.evaluate(() => window.fleetWars.theater.rig.target.toArray());
+    await page.keyboard.down(key);
+    await page.waitForTimeout(400);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(300);
+    const after = await page.evaluate(() => window.fleetWars.theater.rig.target.toArray());
+    return Math.hypot(...after.map((v, i) => v - before[i])) > 1;
+  };
+  if (!(await panned('ArrowRight'))) failures.push('ArrowRight did not pan');
+  if (await panned('KeyD')) failures.push('D still pans');
+  await page.keyboard.press('Tab');
+  if (!(await page.evaluate(() => window.fleetWars.session.clock.paused))) failures.push('Tab did not pause');
+  await page.keyboard.press('Tab');
+  if (await page.evaluate(() => window.fleetWars.session.clock.paused)) failures.push('Tab did not resume');
+
   console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians.`);
   if (errors.length) failures.push(...errors.map((e) => `page error: ${e}`));
   await browser.close();

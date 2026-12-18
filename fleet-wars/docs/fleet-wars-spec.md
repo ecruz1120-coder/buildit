@@ -265,8 +265,8 @@ The game is one continuous real-time map. The player zooms from the whole theate
 | Stances | Aggressive, defensive, hold fire, evade |
 | Formations | Line, wedge, screen, sphere |
 | Rally point | Right click with a shipyard selected |
-| Camera | WASD or edge scroll to pan, mouse wheel to zoom, middle-drag to orbit and tilt, Space to jump to last alert |
-| Pause and speed | Pause key, plus and minus |
+| Camera | Arrow keys or edge scroll to pan, mouse wheel to zoom, middle-drag to orbit and tilt, Space to jump to last alert |
+| Pause and speed | Tab to pause, plus and minus |
 
 **Screen layout**
 
