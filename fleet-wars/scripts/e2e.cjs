@@ -19,10 +19,17 @@ const { chromium } = require('playwright');
   page.setDefaultTimeout(90000);
   await page.goto(`${url}?seed=E2E-1`);
   await page.waitForFunction(() => window.fleetWars);
+  // Start screen: three enemy difficulties to choose from (milestone 9).
+  const startFailures = [];
+  await page.waitForSelector('.start .difficulty');
+  if ((await page.$$('.start .difficulty')).length !== 3) startFailures.push('the start screen does not offer three difficulties');
+  await page.click('.start .difficulty[data-d="hard"]');
+  if (!(await page.evaluate(() => document.querySelector('.start .difficulty[data-d="hard"]').classList.contains('on')))) startFailures.push('picking Hard did not select it');
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/start.png` : '/tmp/fw-start.png' });
   await page.evaluate(() => window.fleetWars.launch('E2E-1', 'rajian', 'rapid'));
   await page.waitForTimeout(1500);
 
-  const failures = [];
+  const failures = [...startFailures];
   // Under fog: unknown fronts are not selectable.
   const fogCheck = await page.evaluate(() => {
     const t = window.fleetWars.theater;
@@ -414,6 +421,29 @@ const { chromium } = require('playwright');
   await page.waitForTimeout(300);
   if (await page.evaluate((id) => window.fleetWars.session.autonomy.plan(id).auto, mFleet)) failures.push('a direct order did not take the fleet off auto');
 
+  // The enemy AI plays the Helians (milestone 9), and a Rajian fleet can cloak once it is researched.
+  const aiState = await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    return { side: s.ai.side, difficulty: s.ai.difficulty, roles: s.ai.roles.size, status: s.ai.status() };
+  });
+  if (aiState.side !== 'helian' || aiState.difficulty !== 'medium') failures.push(`the AI is not the medium Helian: ${JSON.stringify(aiState)}`);
+  if (aiState.roles < 1) failures.push(`the AI has assigned no fleets: ${aiState.status}`);
+  const cloakFleet = await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    s.research.sides.rajian.done.add('r_early_cloaking');
+    const f = s.forces.createFleet('rajian', 'Ambush Flight', { node: 'rajia', sys: 0 });
+    s.forces.addUnits(f, s.forces.types.idx('fighter'), 6);
+    s.cmd.selectFleets([f.id]);
+    return f.id;
+  });
+  await page.waitForTimeout(500);
+  await page.click('.fleet-panel [data-a="cloak"]').catch(() => failures.push('no Cloak button on the fleet panel'));
+  await page.waitForTimeout(400);
+  if (!(await page.evaluate((id) => window.fleetWars.session.forces.fleet(id).cloaked, cloakFleet))) failures.push('the Cloak button did not cloak the fleet');
+  if (!(await page.isVisible('.fleet-panel .cloaked'))) failures.push('the fleet panel does not show the fleet as cloaked');
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/cloak.png` : '/tmp/fw-cloak.png' });
+
+  console.log(`Enemy AI: ${aiState.status}`);
   console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians; recon folded to ${fold}.`);
   if (errors.length) failures.push(...errors.map((e) => `page error: ${e}`));
   await browser.close();

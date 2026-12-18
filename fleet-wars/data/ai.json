@@ -1,0 +1,134 @@
+{
+ "_doc": "Enemy AI (spec: Enemy AI; milestone 9). Fixed by the spec: the AI plays the other empire under the same rules, economy and fog; a strategic layer scores fronts by yield, lane-key status and threat and assigns fleets to expand, defend or attack; an economic layer follows a build order per act and keeps upkeep under income; a tactical layer focuses fire, matches counters, protects command ships and retreats below a strength threshold; the Helian personality raids along lanes, masses on one front at a time and places interdiction fields on lane keys; the Rajian personality fortifies, ambushes from cloak and folds onto undefended deep-space fronts; three difficulties play three different games; the hard AI alone uses the player profile, which is always recorded. Every number here is proposed. Anchor battles arrive with the campaign (milestone 10).",
+ "cadence": {
+  "_doc": "How often each layer decides, in world hours (a sol is 30).",
+  "strategicHours": 300,
+  "economicHours": 90,
+  "tacticalHours": 30
+ },
+ "difficulty": {
+  "_doc": "easy: the safe game; medium: mirrors the player, slow burn; hard: eradicate the player, plans 10 to 20 moves ahead, sacrifices fleets for choke points, reads the player profile. aggression: share of its combat fleets it will send to attack (mirror reads the player's own). attackOdds: its strength must be at least this many times what it knows is at the target. retreatLoss and retreatOdds override the doctrine's break-off rule for its fleets (hard fleets assigned to a choke point never break off: chokeRetreatLoss 1). homeGuard: share of its combat fleets kept defending home fronts. planDepth: how many fronts ahead the hard plan runs. targetEnemyHome: whether it will go for the player's homeworld (the slow burn never does). shipShare: share of spare capital it puts into ships. expanders: fleets (its weakest) kept founding outposts while unclaimed fronts remain, before the rest are split between defence and attack. riskMult: how hard threat weighs against an attack (scoring riskWeight is multiplied by it).",
+  "list": ["easy", "medium", "hard"],
+  "default": "medium",
+  "easy": { "label": "Easy", "short": "The safe game", "tip": "The safe game. Lowest risk every time: it defends, retreats and runs often, and rarely pushes.", "aggression": 0.15, "attackOdds": 3, "attackDoctrine": "defensive", "defendDoctrine": "defensive", "retreatLoss": 0.3, "retreatOdds": 1.2, "homeGuard": 0.6, "planDepth": 1, "targetEnemyHome": false, "shipShare": 0.35, "riskMult": 2, "expanders": 2, "useProfile": false },
+  "medium": { "label": "Medium", "short": "Mirrors you · slow burn", "tip": "It mirrors you: aggressive against aggression, passive against passivity. A slow burn that drains, stalls and breaks your morale rather than wiping you out.", "aggression": "mirror", "aggressionMin": 0.2, "aggressionMax": 0.75, "attackOdds": 1.5, "attackDoctrine": "raiding", "defendDoctrine": "defensive", "retreatLoss": 0.45, "retreatOdds": 2, "homeGuard": 0.35, "planDepth": 3, "targetEnemyHome": false, "shipShare": 0.5, "riskMult": 1, "expanders": 2, "useProfile": false },
+  "hard": { "label": "Hard", "short": "Eradication", "tip": "One goal: eradicate you. Risky moves, whole fleets sacrificed to seize a choke point, plans 10 to 20 moves ahead, and a plan aimed at how you play.", "aggression": 0.85, "attackOdds": 0.9, "attackDoctrine": "aggressive", "defendDoctrine": "siege", "retreatLoss": 0.8, "retreatOdds": 5, "chokeRetreatLoss": 1, "homeGuard": 0.15, "planDepth": 15, "targetEnemyHome": true, "shipShare": 0.7, "riskMult": 0.5, "expanders": 3, "useProfile": true }
+ },
+ "mirror": {
+  "_doc": "Medium reads the player's aggression from this game: battles the player starts and fronts it attacks, per year, against aggressiveAt (a year with that many is fully aggressive). It moves a third of the way toward the reading each strategic decision.",
+  "aggressiveAt": 4,
+  "windowYears": 3,
+  "follow": 0.33
+ },
+ "scoring": {
+  "_doc": "Front value = habitable worlds × worldWeight + station sites × siteWeight + lane key keyWeight + on a lane laneWeight + held by the player playerWeight. Distance costs distancePerKly per 1,000 ly from the nearest place the AI holds. Threat is the strength the AI can see at or within threatRangeLy of a front, against its own total; it raises a defence's urgency and lowers an attack's appeal by riskWeight (easy doubles it, hard halves it).",
+  "worldWeight": 3,
+  "siteWeight": 0.5,
+  "keyWeight": 6,
+  "laneWeight": 1.5,
+  "playerWeight": 2,
+  "distancePerKly": 1.2,
+  "threatRangeLy": 1200,
+  "riskWeight": 8,
+  "astrovalentPenalty": 2
+ },
+ "personalities": {
+  "_doc": "Helian: raids along lanes (raidShare of attack fleets raid lane fronts), masses on one front at a time (every attack fleet on the single best target), places interdiction fields on the lane keys it holds. Rajian: fortifies (extra defence weight on key fronts it holds and defense platforms there), ambushes from cloak (defenders at key fronts cloak once cloaking is researched), folds onto undefended deep-space fronts (bonus for off-lane fronts with no threat seen). mix: ship weights by phase (0 = pre-war); only what research allows is built.",
+  "helian": {
+   "raidShare": 0.35,
+   "massOnOne": true,
+   "interdictKeys": true,
+   "fortifyWeight": 1,
+   "deepSpaceBonus": 0,
+   "mix": {
+    "0": { "fighter": 1 },
+    "1": { "fighter": 3, "interceptor": 2, "bomber": 2, "swarm_drone": 4 },
+    "2": { "swarm_drone": 4, "fighter": 2, "bomber": 2, "corvette": 2, "frigate": 1, "destroyer": 1, "cruiser": 0.5 },
+    "3": { "swarm_drone": 5, "bomber": 3, "carrier": 1, "battleship": 0.5, "destroyer": 1, "cruiser": 1 },
+    "4": { "swarm_drone": 5, "bomber": 3, "carrier": 1.5, "mothership": 0.2, "battleship": 0.5, "cruiser": 1 },
+    "5": { "swarm_drone": 5, "bomber": 3, "carrier": 1.5, "mothership": 0.3, "battleship": 0.5, "cruiser": 1 }
+   }
+  },
+  "rajian": {
+   "raidShare": 0,
+   "massOnOne": false,
+   "interdictKeys": false,
+   "fortifyWeight": 2,
+   "deepSpaceBonus": 4,
+   "mix": {
+    "0": { "fighter": 1 },
+    "1": { "fighter": 3, "interceptor": 2, "bomber": 1, "stealth_fighter": 3 },
+    "2": { "corvette": 3, "frigate": 2, "stealth_fighter": 2, "interceptor": 1, "destroyer": 1, "cruiser": 0.5 },
+    "3": { "frigate": 2, "cruiser": 1, "battleship": 1, "dreadnought": 0.3, "stealth_fighter": 2, "bomber": 1 },
+    "4": { "frigate": 2, "cruiser": 1, "battleship": 1, "dreadnought": 0.6, "carrier": 0.3, "stealth_fighter": 2 },
+    "5": { "frigate": 2, "cruiser": 1, "battleship": 1, "dreadnought": 0.8, "carrier": 0.4, "stealth_fighter": 2 }
+   }
+  }
+ },
+ "economy": {
+  "_doc": "New ships are ordered for the nearest fleet within reinforceLy of the yard that defends or attacks while it has fewer than fleetShips (they gather at the yard, then sail to it and join); once every fleet is that large, new ships form a new fleet at the yard, which musters there (takes no assignment) until it has musterShips. Ships are built only under the fleet ceiling of its phase and rank (fleets × ships per fleet of each kind, what is in production included), and fleetShips gives way to the ceiling's per-fleet size when that is smaller. The build order per act (by phase until the acts arrive): each settlement works down its list and builds the first thing it can. Upkeep is kept under income: a building or ship order goes ahead only if the side's net income after its upkeep stays above upkeepMargin of gross income. reserve: capital and materials (in years of upkeep) held back from every order. batch: ships per production order. Research: the AI researches what it can afford, preferring its row order; it opens paths when it can. upgradeShare: share of spare research points it will put into a version step.",
+  "buildOrder": {
+   "0": ["extraction_works", "fusion_reactor", "light_shipyard", "barracks", "survey_station", "communication_line", "garrison"],
+   "1": ["extraction_works", "fusion_reactor", "fabrication_plant", "light_shipyard", "shipyard", "supply_depot", "barracks", "military_recruitment", "rations_store", "communication_line"],
+   "2": ["foundry", "thermal_reactor", "trade_exchange", "shipyard", "fleet_academy", "supply_depot", "colony_support_hub", "trade_line_port", "defense_platform", "barracks"],
+   "3": ["research_institute", "antimatter_plant", "capital_foundry", "capital_shipyard", "planetary_shield", "forward_depot", "foundry", "shipyard"],
+   "4": ["automated_industry", "overhaul_dock", "quantum_node", "terraforming_works", "capital_shipyard", "research_institute"],
+   "5": ["sector_reserve", "armada_command", "automated_industry", "capital_shipyard"]
+  },
+  "upkeepMargin": 0.1,
+  "reserveYears": 0.5,
+  "batch": 6,
+  "fleetShips": 150,
+  "musterShips": 24,
+  "reinforceLy": 1500,
+  "rowOrder": {
+   "easy": ["development", "expansion", "military"],
+   "medium": ["development", "military", "expansion"],
+   "hard": ["military", "development", "expansion"]
+  },
+  "upgradeShare": 0.5,
+  "outpostsPerDecision": 1,
+  "groundCompanies": 4,
+  "emergencyBelowYears": 0.05
+ },
+ "tactics": {
+  "_doc": "focusFire: weight on a target that friendly squads already fire at (spec: focus fire). Command ships are protected by escort groups of the light warships, with strike craft screening; heavy hulls suppress. lureRangeLy: a raiding Helian fleet on an enemy front vents a surge when a Lepidex swarm is this close, then leaves.",
+  "focusFire": 1.6,
+  "escortHulls": ["corvette", "frigate"],
+  "screenCraft": ["fighter", "interceptor", "swarm_drone", "stealth_fighter"],
+  "suppressHulls": ["battleship", "dreadnought", "mothership", "cruiser"],
+  "lureRangeLy": 900
+ },
+ "covert": {
+  "_doc": "Two mechanics the personalities need. Cloak (Rajian, once Early cloaking is researched): a fleet holding still can cloak; it cannot be seen from outside cloakDetectLy of an enemy sensor source (or in a system Sirensight Wrems watch), it springs on anything that arrives, and in that battle its squads are seen at the stealth distance until they first fire. Any order uncloaks it. Interdiction (Helian, once Gravitic warp interdiction is researched): a fleet in a front can raise a field there for fieldEnergy energy; for fieldYears no Rajian fold can land in the front or pass through it. Folds out and jumps inside the front are unaffected.",
+  "cloakTech": "r_early_cloaking",
+  "cloakDetectLy": 60,
+  "interdictionTech": "h_warp_interdiction",
+  "fieldEnergy": 5000,
+  "fieldYears": 3
+ },
+ "profile": {
+  "_doc": "The player profile (spec: recorded from the first launch, across every playthrough; only the hard AI uses it). Recorded: lanes the player's fleets travel or fold toward, the ships it builds, the formations and doctrines it fights in, the year it first attacks, and what a fleet does in the reactionSols after a defeat (retreats, reinforces, counterattacks or holds). Counters the hard AI builds against the player's favoured ships add counterWeight to its mix. The hard AI also fights in the formation that counters the player's favourite (formationCounter), weighs the defence of fronts on the player's favourite lane by laneWeight, keeps earlyGuard more of its fleets home until a year past the player's earliest first attack, and, if the player's fleets usually retreat after a defeat (pursueAfter), sends its winners after them.",
+  "reactionSols": 10,
+  "laneWeight": 1.5,
+  "earlyGuard": 0.3,
+  "pursueAfter": "retreat",
+  "counterWeight": 3,
+  "counters": {
+   "fighter": "stealth_fighter",
+   "interceptor": "fighter",
+   "stealth_fighter": "interceptor",
+   "swarm_drone": "bomber",
+   "bomber": "frigate",
+   "corvette": "bomber",
+   "frigate": "bomber",
+   "destroyer": "bomber",
+   "cruiser": "bomber",
+   "battleship": "bomber",
+   "carrier": "bomber",
+   "dreadnought": "bomber",
+   "mothership": "bomber"
+  },
+  "formationCounter": { "line": "wedge", "wedge": "sphere", "screen": "line", "sphere": "screen" }
+ }
+}

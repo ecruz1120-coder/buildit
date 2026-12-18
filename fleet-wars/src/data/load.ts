@@ -8,7 +8,8 @@ import astrovalentsJson from '../../data/astrovalents.json';
 import techJson from '../../data/tech.json';
 import moraleJson from '../../data/morale.json';
 import doctrineJson from '../../data/doctrine.json';
-import type { AstrovalentData, BalanceData, CalendarData, CombatData, DoctrineData, EconomyData, MapData, MoraleData, TechData, UnitsData } from './types';
+import aiJson from '../../data/ai.json';
+import type { AiData, AstrovalentData, BalanceData, CalendarData, CombatData, DoctrineData, EconomyData, MapData, MoraleData, TechData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -247,3 +248,24 @@ export function checkDoctrineData(d: DoctrineData, units: UnitsData): DoctrineDa
 }
 
 export const DOCTRINE_DATA: DoctrineData = checkDoctrineData(doctrineJson as unknown as DoctrineData, UNITS_DATA);
+
+export function checkAiData(d: AiData, units: UnitsData, economy: EconomyData, tech: TechData, doctrine: DoctrineData): AiData {
+  const f = 'ai.json';
+  const ids = new Set(units.units.map((u) => u.id));
+  const bIds = new Set(economy.buildings.map((b) => b.id));
+  if (d.difficulty.list.join() !== 'easy,medium,hard') fail(f, 'three difficulties: easy, medium, hard');
+  for (const k of d.difficulty.list) {
+    const x = d.difficulty[k];
+    if (!doctrine.doctrines.list.includes(x.attackDoctrine) || !doctrine.doctrines.list.includes(x.defendDoctrine)) fail(f, `${k}: unknown doctrine`);
+    if (!(x.homeGuard >= 0 && x.homeGuard <= 1)) fail(f, `${k}: homeGuard must be a share`);
+  }
+  for (const side of ['rajian', 'helian'] as const)
+    for (const [ph, mix] of Object.entries(d.personalities[side].mix)) for (const u of Object.keys(mix)) if (!ids.has(u)) fail(f, `${side} mix phase ${ph}: unknown unit ${u}`);
+  for (const [ph, list] of Object.entries(d.economy.buildOrder)) for (const b of list) if (!bIds.has(b)) fail(f, `build order phase ${ph}: unknown building ${b}`);
+  for (const u of [...d.tactics.escortHulls, ...d.tactics.screenCraft, ...d.tactics.suppressHulls, ...Object.keys(d.profile.counters), ...Object.values(d.profile.counters)]) if (!ids.has(u)) fail(f, `unknown unit ${u}`);
+  if (!tech.rajian.some((n) => n.id === d.covert.cloakTech)) fail(f, `unknown technology ${d.covert.cloakTech}`);
+  if (!tech.helian.some((n) => n.id === d.covert.interdictionTech)) fail(f, `unknown technology ${d.covert.interdictionTech}`);
+  return d;
+}
+
+export const AI_DATA: AiData = checkAiData(aiJson as unknown as AiData, UNITS_DATA, ECONOMY_DATA, TECH_DATA, DOCTRINE_DATA);

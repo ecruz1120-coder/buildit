@@ -624,3 +624,63 @@ export interface DoctrineData {
   fits: { list: FitDef[]; default: string };
   auto: { reviewHours: number; reinforceBelow: number; reinforceEveryHours: number; requestEveryHours: number; goalKinds: GoalKind[]; maxGoals: number };
 }
+
+// ───────────────────────────── milestone 9: enemy AI ─────────────────────────────
+
+export type DifficultyId = 'easy' | 'medium' | 'hard';
+
+export interface DifficultyDef {
+  label: string;
+  short: string;
+  tip: string;
+  aggression: number | 'mirror';
+  aggressionMin?: number;
+  aggressionMax?: number;
+  attackOdds: number;
+  attackDoctrine: DoctrineId;
+  defendDoctrine: DoctrineId;
+  retreatLoss: number;
+  retreatOdds: number;
+  chokeRetreatLoss?: number;
+  homeGuard: number;
+  planDepth: number;
+  targetEnemyHome: boolean;
+  shipShare: number;
+  riskMult: number;
+  expanders: number;
+  useProfile: boolean;
+}
+
+export interface PersonalityDef {
+  raidShare: number;
+  massOnOne: boolean;
+  interdictKeys: boolean;
+  fortifyWeight: number;
+  deepSpaceBonus: number;
+  mix: Record<string, Record<string, number>>;
+}
+
+export interface AiData {
+  cadence: { strategicHours: number; economicHours: number; tacticalHours: number };
+  difficulty: { list: DifficultyId[]; default: DifficultyId } & Record<DifficultyId, DifficultyDef>;
+  mirror: { aggressiveAt: number; windowYears: number; follow: number };
+  scoring: { worldWeight: number; siteWeight: number; keyWeight: number; laneWeight: number; playerWeight: number; distancePerKly: number; threatRangeLy: number; riskWeight: number; astrovalentPenalty: number };
+  personalities: Record<FactionId, PersonalityDef>;
+  economy: {
+    buildOrder: Record<string, string[]>;
+    upkeepMargin: number;
+    reserveYears: number;
+    batch: number;
+    fleetShips: number;
+    musterShips: number;
+    reinforceLy: number;
+    rowOrder: Record<DifficultyId, TechRow[]>;
+    upgradeShare: number;
+    outpostsPerDecision: number;
+    groundCompanies: number;
+    emergencyBelowYears: number;
+  };
+  tactics: { focusFire: number; escortHulls: string[]; screenCraft: string[]; suppressHulls: string[]; lureRangeLy: number };
+  covert: { cloakTech: string; cloakDetectLy: number; interdictionTech: string; fieldEnergy: number; fieldYears: number };
+  profile: { reactionSols: number; laneWeight: number; earlyGuard: number; pursueAfter: 'retreat' | 'reinforce' | 'counterattack' | 'hold'; counterWeight: number; counters: Record<string, string>; formationCounter: Record<FormationKind, FormationKind> };
+}

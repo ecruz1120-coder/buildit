@@ -1,18 +1,22 @@
 import './fonts';
 import './style.css';
-import { ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, DOCTRINE_DATA, ECONOMY_DATA, MAP_DATA, MORALE_DATA, TECH_DATA, UNITS_DATA } from './data/load';
+import { AI_DATA, ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, DOCTRINE_DATA, ECONOMY_DATA, MAP_DATA, MORALE_DATA, TECH_DATA, UNITS_DATA } from './data/load';
 import { Research } from './sim/research';
 import { Morale } from './sim/morale';
 import { Autonomy } from './sim/autonomy';
+import { Covert } from './sim/covert';
+import { EnemyAI } from './sim/enemyAI';
+import { emptyProfile, PlayerProfile } from './sim/profile';
+import { currentProfile, loadProfile, saveProfile } from './ui/profileStore';
 import { DesignerView } from './ui/designerView';
 import { ResearchView } from './ui/researchView';
 import { Frontier } from './sim/frontier';
 import { Economy } from './sim/economy';
 import { SystemView } from './ui/systemView';
-import type { CampaignLength, FactionId } from './data/types';
+import type { CampaignLength, DifficultyId, FactionId } from './data/types';
 import { GameClock } from './sim/clock';
 import { initialFog, updateFog, type FogOfWar } from './sim/fog';
-import { Forces } from './sim/forces';
+import { ENEMY, Forces } from './sim/forces';
 import { BattleView } from './ui/battleView';
 import { CommandCard, CommandController, EventLog, FleetList, FleetPanel, visibleFleets } from './ui/command';
 import { generateMap, GenerationError } from './sim/mapgen';
@@ -47,6 +51,11 @@ interface Session {
   research: Research;
   morale: Morale;
   autonomy: Autonomy;
+  covert: Covert;
+  profile: PlayerProfile;
+  ai: EnemyAI;
+  difficulty: DifficultyId;
+  savedYear: number;
   researchView: ResearchView;
   designerView: DesignerView;
   systemView: SystemView;
@@ -63,7 +72,15 @@ function mapFor(seed: string): GameMap {
   return mapCache.get(seed)!;
 }
 
+/** Close the game's profile record and keep it (spec: recorded across every playthrough). */
+function keepProfile(final: boolean): void {
+  if (!session) return;
+  if (final) session.profile.finish(session.forces.now);
+  void saveProfile(session.profile.record);
+}
+
 function showStart(seed = randomSeedString()): void {
+  keepProfile(true);
   session = null;
   ui.innerHTML = '';
   theater.rig.enabled = false;
@@ -83,12 +100,14 @@ function showStart(seed = randomSeedString()): void {
         return e instanceof GenerationError ? e.message : String(e);
       }
     },
-    (choice) => launch(choice.seed, choice.length, choice.faction),
+    (choice) => launch(choice.seed, choice.length, choice.faction, choice.difficulty),
+    AI_DATA.difficulty,
   );
   ui.appendChild(start.root);
 }
 
-function launch(seed: string, length: CampaignLength, faction: FactionId): void {
+function launch(seed: string, length: CampaignLength, faction: FactionId, difficulty: DifficultyId = AI_DATA.difficulty.default): void {
+  if (session) keepProfile(true);
   const map = mapFor(seed);
   const fog = preview?.map === map ? preview.fog : initialFog(map, MAP_DATA);
   ui.innerHTML = '';
@@ -107,6 +126,11 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   const research = new Research(economy, forces, frontier, TECH_DATA);
   const morale = new Morale(economy, forces, frontier, research, MORALE_DATA);
   const autonomy = new Autonomy(forces, economy, research, DOCTRINE_DATA);
+  const covert = new Covert(forces, economy, research, frontier, AI_DATA.covert);
+  // The player profile is always recorded; only the hard AI reads it.
+  const profile = new PlayerProfile(forces, faction, AI_DATA.profile, clock.calendar.hoursPerYear, clock.calendar.hoursPerSol, currentProfile() ?? emptyProfile());
+  profile.autonomy = autonomy;
+  const ai = new EnemyAI(ENEMY[faction], difficulty, { forces, economy, research, frontier, morale, autonomy, covert }, AI_DATA, profile);
   theater.forces = forces;
   refog(forces, fog, economy);
   theater.refreshFog();
@@ -121,11 +145,13 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
     selection.show(theater.selected, map, fog, side);
   });
   debug.forces = forces;
+  debug.ai = ai;
   const cmd = new CommandController(theater, forces, clock, faction, ui);
   const fleetPanel = new FleetPanel(forces, cmd);
   fleetPanel.research = research;
   fleetPanel.morale = morale;
   fleetPanel.autonomy = autonomy;
+  fleetPanel.covert = covert;
   cmd.autonomy = autonomy;
   const fleetList = new FleetList(forces, faction, cmd, theater);
   const card = new CommandCard(cmd, faction);
@@ -134,6 +160,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   log.research = research;
   log.morale = morale;
   log.autonomy = autonomy;
+  log.covert = covert;
   session?.battleView.dispose();
   const battleView = new BattleView(forces, clock, faction);
   battleView.autonomy = autonomy;
@@ -186,7 +213,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   };
   theater.onRegion = () => selection.show(theater.selected, map, fog, theater.viewSide);
   cmd.onChange = () => refreshPanels();
-  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, research, morale, autonomy, researchView, designerView, systemView, fogKey: '', uiTimer: 0 };
+  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, research, morale, autonomy, covert, profile, ai, difficulty, savedYear: Math.floor(economy.year()), researchView, designerView, systemView, fogKey: '', uiTimer: 0 };
   refreshPanels();
   // Open on the first fleet, so the player starts with something in hand.
   const first = forces.fleets.find((f) => f.side === faction);
@@ -291,6 +318,9 @@ function stepWorld(s: Session): void {
     s.research.advance(t);
     s.morale.advance(t);
     s.autonomy.advance(t);
+    s.covert.advance(t);
+    s.ai.advance(t);
+    s.profile.observe(t);
     if (!s.battleView.open && alerts() > before) {
       s.clock.hours = t;
       if (!s.clock.paused) s.clock.togglePause();
@@ -302,6 +332,15 @@ function stepWorld(s: Session): void {
   }
 }
 
+/** The profile is kept every in-game year. */
+function yearlySave(s: Session): void {
+  const y = Math.floor(s.economy.year());
+  if (y <= s.savedYear) return;
+  s.savedYear = y;
+  void saveProfile(s.profile.record);
+}
+window.addEventListener('pagehide', () => keepProfile(false));
+
 let last = performance.now();
 function loop(now: number): void {
   const dt = Math.min(0.25, (now - last) / 1000);
@@ -310,6 +349,7 @@ function loop(now: number): void {
     const s = session;
     s.clock.advance(dt);
     stepWorld(s);
+    yearlySave(s);
     refog(s.forces, s.fog, s.economy);
     // Re-dress the map only when what the viewing side sees has changed.
     const side = theater.viewSide;
@@ -351,8 +391,8 @@ requestAnimationFrame(loop);
   get session() {
     return session;
   },
-  launch: (seed: string, faction: FactionId = 'rajian', lengthId = 'standard') =>
-    launch(seed, CALENDAR_DATA.lengths.find((l) => l.id === lengthId)!, faction),
+  launch: (seed: string, faction: FactionId = 'rajian', lengthId = 'standard', difficulty: DifficultyId = AI_DATA.difficulty.default) =>
+    launch(seed, CALENDAR_DATA.lengths.find((l) => l.id === lengthId)!, faction, difficulty),
 };
 
 // Keep the running campaign across a page reload when the host supports it (claude.ai artifacts).
@@ -361,19 +401,22 @@ interface Saved {
   faction?: FactionId;
   length?: string;
   hours?: number;
+  difficulty?: DifficultyId;
 }
 const hot = (window as unknown as { claude?: { hot?: { snapshot(f: () => Saved): void; ready(f: (d: Saved) => void): void; data?: Saved } } }).claude?.hot;
-hot?.snapshot(() => (session ? { seed: session.map.seed, faction: session.faction, length: session.clock.length.id, hours: session.clock.hours } : {}));
+hot?.snapshot(() => (session ? { seed: session.map.seed, faction: session.faction, length: session.clock.length.id, hours: session.clock.hours, difficulty: session.difficulty } : {}));
 
 function boot(saved: Saved = {}): void {
   const length = CALENDAR_DATA.lengths.find((l) => l.id === saved.length);
   if (saved.seed && saved.faction && length) {
-    launch(saved.seed, length, saved.faction);
+    launch(saved.seed, length, saved.faction, saved.difficulty && AI_DATA.difficulty.list.includes(saved.difficulty) ? saved.difficulty : AI_DATA.difficulty.default);
     if (session && typeof saved.hours === 'number') session.clock.hours = saved.hours;
     return;
   }
   const urlSeed = new URLSearchParams(location.search).get('seed');
   showStart(urlSeed ?? randomSeedString());
 }
-if (hot?.ready) hot.ready(boot);
-else boot(hot?.data ?? {});
+// The stored profile is read before the first game starts.
+const ready = (d: Saved) => void loadProfile().finally(() => boot(d));
+if (hot?.ready) hot.ready(ready);
+else ready(hot?.data ?? {});

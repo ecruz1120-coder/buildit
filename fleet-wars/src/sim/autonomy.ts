@@ -75,6 +75,8 @@ export interface FleetPlan {
   lastDesignRequest: number;
   /** Raid: when it reached its target. */
   raidArrived: number | null;
+  /** Break-off rule set over the doctrine's (the enemy AI's difficulty sets it; milestone 9). */
+  retreat: { loss: number; odds: number } | null;
 }
 
 export interface AutoEvent {
@@ -162,6 +164,7 @@ export class Autonomy {
         lastRequest: -Infinity,
         lastDesignRequest: -Infinity,
         raidArrived: null,
+        retreat: null,
       };
       this.plans.set(id, p);
     }
@@ -438,14 +441,15 @@ export class Autonomy {
         const k = key(b.id, bf.id);
         if (!fleet || this.broke.has(k) || !this.plan(fleet).auto || this.commanding(b, fleet.side)) continue;
         const doc = this.doctrineOf(fleet);
+        const rule = this.plan(fleet).retreat ?? { loss: doc.retreatLoss, odds: doc.retreatOdds };
         const start = this.startSize.get(k) ?? this.forces.size(fleet);
         const lost = start ? 1 - this.forces.size(fleet) / start : 0;
         const mine = b.strength(fleet.side);
         const theirs = b.strength(fleet.side === 'rajian' ? 'helian' : 'rajian');
-        if (lost >= doc.retreatLoss || (mine > 0 && theirs >= mine * doc.retreatOdds)) {
+        if ((rule.loss < 1 && lost >= rule.loss) || (mine > 0 && theirs >= mine * rule.odds)) {
           this.broke.add(k);
           this.forces.setStance(fleet, 'evade');
-          this.log(fleet, `${fleet.name} breaks off at ${this.forces.placeName(fleet.at)}: ${lost >= doc.retreatLoss ? `${Math.round(lost * 100)}% of its ships lost` : 'the odds are against it'}.`, { battle: b.id });
+          this.log(fleet, `${fleet.name} breaks off at ${this.forces.placeName(fleet.at)}: ${lost >= rule.loss ? `${Math.round(lost * 100)}% of its ships lost` : 'the odds are against it'}.`, { battle: b.id });
         }
       }
       return;
@@ -507,6 +511,8 @@ export class Autonomy {
         continue;
       }
       if (ships.transit || ships.battle !== null) continue;
+      // They gather at the yard until the order that made them is done, then sail as one.
+      if (this.economy.of(ships.side).some((s) => s.node === ships.at.node && s.sys === ships.at.sys && s.production.some((q) => q.forFleet === targetId))) continue;
       if (!this.forces.mergeBlock(target, ships)) {
         const n = this.forces.size(ships);
         this.forces.merge(target, ships);

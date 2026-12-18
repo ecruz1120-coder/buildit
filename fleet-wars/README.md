@@ -4,9 +4,22 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 8 of 11 — fleet designer and autonomy
+## Status: milestone 9 of 11 — enemy AI
 
-Milestone 8 gives every fleet its own standing orders, so whole theaters can run themselves. A fleet carries ship designs (version and fit per hull), a composition it reinforces toward, a formation, a doctrine and goals. The holographic fleet designer draws every ship individually: the commander drags stacks and groups into position, forms groups and gives them roles and standing orders, draws plays leg by leg in kilometres, and sets the playbook that says when each play runs. On auto a fleet takes, holds, patrols or raids its fronts, runs its plays, breaks off when its doctrine says, orders its own reinforcements and reports back; any direct order takes it under manual command until it is handed back. Milestones 1 to 7 are below it.
+Milestone 9 puts the other empire in the hands of an AI that plays under the player's rules: the same economy, the same fog, the same orders and the same fleet automation. A strategic layer scores fronts by yield, lane-key status and threat and gives each fleet a job: defend, attack, raid or expand. An economic layer follows a build order, keeps upkeep under income, builds to its personality's ship mix under the fleet ceiling, researches, upgrades, founds outposts, clears nests and draws on influence. A tactical layer focuses fire, forms escorts, screens and suppression groups and breaks off below its threshold. The Helians raid along the lanes, mass on one front at a time and raise interdiction fields over the lane keys they hold. The Rajians fortify, wait cloaked in ambush at their keys and fold onto quiet deep-space fronts. Easy plays the safe game. Medium mirrors the player and burns slowly, never going for the homeworld. Hard sets out to eradicate the player: it plans fifteen fronts ahead, spends whole fleets on choke points and reads the player profile, which is recorded from the first launch and kept in the browser between games. Cloaking and interdiction fields are open to the player too. Anchor battles arrive with the campaign in milestone 10. Milestones 1 to 8 are below it.
+
+| Built in milestone 9 | Where |
+| --- | --- |
+| Difficulties, personalities, scoring, build orders, ship mixes, tactics, covert operations and the profile's counters, every number proposed | `data/ai.json`, `src/data/load.ts` (`checkAiData`) |
+| Cloaking (Rajian, after Early cloaking) and gravitic interdiction fields (Helian, after Gravitic warp interdiction) | `src/sim/covert.ts`; hooks in `src/sim/forces.ts` and `src/sim/battle.ts` |
+| The enemy AI: strategic, economic and tactical layers, the three difficulties and the two personalities | `src/sim/enemyAI.ts` |
+| The player profile (lanes, ships, formations, doctrines, first attack, reactions to defeat, this game's aggression), kept in IndexedDB | `src/sim/profile.ts`, `src/ui/profileStore.ts` |
+| Focus fire; a fleet's own break-off rule set by its owner | `src/sim/battle.ts`, `src/sim/autonomy.ts` |
+| The difficulty picker on the start screen; Cloak and Interdiction field in the fleet panel; the AI's state in the debug panel | `src/ui/start.ts`, `src/ui/command.ts`, `src/ui/hud.ts`, `src/main.ts` |
+
+### Milestone 8 — fleet designer and autonomy
+
+Milestone 8 gives every fleet its own standing orders, so whole theaters can run themselves. A fleet carries ship designs (version and fit per hull), a composition it reinforces toward, a formation, a doctrine and goals. The holographic fleet designer draws every ship individually: the commander drags stacks and groups into position, forms groups and gives them roles and standing orders, draws plays leg by leg in kilometres, and sets the playbook that says when each play runs. On auto a fleet takes, holds, patrols or raids its fronts, runs its plays, breaks off when its doctrine says, orders its own reinforcements and reports back; any direct order takes it under manual command until it is handed back.
 
 | Built in milestone 8 | Where |
 | --- | --- |
@@ -154,6 +167,9 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Draw a play | **Draw a new play**, pick a group, click its legs on the hologram (right click undoes one), name it, **Save play** |
 | Auto or manual | **Take over** / **Hand back to auto** in the fleet panel, or Auto and Manual in the designer. Any move, attack, patrol, stop or hold order takes a fleet off auto |
 | Call a saved play in battle | The play buttons under the stances in the battle view |
+| Choose the enemy's difficulty | Enemy on the start screen: Easy, Medium (the default) or Hard; hover for what each plays like |
+| Cloak a Rajian fleet | **Cloak** in the fleet panel, once Early cloaking is researched and the fleet holds still. Any order uncloaks it |
+| Raise an interdiction field | **Interdiction field** in the fleet panel of a Helian fleet in a front, once Gravitic warp interdiction is researched (5,000 energy, 3 years) |
 | In a system: select a body; orbit and zoom | Left click a body or a row of the list; drag, wheel |
 | Jump to the last battle alert or report | Space |
 | Fleet stance: aggressive, defensive, hold fire, evade | Command card stance buttons |
@@ -166,10 +182,16 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Pause | Tab (the Pause key also works) or the II button |
 | Faster or slower | + and − |
 | Deselect | Esc |
-| Debug panel (fog reveal, fog side, world or battle clock, map report) | F9 |
+| Debug panel (fog reveal, fog side, world or battle clock, map report, the enemy AI's state) | F9 |
 | Controls | F1 |
 
 ## Tests
+
+Milestone 9:
+
+- `tests/covert.test.ts`: cloaking needing Early cloaking, a Rajian fleet holding still; a cloaked fleet seen only within 60 ly of an enemy sensor, or by an enemy fleet in its system; any order (move, stop, hold) uncloaking it; a cloaked fleet springing on arrivals unless it holds fire, and its squads hidden at the stealth distance until they first fire; interdiction fields needing Gravitic warp interdiction, a Helian fleet in a front and 5,000 energy, one per front; no Rajian fold landing in the front for 3 years, Helian travel unaffected, then the field fading.
+- `tests/enemyAI.test.ts`: decisions every 300, 90 and 30 hours; front value (worlds ×3, sites ×0.5, lane key +6, lane +1.5, player-held +2, Astrovalent −2); 1.2 a thousand light years; threat within 1,200 ly weighed ×8, doubled at easy and halved at hard; the Rajian deep-space bonus (+4) and fortified keys (×2); easy keeping 60% home and sending 15%; hard keeping 15% and sending its strongest; doctrines, goals and break-off rules by difficulty; choke-point fleets that never break off; roles holding between decisions; the attack odds (3:1, 1.5:1, 0.9:1) and fleets staying home when no target meets them; the Helian AI massing on one front and raiding the player's lane fronts with 35% of its attackers; its weakest fleets expanding, never its only one; no difficulty but hard going for the player's homeworld; medium starting at 47.5% and moving a third of the way toward the player's aggression between 20% and 75%; medium raiding where hard takes; hard's fifteen-front plan, choke points first; the build order; net income kept above 10% of income; half a year's upkeep held back; ships in sixes under the fleet ceiling; new ships for the nearest fleet under 150 ships within 1,500 ly; hard's counters to the player's favourite ships (+3); research in the difficulty's row order; one outpost a decision; four companies of infiltrators for nests; focus fire ×1.6 for its fleets only; escort, screen and suppression groups; Rajian defenders cloaking at keys; Helian fields over held keys; a raid's lure within 900 ly; hard's counter-formation; the profile's ships, lanes, formations, doctrines, first attack, reactions over 10 sols, storage and per-game aggression; hard's early guard (+30%) and lane weight (×1.5).
+- `scripts/e2e.cjs` also picks a difficulty on the start screen, checks the medium Helian AI has given its fleets jobs, and cloaks a Rajian fleet from the fleet panel.
 
 Milestone 8:
 
@@ -233,6 +255,28 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 8. **Calendar.** The two transition weeks fall at the end of the year (`transitionPosition`). The simulation steps in one-hour ticks.
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
+
+## Milestone 9 interpretations
+
+Every value is in `data/ai.json` and marked proposed there.
+
+1. **Same rules as the player.** The AI sees only what its own sensors and charts show (fleets through `canSee`, fronts through its own fog), pays for everything, and moves its fleets through the same fleet automation: it gives each fleet a goal, a doctrine and a break-off rule and lets the fleet carry them out. It never reads the player's hidden state, with one exception: the hard AI reads the stored player profile, which the spec allows.
+2. **Three layers on three clocks.** Strategy every 300 hours (10 sols), the economy every 90 hours (3 sols) and tactics every 30 hours (a sol).
+3. **Front scoring.** Value = worlds ×3 + station sites ×0.5 + lane key 6 + on a lane 1.5 + held by the player 2 − Astrovalent-held 2, less 1.2 per 1,000 ly from the nearest place it holds, less threat × 8 × the difficulty's risk weight. Threat is the strength it has seen within 1,200 ly of the front against its own total.
+4. **Jobs.** Its weakest fleets (two at easy and medium, three at hard) expand while unclaimed fronts remain, never its only fleet. Of the rest, a share defends (easy 60%, medium 35%, hard 15%) and a share attacks (easy 15%, medium mirroring the player between 20% and 75%, hard 85%). Fleets with no target worth the odds defend. A fleet keeps its job and target while they still hold.
+5. **Odds.** It attacks only when its strength is at least 3 (easy), 1.5 (medium) or 0.9 (hard) times what it knows is at the target. Strength is attack × health at V1, summed.
+6. **Break-off.** Its fleets break off at 30% losses or 1.2:1 odds (easy), 45% or 2:1 (medium), 80% or 5:1 (hard). Hard fleets sent to a lane key (a choke point) never break off: the spec's sacrifice for choke points.
+7. **The three games.** Easy defends and runs. Medium mirrors the player's attacks per year (4 a year reads as fully aggressive), a third of the way each decision. Its attacks on the player's fronts are raids, not conquests: the slow burn that drains and stalls rather than wipes out. Neither goes for the player's homeworld. Hard plans its next 15 fronts, lane keys first, and will strike the homeworld once it knows where it is.
+8. **Helian personality.** Every attack fleet goes to the single best target (massing on one front); 35% of attackers raid the player's lane fronts (raids last the raiding doctrine's 450 hours). A Helian fleet in a lane key it holds raises an interdiction field when it has the energy, and a raiding fleet near a Lepidex swarm (within 900 ly) vents a surge onto the player's front and withdraws.
+9. **Rajian personality.** Lane keys it holds weigh double in defence (fortifying), quiet deep-space fronts get +4 as targets (folding onto the undefended), and once Early cloaking is researched its defenders at lane keys wait cloaked.
+10. **Cloaking (proposed rule).** A Rajian fleet holding still can cloak. It is seen only within 60 ly of an enemy sensor, by an enemy fleet in the same system, or where Sirensight Wrems watch. It attacks whatever arrives unless it holds fire or evades, and in that battle its squads are spotted at the stealth distance until they first fire. Any order uncloaks it.
+11. **Interdiction fields (proposed rule).** A Helian fleet in a front can raise a field for 5,000 energy. For 3 years no Rajian fold can land in that front or pass through it. Jumps inside the front, folds out of it and Helian travel are unaffected.
+12. **Economy.** Each settlement with a free builder takes the first thing on the phase's build order it can. Nothing is ordered that would leave net capital or energy below 10% of income once its upkeep is paid, or that would dip below half a year's upkeep in the bank. Ships get a share of spare capital (35%, 50%, 70%) in batches of 6, of the hull furthest below its share of the personality's mix for the phase. The AI keeps to the fleet ceiling of its phase and rank, as the player will. New ships join the nearest fleet within 1,500 ly that has fewer than 150 ships; they gather at the yard until the order is done, then sail as one (this also applies to the player's reinforcement orders now). Otherwise they form a new fleet, which waits at the yard until it has 24 ships.
+13. **Research.** Paths are opened in the difficulty's row order (easy: development, expansion, military; medium: development, military, expansion; hard: military first), then up to three technologies a decision, cheapest first in that order. A version step is taken when it costs no more than half of the research points in hand.
+14. **Expansion and nests.** An expanding fleet goes to its front, then to the nearest system it can settle; one outpost (or station) a decision. If nests block every settleable system, four companies of infiltrators are trained, picked up and landed.
+15. **Influence.** Emergency funds when capital falls below 5% of a year's upkeep; otherwise captured charts while it can afford a year's upkeep.
+16. **Tactics.** Its fleets weight targets their squads already fire on ×1.6 (focus fire). In a fleet with heavy hulls, corvettes and frigates escort, cruisers and heavier suppress, and strike craft screen.
+17. **The player profile.** It is recorded every game, at every difficulty, and kept in the browser's IndexedDB: each in-game year, when the page is hidden, and when a game ends. It holds lanes travelled, ships built, formations and doctrines fought in, the first attack's year, what a beaten fleet (one that lost half or more) does within 10 sols, and each game's attacks per year. The hard AI uses it: +3 in its mix for the counter of each of the player's two favourite hulls, the formation that counters the player's favourite, ×1.5 defence on the player's favourite lane, 30% more fleets home until a year past the player's earliest first attack, and pursuit of beaten fleets if the player usually retreats.
 
 ## Milestone 8 interpretations
 
@@ -400,6 +444,9 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 - **Ground war scale.** Militia at 0.1% makes a 100-million colony a 100,000-strong garrison, against 1,800 troops a dropship. Taking settled worlds is therefore a late, large-fleet affair, while nests (1,000 to 8,000 creatures) are within reach early. Confirm that is the intended balance.
 - **The economy's scale.** The starting stocks, taxes and building outputs are first guesses: a homeworld earns about 260 billion UC a year, enough for some 800 fighters or 17 corvettes. These are the first numbers to tune in play.
 - **Pausing for battles.** Should the world pause when your forces enter a battle (built that way now), only slow down, or carry on unless you take command?
+- **Cloaking and interdiction.** The personalities need them and the spec has no rules for them. Both are built as proposed above (60 ly detection, a field of 5,000 energy for 3 years) and open to the player. Confirm the rules or replace them.
+- **How hard is hard.** The hard AI has been run headless, not played against. Its aggression, odds and choke-point sacrifices are the first numbers to tune in play.
+- **The AI's fleet ceiling.** The AI keeps to the same fleet ceiling as the player even though the ceiling is only enforced on the player from milestone 10. Confirm it should not build past it.
 - **Fleets on auto by default.** New fleets start on auto with no goals, which leaves them where they are, but on auto they also break off by their doctrine. Should new fleets start under manual command instead?
 - **Ship fits.** The spec names a fit per hull without saying what it changes. Built as 10% trades between attack, defense, speed and range. Confirm or replace with named fittings.
 - **Morale scale.** World morale tops out at 70% from contribution alone and fleets rest at 80%, which keeps the empire in the spec's usual 60–70%. Only victories lift above that. Confirm.

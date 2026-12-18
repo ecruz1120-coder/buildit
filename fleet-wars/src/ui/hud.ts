@@ -282,6 +282,8 @@ export class SelectionPanel {
 export class DebugPanel {
   readonly root: HTMLElement;
   forces: Forces | null = null;
+  /** The enemy AI's state (milestone 9). */
+  ai: { status(): string; events: { hours: number; text: string }[] } | null = null;
   constructor(private theater: Theater, private clock: GameClock, private map: GameMap, private onSide: (s: FactionId) => void) {
     this.root = el(`<div class="debug panel hidden"></div>`);
     this.render();
@@ -315,6 +317,7 @@ export class DebugPanel {
         <tr><td>Sim ticks</td><td data-ticks>${fmt(this.clock.ticks)}</td></tr>
         <tr><td>Energy spent on travel R/H</td><td data-energy>${this.energyText()}</td></tr>
         <tr><td>Unit records R/H</td><td data-units>${this.unitsText()}</td></tr>
+        <tr><td>Enemy AI</td><td data-ai>${escapeHtml(this.aiText())}</td></tr>
       </table>
       <div class="row"><span>Test armada at your homeworld<br><small class="muted">2,000 cruisers, 10,000 fighters and a hand-made pack of 4 corvettes, to see stacks</small></span>
         <button class="btn" data-a="armada">Add</button></div>`;
@@ -343,6 +346,13 @@ export class DebugPanel {
     if (e) e.textContent = this.energyText();
     const u = this.root.querySelector('[data-units]');
     if (u) u.textContent = this.unitsText();
+    const a = this.root.querySelector('[data-ai]');
+    if (a) a.textContent = this.aiText();
+  }
+  private aiText(): string {
+    if (!this.ai) return '—';
+    const last = this.ai.events[this.ai.events.length - 1];
+    return `${this.ai.status()}${last ? ` · last: ${last.text}` : ''}`;
   }
   private energyText(): string {
     const f = this.forces;

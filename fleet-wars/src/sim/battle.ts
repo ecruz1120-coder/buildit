@@ -42,6 +42,8 @@ export interface BattleHost {
   squadRange?(fleet: number, type: number): number;
   /** Standing-order distances (milestone 8); without them squads ignore standing orders. */
   readonly standingCfg?: DoctrineData['standing'] | null;
+  /** Weight on targets friendly squads already fire at: focus fire (enemy AI, milestone 9). */
+  focusFire?(fleet: number): number;
   /** Called after every battle step: auto fleets retreat and plays move on (milestone 8). */
   afterStep?(b: Battle): void;
 }
@@ -91,6 +93,8 @@ export interface Squad {
   /** Flank: has it swung out yet, and to which side (+1 right, -1 left)? */
   flanked: boolean;
   flankSign: number;
+  /** Came out of cloak (milestone 9): seen at the stealth distance until it first fires. */
+  cloaked: boolean;
 }
 
 export interface BattleFleet {
@@ -152,7 +156,7 @@ export class Battle {
    * centre, later ones deploy along their approach.
    */
   join(
-    fleet: { id: number; side: FactionId; stance: Stance; attacking?: boolean },
+    fleet: { id: number; side: FactionId; stance: Stance; attacking?: boolean; cloaked?: boolean },
     squads: { type: number; group: number; units: number[] }[],
     from: Vec3 | null,
     carried: boolean,
@@ -215,6 +219,7 @@ export class Battle {
         regroupAfter: false,
         flanked: false,
         flankSign: slot && slot[1] < 0 ? -1 : 1,
+        cloaked: !!fleet.cloaked,
       });
     });
   }
@@ -319,7 +324,8 @@ export class Battle {
 
   /** How far away `side` notices this squad: stealth fighters at half the usual distance. */
   detectBU(q: Squad): number {
-    return this.c.space.detectBU * (this.host.def(q.type).id === STEALTH ? this.c.craft.stealthDetectShare : 1);
+    const hidden = this.host.def(q.type).id === STEALTH || (q.cloaked && q.firedAt === -Infinity);
+    return this.c.space.detectBU * (hidden ? this.c.craft.stealthDetectShare : 1);
   }
 
   /** Does any squad of `side` see q? */
@@ -437,6 +443,7 @@ export class Battle {
     const ward = ord === 'escort' ? this.ward(q) : null;
     let strongest = 0;
     if (ord === 'suppress') for (const o of this.squads) if (o.side === enemy && this.present(o)) strongest = Math.max(strongest, this.punch(o));
+    const focus = this.host.focusFire?.(q.fleet) ?? 1;
     let best: Squad | null = null, bestScore = Infinity;
     for (const o of this.squads) {
       if (o.side !== enemy || !this.present(o) || !this.detected(q.side, o)) continue;
@@ -451,6 +458,7 @@ export class Battle {
       let w = this.counterMult(me, them) * (this.armed(o) ? 1 : 0.5) * (this.host.targetWeight?.(q.fleet, o.type) ?? 1);
       if (ord === 'screen' && them.category === 'spacecraft') w *= cfg!.screenCraftWeight;
       if (ord === 'suppress' && strongest > 0) w *= 1 + (cfg!.suppressWeight * this.punch(o)) / strongest;
+      if (focus > 1 && this.squads.some((f) => f.side === q.side && f !== q && f.target === o.id && this.present(f))) w *= focus;
       const score = d / w;
       if (score < bestScore) (bestScore = score), (best = o);
     }

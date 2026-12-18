@@ -19,6 +19,7 @@ import { el, escapeHtml, fmt } from './dom';
 import type { Research } from '../sim/research';
 import type { Morale } from '../sim/morale';
 import type { Autonomy } from '../sim/autonomy';
+import type { Covert } from '../sim/covert';
 import { big } from './systemView';
 
 type Pending = 'attackMove' | 'patrol' | 'jump' | null;
@@ -417,6 +418,8 @@ export class FleetPanel {
   morale: Morale | null = null;
   /** Doctrine, goals, auto and manual (milestone 8). */
   autonomy: Autonomy | null = null;
+  /** Cloaking and interdiction fields (milestone 9). */
+  covert: Covert | null = null;
   constructor(private forces: Forces, private cmd: CommandController) {
     this.root = el(`<div class="selection fleet-panel panel hidden"></div>`);
     this.root.addEventListener('click', (e) => {
@@ -437,6 +440,12 @@ export class FleetPanel {
         cmd.onChange();
       }
       if (a === 'designer' && one) cmd.onDesigner(one);
+      if ((a === 'cloak' || a === 'field') && one && this.covert) {
+        const r = a === 'cloak' ? this.covert.cloak(one) : this.covert.raiseField(one);
+        cmd.toast(r.ok ? (a === 'cloak' ? `${one.name} cloaks. Any order uncloaks it.` : `${one.name} raises an interdiction field.`) : r.reason, r.ok);
+        this.lastHtml = '';
+        cmd.onChange();
+      }
       if ((a === 'toauto' || a === 'tomanual') && one && this.autonomy) {
         if (a === 'toauto') this.autonomy.handBack(one);
         else this.autonomy.takeOver(one);
@@ -516,7 +525,23 @@ export class FleetPanel {
       ${this.commandHtml(f)}${this.autoHtml(f)}
       <table class="units"><tr><th>Ship</th><th>Count</th><th>Ver.</th><th>Health</th><th>Sensor</th></tr>${rows.join('')}</table>
       <ul class="orders">${orders}</ul>${note}${this.yardHtml(f)}
-      <div class="actions">${f.battle !== null ? `<button class="btn primary" data-a="command" data-battle="${f.battle}">Take command</button>` : ''}<button class="btn" data-a="center">Center view</button><span class="stance-now">Stance · ${STANCE_LABEL[f.stance]}</span></div>`;
+      <div class="actions">${f.battle !== null ? `<button class="btn primary" data-a="command" data-battle="${f.battle}">Take command</button>` : ''}<button class="btn" data-a="center">Center view</button>${this.covertHtml(f)}<span class="stance-now">Stance · ${STANCE_LABEL[f.stance]}${f.cloaked ? ' · <b class="cloaked">Cloaked</b>' : ''}</span></div>`;
+  }
+
+  /** Cloak (Rajian) and interdiction field (Helian), shown once researched (milestone 9). */
+  private covertHtml(f: Fleet): string {
+    const cv = this.covert;
+    if (!cv) return '';
+    if (f.side === 'rajian') {
+      if (!cv.research.has('rajian', cv.data.cloakTech) || f.cloaked) return '';
+      const block = cv.cloakBlock(f);
+      return `<button class="btn" data-a="cloak" ${block ? `disabled title="${escapeHtml(block)}"` : 'title="Hold still, unseen beyond a short sensor radius, and spring on whatever arrives. Any order uncloaks."'}>Cloak</button>`;
+    }
+    if (!cv.research.has('helian', cv.data.interdictionTech)) return '';
+    const field = f.transit ? undefined : cv.fieldAt(f.at.node);
+    if (field) return `<span class="small muted">Interdiction field until ${this.cmd.dateOf(field.until)}</span>`;
+    const block = cv.fieldBlock(f);
+    return `<button class="btn" data-a="field" ${block ? `disabled title="${escapeHtml(block)}"` : `title="No Rajian fold can land in this front for ${cv.data.fieldYears} years. ${cv.data.fieldEnergy.toLocaleString('en-US')} energy."`}>Interdiction field</button>`;
   }
 
   /** Auto or manual, doctrine and the goal in hand (spec: Fleet doctrines and automation). */
@@ -692,6 +717,8 @@ export class EventLog {
   private shown = '';
   /** Automated fleets' reports (milestone 8). */
   autonomy: { events: { hours: number; side: FactionId; fleet: number; text: string; place?: Place; battle?: number }[] } | null = null;
+  /** Cloak and interdiction reports (milestone 9). */
+  covert: { events: { hours: number; side: FactionId; text: string; place?: Place }[] } | null = null;
   /** Morale and commander reports (milestone 7). */
   morale: { events: { hours: number; side: FactionId; text: string; place?: Place; alert?: boolean }[] } | null = null;
   /** Research, standing and yard reports (milestone 6). */
@@ -725,7 +752,8 @@ export class EventLog {
     const rs = (this.research?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
     const mo = (this.morale?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place, alert: e.alert }));
     const au = (this.autonomy?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: e.fleet, text: e.text, place: e.place, battle: e.battle }));
-    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr, ...rs, ...mo, ...au].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
+    const cv = (this.covert?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
+    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr, ...rs, ...mo, ...au, ...cv].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
     const tail = mine.slice(-6);
     const key = tail.map((e) => `${e.hours}|${e.text}|${e.battle !== undefined && !!this.forces.battle(e.battle)}`).join('#');
     if (key === this.shown) return;

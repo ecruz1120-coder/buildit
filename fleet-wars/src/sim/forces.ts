@@ -82,6 +82,8 @@ export interface Fleet {
   /** The place it last left: where an evading fleet falls back to. */
   cameFrom: Place | null;
   heading: Vec3;
+  /** Holding still under cloak (Rajian, milestone 9): hidden beyond a short detection radius; ambushes what arrives. */
+  cloaked: boolean;
 }
 
 export interface ForcesEvent {
@@ -136,6 +138,11 @@ export class Forces implements BattleHost {
   onMerge: (into: Fleet, from: Fleet) => void = () => {};
   /** A group has left `from` to form `to`. */
   onDetach: (from: Fleet, to: Fleet) => void = () => {};
+  /** Cloaking and interdiction (milestone 9): who sees a cloaked fleet, and fronts no Rajian fold may land in. */
+  cloakSeen: (side: FactionId, fleet: Fleet, sources: SensorSource[]) => boolean = () => true;
+  interdicted: (side: FactionId, node: string) => boolean = () => false;
+  /** The enemy AI's focus-fire weight for its fleets (milestone 9). */
+  focusFire: (fleet: number) => number = () => 1;
   /** Energy spent on movement, per side; the economy draws it from the energy stock. */
   readonly energySpent: Record<FactionId, number> = { rajian: 0, helian: 0 };
   /** Systems each side has explored (visited, or surveyed by a recon ship's arrival). */
@@ -224,6 +231,7 @@ export class Forces implements BattleHost {
       battle: null,
       cameFrom: null,
       heading: [1, 0, 0],
+      cloaked: false,
     };
     this.fleets.push(fleet);
     this.markExplored(fleet, at);
@@ -569,6 +577,7 @@ export class Forces implements BattleHost {
       if (fleet.orders.length === 1) fleet.legs = plan.legs;
     }
     fleet.holding = false;
+    fleet.cloaked = false;
     // Psyonites scramble the orders of fleets near them: the order starts late.
     const delay = queue || fleet.transit ? 0 : this.orderDelay(fleet);
     if (delay > 0) fleet.time = Math.max(fleet.time, this.now + delay);
@@ -581,6 +590,7 @@ export class Forces implements BattleHost {
     fleet.orders = [];
     fleet.legs = [];
     fleet.holding = false;
+    fleet.cloaked = false;
   }
 
   hold(fleet: Fleet): void {
@@ -600,6 +610,7 @@ export class Forces implements BattleHost {
     if (from.node === to.node) return { ok: true, legs: [{ kind: 'jump', to }] };
     const side = fleet.side;
     if (!this.isFoldTarget(side, to.node)) return { ok: false, reason: 'No warp designation point there: a recon ship must survey it first.' };
+    if (this.interdicted(side, to.node)) return { ok: false, reason: `A gravitic interdiction field covers ${this.nodeName(to.node)}: no fold can land there.` };
     const range = this.jumpRange(fleet);
     // Fewest folds through designation points, each within jump range (front to front).
     const prev = new Map<string, string | null>([[from.node, null]]);
@@ -609,7 +620,7 @@ export class Forces implements BattleHost {
       for (const [node, pos] of this.nodePos) {
         if (prev.has(node)) continue;
         if (dist(this.nodePos.get(here)!, pos) > range) continue;
-        if (node !== to.node && (!this.isFoldTarget(side, node) || this.fogState(side, node) === 'unknown')) continue;
+        if (node !== to.node && (!this.isFoldTarget(side, node) || this.fogState(side, node) === 'unknown' || this.interdicted(side, node))) continue;
         prev.set(node, here);
         queue.push(node);
       }
@@ -979,6 +990,8 @@ export class Forces implements BattleHost {
   private fights(fleet: Fleet, passing: boolean): boolean {
     if (fleet.orders[0]?.kind === 'attackMove') return true;
     if (fleet.stance === 'aggressive') return true;
+    // A cloaked fleet lies in wait: it springs on whatever arrives.
+    if (fleet.cloaked && fleet.stance !== 'holdFire' && fleet.stance !== 'evade') return true;
     return fleet.stance === 'defensive' && !passing && this.has(fleet, (t) => (this.types.def(t).stats.attack ?? 0) > 0);
   }
 
@@ -1018,7 +1031,8 @@ export class Forces implements BattleHost {
     fleet.battle = b.id;
     const from = arriving ? scale(fleet.heading, -1) : null;
     const squads = this.squadsFor(fleet);
-    b.join({ id: fleet.id, side: fleet.side, stance: fleet.stance, attacking: arriving }, squads, from, !this.isUncarried(fleet), this.formation(fleet, squads), face);
+    b.join({ id: fleet.id, side: fleet.side, stance: fleet.stance, attacking: arriving, cloaked: fleet.cloaked }, squads, from, !this.isUncarried(fleet), this.formation(fleet, squads), face);
+    fleet.cloaked = false;
     this.onBattleJoin(b, fleet, arriving);
   }
 
@@ -1182,6 +1196,7 @@ export class Forces implements BattleHost {
     if (fleet.side === side) return true;
     const p = this.positionOf(fleet);
     if (!baseSources.some((s) => dist(s.pos, p) <= s.radius)) return false;
+    if (fleet.cloaked && !this.cloakSeen(side, fleet, baseSources)) return false;
     if (!fleet.transit) {
       const front = this.map.fronts.find((f) => f.id === fleet.at.node);
       if (front && NEBULA_TYPES.has(front.type)) {

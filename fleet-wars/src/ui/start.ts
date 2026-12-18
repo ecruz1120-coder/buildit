@@ -1,4 +1,4 @@
-import type { CalendarData, CampaignLength, FactionId } from '../data/types';
+import type { AiData, CalendarData, CampaignLength, DifficultyId, FactionId } from '../data/types';
 import type { GameMap } from '../sim/mapTypes';
 import { randomSeedString } from '../sim/rng';
 import { el, escapeHtml, fmt } from './dom';
@@ -7,6 +7,7 @@ export interface StartChoice {
   seed: string;
   length: CampaignLength;
   faction: FactionId;
+  difficulty: DifficultyId;
 }
 
 /**
@@ -19,6 +20,7 @@ export class StartScreen {
   private summary: HTMLElement;
   private faction: FactionId = 'rajian';
   private length: CampaignLength;
+  private difficulty: DifficultyId;
   private debounce = 0;
 
   constructor(
@@ -26,8 +28,10 @@ export class StartScreen {
     initialSeed: string,
     private onPreview: (seed: string, faction: FactionId) => GameMap | string,
     private onLaunch: (c: StartChoice) => void,
+    ai: AiData['difficulty'],
   ) {
     this.length = calendar.lengths.find((l) => l.id === calendar.defaultLength)!;
+    this.difficulty = ai.default;
     this.root = el(`
       <div class="start">
         <div class="col">
@@ -54,10 +58,14 @@ export class StartScreen {
             <label class="section">Campaign length</label>
             <div class="lengths"></div>
           </div>
+          <div>
+            <label class="section">Enemy</label>
+            <div class="difficulties"></div>
+          </div>
           <div class="mapsummary"></div>
           <div class="launch">
             <button class="btn primary" data-act="launch">Take command</button>
-            <span class="footnote">Milestone 1 · map and time</span>
+            <span class="footnote">Milestone 9 · enemy AI</span>
           </div>
         </div>
         <div></div>
@@ -78,6 +86,16 @@ export class StartScreen {
         lengths.querySelectorAll('.length').forEach((x) => x.classList.toggle('on', x === b));
       });
       lengths.appendChild(b);
+    }
+    const diffs = this.root.querySelector('.difficulties')!;
+    for (const id of ai.list) {
+      const d = ai[id];
+      const b = el(`<button class="length difficulty${id === this.difficulty ? ' on' : ''}" data-d="${id}" title="${escapeHtml(d.tip)}"><div class="ln">${escapeHtml(d.label)}</div><div class="ld">${escapeHtml(d.short)}</div></button>`);
+      b.addEventListener('click', () => {
+        this.difficulty = id;
+        diffs.querySelectorAll('.difficulty').forEach((x) => x.classList.toggle('on', x === b));
+      });
+      diffs.appendChild(b);
     }
     this.root.querySelectorAll<HTMLButtonElement>('.faction').forEach((b) =>
       b.addEventListener('click', () => {
@@ -122,6 +140,6 @@ export class StartScreen {
   }
 
   private launch(): void {
-    this.onLaunch({ seed: this.seed(), length: this.length, faction: this.faction });
+    this.onLaunch({ seed: this.seed(), length: this.length, faction: this.faction, difficulty: this.difficulty });
   }
 }
