@@ -1,0 +1,1140 @@
+{
+ "_doc": "Worlds and economy (spec: Empire management, Worlds and colonization, Infrastructure). Standard-length values; costs and yields pass through src/sim/scaling.ts. Everything not fixed by the spec is proposed.",
+ "units": {
+  "materials": "kt",
+  "capital": "UC",
+  "energy": "TJ",
+  "research": "RP"
+ },
+ "phases": {
+  "_doc": "Campaign phase by year until milestone 10 brings first contact and acts. Proposed: Pre-war until the Valor (2248), then the spec's phase years.",
+  "list": [
+   {
+    "phase": 0,
+    "label": "Pre-war",
+    "from": 0
+   },
+   {
+    "phase": 1,
+    "label": "Phase 1",
+    "from": 2248
+   },
+   {
+    "phase": 2,
+    "label": "Phase 2",
+    "from": 2303
+   },
+   {
+    "phase": 3,
+    "label": "Phase 3",
+    "from": 2453
+   },
+   {
+    "phase": 4,
+    "label": "Phase 4",
+    "from": 2650
+   },
+   {
+    "phase": 5,
+    "label": "Phase 5",
+    "from": 2920
+   }
+  ]
+ },
+ "start": {
+  "_doc": "Opening stocks per side (proposed).",
+  "materials": 400000,
+  "capital": 600000000000,
+  "energy": 150000,
+  "research": 0
+ },
+ "worldClasses": {
+  "_doc": "Population, Astrovalent control and names from the spec (Peacekeep classification); slots proposed. maxPopulation is the cap a world of that class grows toward before it climbs (proposed).",
+  "list": [
+   {
+    "id": "O-1",
+    "name": "Outpost O-1",
+    "population": 10000.0,
+    "control": 0.15,
+    "slots": 2
+   },
+   {
+    "id": "O-2",
+    "name": "Outpost O-2",
+    "population": 100000.0,
+    "control": 0.3,
+    "slots": 3
+   },
+   {
+    "id": "O-3",
+    "name": "Outpost O-3",
+    "population": 1000000.0,
+    "control": 0.5,
+    "slots": 4
+   },
+   {
+    "id": "C-1",
+    "name": "Colony C-1",
+    "population": 10000000.0,
+    "control": 0.65,
+    "slots": 6
+   },
+   {
+    "id": "C-2",
+    "name": "Colony C-2",
+    "population": 100000000.0,
+    "control": 0.8,
+    "slots": 8
+   },
+   {
+    "id": "C-3",
+    "name": "Colony C-3",
+    "population": 1000000000.0,
+    "control": 0.95,
+    "slots": 10
+   },
+   {
+    "id": "S-1",
+    "name": "Secondary S-1",
+    "population": 1000000000.0,
+    "control": 0.95,
+    "slots": 12,
+    "needs": [
+     "trade_exchange",
+     "shipyard"
+    ]
+   },
+   {
+    "id": "S-2",
+    "name": "Secondary S-2",
+    "population": 7000000000.0,
+    "control": 0.95,
+    "slots": 14
+   },
+   {
+    "id": "S-3",
+    "name": "Secondary S-3",
+    "population": 15000000000.0,
+    "control": 0.95,
+    "slots": 16
+   },
+   {
+    "id": "P",
+    "name": "Prime",
+    "population": 0,
+    "control": 1,
+    "slots": 20,
+    "homeworldOnly": true
+   }
+  ]
+ },
+ "habitability": {
+  "_doc": "Grades and highest class from the spec (the highest class is the spec's proposal). weightOnWorldSystems: the roll for a front's habitable-world systems, which the spec calls ideal to colonize (proposed). growthPerYear: population growth while supplied, morale above 50% and Astrovalents under control (proposed). cap: the population the grade can hold (proposed).",
+  "list": [
+   {
+    "id": "H-3",
+    "label": "Fully habitable",
+    "maxClass": "S-3",
+    "weightOnWorldSystems": 0.3,
+    "growthPerYear": 0.08,
+    "cap": 20000000000.0
+   },
+   {
+    "id": "H-2",
+    "label": "Habitable in places",
+    "maxClass": "C-3",
+    "weightOnWorldSystems": 0.4,
+    "growthPerYear": 0.06,
+    "cap": 2500000000.0
+   },
+   {
+    "id": "H-1",
+    "label": "Needs terraforming or biodomes",
+    "maxClass": "O-3",
+    "weightOnWorldSystems": 0.2,
+    "growthPerYear": 0.04,
+    "cap": 3000000.0
+   },
+   {
+    "id": "UH-1",
+    "label": "Unsafe for long exposure",
+    "maxClass": "O-1",
+    "weightOnWorldSystems": 0.1,
+    "growthPerYear": 0.02,
+    "cap": 30000.0
+   },
+   {
+    "id": "UH-2",
+    "label": "Unsafe for all life",
+    "maxClass": null,
+    "weightOnWorldSystems": 0,
+    "growthPerYear": 0,
+    "cap": 0
+   },
+   {
+    "id": "UH-3",
+    "label": "Unsafe for all life",
+    "maxClass": null,
+    "weightOnWorldSystems": 0,
+    "growthPerYear": 0,
+    "cap": 0
+   }
+  ]
+ },
+ "population": {
+  "_doc": "Proposed.",
+  "moraleNeeded": 0.5,
+  "cutSupplyShrinkPerYear": 0.03,
+  "outpostStart": 10000.0,
+  "homeworld": 12000000000.0,
+  "worldMoraleStart": 0.65,
+  "startColonyPopulation": [
+   20000000.0,
+   150000000.0
+  ],
+  "primeGrowthPerYear": 0.004,
+  "primeCapShare": 1.25
+ },
+ "ratings": {
+  "_doc": "Five ratings 1 to 5 per world (spec). A rating scales what its buildings and taxes give: factor = base + perPoint x rating (proposed: 0.8 at 1, 1.6 at 5).",
+  "base": 0.6,
+  "perPoint": 0.2,
+  "weights": [
+   0.15,
+   0.25,
+   0.3,
+   0.2,
+   0.1
+  ]
+ },
+ "taxes": {
+  "_doc": "Homeworld taxes and colony taxes: capital per person per year, times the Economic rating factor (proposed).",
+  "perPerson": 18
+ },
+ "stations": {
+  "_doc": "Stations S-1 to S-5 (spec: up to 5,000 people, to 50 million; slots 1, 2, 4, 6, 8 as the spec proposes). Other figures proposed.",
+  "levels": [
+   {
+    "id": "S-1",
+    "name": "Small outpost",
+    "population": 5000,
+    "slots": 1
+   },
+   {
+    "id": "S-2",
+    "name": "Station",
+    "population": 100000.0,
+    "slots": 2
+   },
+   {
+    "id": "S-3",
+    "name": "Large station",
+    "population": 1000000.0,
+    "slots": 4
+   },
+   {
+    "id": "S-4",
+    "name": "Orbital city",
+    "population": 10000000.0,
+    "slots": 6
+   },
+   {
+    "id": "S-5",
+    "name": "Mega station",
+    "population": 50000000.0,
+    "slots": 8
+   }
+  ],
+  "growthPerYear": 0.06,
+  "startPopulation": 800,
+  "cost": {
+   "materials": 60000,
+   "capital": 40000000000,
+   "energy": 4000
+  },
+  "buildCycles": 6,
+  "siteKinds": {
+   "station": {
+    "label": "Station site",
+    "allows": "any"
+   },
+   "listening": {
+    "label": "Listening post",
+    "allows": [
+     "survey_station",
+     "communication_line",
+     "fusion_reactor",
+     "defense_platform",
+     "lane_relay"
+    ],
+    "sensorBonus": true
+   },
+   "resource": {
+    "label": "Mining station",
+    "allows": [
+     "extraction_works",
+     "fusion_reactor",
+     "thermal_reactor",
+     "defense_platform"
+    ],
+    "materialsMultiplier": 1.5
+   }
+  }
+ },
+ "colonize": {
+  "_doc": "Founding an outpost (proposed until milestone 5 adds nests and ground forces): a fleet in the system sends an expedition to the world; on landing the world must be held 6 cycles (spec) before it becomes an O-1 outpost.",
+  "cost": {
+   "materials": 30000,
+   "capital": 25000000000,
+   "energy": 3000
+  },
+  "holdCycles": 6
+ },
+ "inSystem": {
+  "_doc": "Flights between a system's bodies (proposed; open question). Speed in AU per hour. Rajian ships recalibrate after a flight, 1 cycle (proposed).",
+  "auPerHour": 0.05,
+  "rajianRecalibrationCycles": 1
+ },
+ "upkeep": {
+  "_doc": "Per ship per year: a share of its V1 capital cost, and energy by category (proposed).",
+  "shipCapitalShare": 0.02,
+  "shipEnergy": {
+   "spacecraft": 0.4,
+   "warship": 30
+  }
+ },
+ "shipCosts": {
+  "_doc": "Capital is the ship's UC cost (spec, V1 figure). Materials and energy per UC are proposed.",
+  "materialsPerUC": 1e-07,
+  "energyPerUC": 2e-09
+ },
+ "buildHours": {
+  "_doc": "Build time per ship at one production line (proposed). Lines: one per building that builds the hull.",
+  "recon": 900,
+  "fighter": 90,
+  "interceptor": 75,
+  "bomber": 150,
+  "stealth_fighter": 150,
+  "swarm_drone": 15,
+  "corvette": 2700,
+  "frigate": 4500,
+  "destroyer": 7200,
+  "cruiser": 10800,
+  "battleship": 18000,
+  "carrier": 22500,
+  "dreadnought": 27000,
+  "mothership": 36000
+ },
+ "supply": {
+  "_doc": "A front produces only while connected to the homeworld (spec). Helians: an unbroken chain of held lane fronts; Rajians: held fronts each within fold range of the next (the spacecraft jump range, proposed). A front counts as held when the side controls it: it holds more of its worlds and stations than the other empire (spec: Front control); the start state's held fronts count too.",
+  "rajianLinkLy": 2200
+ },
+ "buildings": [
+  {
+   "id": "fusion_reactor",
+   "name": "Fusion reactor",
+   "path": "development",
+   "phase": 0,
+   "minClass": "O-1",
+   "station": true,
+   "does": "Energy",
+   "output": {
+    "energy": 6000,
+    "rating": "E"
+   },
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 300000000.0,
+    "energy": 0
+   }
+  },
+  {
+   "id": "extraction_works",
+   "name": "Extraction works",
+   "path": "development",
+   "phase": 0,
+   "minClass": "O-1",
+   "station": true,
+   "does": "Materials",
+   "output": {
+    "materials": 9000,
+    "rating": "RS"
+   },
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "fabrication_plant",
+   "name": "Fabrication plant",
+   "path": "development",
+   "phase": 1,
+   "minClass": "O-2",
+   "station": false,
+   "does": "Cuts build cost and time on this world",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "buildCostCut": 0.15,
+   "buildTimeCut": 0.25
+  },
+  {
+   "id": "thermal_reactor",
+   "name": "Thermal reactor",
+   "path": "development",
+   "phase": 2,
+   "minClass": "O-3",
+   "station": true,
+   "does": "More energy, best on volcanic worlds",
+   "output": {
+    "energy": 14000,
+    "rating": "E"
+   },
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "volcanicMultiplier": 1.6
+  },
+  {
+   "id": "foundry",
+   "name": "Foundry",
+   "path": "development",
+   "phase": 2,
+   "minClass": "C-1",
+   "station": false,
+   "does": "Hull materials for frigates and larger",
+   "output": {
+    "materials": 12000,
+    "rating": "RS"
+   },
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "enables": [
+    "frigate",
+    "destroyer",
+    "cruiser"
+   ]
+  },
+  {
+   "id": "trade_exchange",
+   "name": "Trade exchange",
+   "path": "development",
+   "phase": 2,
+   "minClass": "C-1",
+   "station": false,
+   "does": "Capital from the population",
+   "output": {
+    "capitalPerPerson": 10,
+    "rating": "T"
+   },
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "research_institute",
+   "name": "Research institute",
+   "path": "development",
+   "phase": 3,
+   "minClass": "C-2",
+   "station": false,
+   "does": "Research points",
+   "output": {
+    "research": 400,
+    "rating": "R"
+   },
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "antimatter_plant",
+   "name": "Antimatter plant",
+   "path": "development",
+   "phase": 3,
+   "minClass": "C-2",
+   "station": false,
+   "does": "Large energy output for capital fleets",
+   "output": {
+    "energy": 60000,
+    "rating": "E"
+   },
+   "cost": {
+    "materials": 80000,
+    "capital": 60000000000.0,
+    "energy": 8000
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 2000000000.0,
+    "energy": 0
+   }
+  },
+  {
+   "id": "capital_foundry",
+   "name": "Capital foundry",
+   "path": "development",
+   "phase": 3,
+   "minClass": "C-3",
+   "station": false,
+   "does": "Hull materials for battleships and larger",
+   "output": {
+    "materials": 30000,
+    "rating": "RS"
+   },
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "enables": [
+    "battleship",
+    "carrier",
+    "dreadnought",
+    "mothership"
+   ]
+  },
+  {
+   "id": "automated_industry",
+   "name": "Automated industry",
+   "path": "development",
+   "phase": 4,
+   "minClass": "S-1",
+   "station": false,
+   "does": "Raises every yield on the world",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "yieldBoost": 0.3
+  },
+  {
+   "id": "sector_reserve",
+   "name": "Sector reserve",
+   "path": "development",
+   "phase": 5,
+   "minClass": "S-2",
+   "station": false,
+   "does": "Stockpile that feeds nearby worlds and fleets",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "garrison",
+   "name": "Garrison",
+   "path": "military",
+   "phase": 0,
+   "minClass": "O-1",
+   "station": false,
+   "does": "Houses defenders and raises their defense",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "barracks",
+   "name": "Barracks",
+   "path": "military",
+   "phase": 0,
+   "minClass": "O-2",
+   "station": false,
+   "does": "Builds scouts, infiltrators and defenders",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "light_shipyard",
+   "name": "Light shipyard",
+   "path": "military",
+   "phase": 0,
+   "minClass": "O-2",
+   "station": false,
+   "does": "Builds and repairs spacecraft and recon ships",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "builds": [
+    "recon",
+    "fighter",
+    "interceptor",
+    "bomber",
+    "stealth_fighter",
+    "swarm_drone"
+   ]
+  },
+  {
+   "id": "military_recruitment",
+   "name": "Military recruitment center",
+   "path": "military",
+   "phase": 1,
+   "minClass": "O-3",
+   "station": false,
+   "does": "The defender branch: 1% of population as defenders",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "shipyard",
+   "name": "Shipyard",
+   "path": "military",
+   "phase": 1,
+   "minClass": "C-1",
+   "station": false,
+   "does": "Builds and repairs corvettes to cruisers",
+   "output": {},
+   "cost": {
+    "materials": 60000,
+    "capital": 30000000000.0,
+    "energy": 5000
+   },
+   "buildCycles": 6,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "builds": [
+    "corvette",
+    "frigate",
+    "destroyer",
+    "cruiser"
+   ]
+  },
+  {
+   "id": "fleet_academy",
+   "name": "Fleet academy",
+   "path": "military",
+   "phase": 2,
+   "minClass": "C-1",
+   "station": false,
+   "does": "Trains crews and supplies new commanders",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "defense_platform",
+   "name": "Defense platform",
+   "path": "military",
+   "phase": 2,
+   "minClass": "station",
+   "station": true,
+   "does": "Guns in orbit",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "capital_shipyard",
+   "name": "Capital shipyard",
+   "path": "military",
+   "phase": 3,
+   "minClass": "C-3",
+   "station": false,
+   "does": "Builds and repairs battleships, carriers and dreadnoughts",
+   "output": {},
+   "cost": {
+    "materials": 200000,
+    "capital": 200000000000.0,
+    "energy": 20000
+   },
+   "buildCycles": 12,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "builds": [
+    "battleship",
+    "carrier",
+    "dreadnought",
+    "mothership"
+   ]
+  },
+  {
+   "id": "planetary_shield",
+   "name": "Planetary shield",
+   "path": "military",
+   "phase": 3,
+   "minClass": "C-3",
+   "station": false,
+   "does": "Blocks bombardment",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "overhaul_dock",
+   "name": "Overhaul dock",
+   "path": "military",
+   "phase": 4,
+   "minClass": "C-2",
+   "station": false,
+   "does": "Faster repairs and faster retrofit spread",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "armada_command",
+   "name": "Armada command",
+   "path": "military",
+   "phase": 5,
+   "minClass": "S-1",
+   "station": false,
+   "does": "Coordinates fleets across a theater",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "communication_line",
+   "name": "Communication line",
+   "path": "expansion",
+   "phase": 0,
+   "minClass": "O-1",
+   "station": true,
+   "does": "Extends communications and command range",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "commsLy": 2200
+  },
+  {
+   "id": "survey_station",
+   "name": "Survey station",
+   "path": "expansion",
+   "phase": 0,
+   "minClass": "O-1",
+   "station": true,
+   "does": "Wide sensor view, reveals nearby worlds",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "sensorLy": 2600
+  },
+  {
+   "id": "supply_depot",
+   "name": "Supply line depot",
+   "path": "expansion",
+   "phase": 1,
+   "minClass": "O-2",
+   "station": false,
+   "does": "Extends supply range and counts as a fleet base",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "rations_store",
+   "name": "Rations store",
+   "path": "expansion",
+   "phase": 1,
+   "minClass": "O-2",
+   "station": false,
+   "does": "Supports population growth and feeds ground battles",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "growthBoost": 0.25
+  },
+  {
+   "id": "lane_relay",
+   "name": "Lane relay or fold beacon",
+   "path": "expansion",
+   "phase": 1,
+   "minClass": "station",
+   "station": true,
+   "does": "Helian lane travel or Rajian fold arrival",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "colony_support_hub",
+   "name": "Colony support hub",
+   "path": "expansion",
+   "phase": 2,
+   "minClass": "O-3",
+   "station": false,
+   "does": "Speeds the growth of nearby outposts",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "frontGrowthBoost": 0.3
+  },
+  {
+   "id": "trade_line_port",
+   "name": "Trade line port",
+   "path": "expansion",
+   "phase": 2,
+   "minClass": "C-1",
+   "station": false,
+   "does": "Capital from trade routes between worlds",
+   "output": {
+    "capitalPerWorld": 4000000000.0,
+    "rating": "T"
+   },
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "forward_depot",
+   "name": "Forward depot",
+   "path": "expansion",
+   "phase": 3,
+   "minClass": "O-2",
+   "station": false,
+   "does": "Repair and resupply far from home",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "terraforming_works",
+   "name": "Terraforming works",
+   "path": "expansion",
+   "phase": 4,
+   "minClass": "O-3",
+   "station": false,
+   "does": "Raises habitability one grade",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   }
+  },
+  {
+   "id": "quantum_node",
+   "name": "Quantum-locked node",
+   "path": "expansion",
+   "phase": 4,
+   "minClass": "C-1",
+   "station": false,
+   "does": "Instant communications across 1,000 ly",
+   "output": {},
+   "cost": {
+    "materials": 20000,
+    "capital": 8000000000.0,
+    "energy": 1500
+   },
+   "buildCycles": 3,
+   "upkeep": {
+    "capital": 400000000.0,
+    "energy": 60
+   },
+   "helianPhase": 5
+  }
+ ],
+ "starts": {
+  "_doc": "The homeworld's opening buildings, and each opening colony's (proposed).",
+  "homeworld": {
+   "fusion_reactor": 4,
+   "extraction_works": 4,
+   "garrison": 2,
+   "barracks": 1,
+   "light_shipyard": 2,
+   "communication_line": 1,
+   "survey_station": 1
+  },
+  "colony": {
+   "fusion_reactor": 1,
+   "extraction_works": 1,
+   "garrison": 1
+  }
+ },
+ "bodies": {
+  "_doc": "How a system's bodies are rolled (proposed): planets by star class, orbits log-spaced in AU and scaled by the star's light, moons and belts.",
+  "planets": {
+   "O": [
+    0,
+    3
+   ],
+   "B": [
+    0,
+    4
+   ],
+   "A": [
+    1,
+    6
+   ],
+   "F": [
+    3,
+    10
+   ],
+   "G": [
+    3,
+    10
+   ],
+   "K": [
+    2,
+    9
+   ],
+   "M": [
+    1,
+    7
+   ],
+   "D": [
+    0,
+    3
+   ]
+  },
+  "luminosity": {
+   "O": 30000,
+   "B": 600,
+   "A": 15,
+   "F": 2.5,
+   "G": 1,
+   "K": 0.35,
+   "M": 0.04,
+   "D": 0.002
+  },
+  "beltChance": 0.55,
+  "innerAU": 0.25,
+  "spacing": [
+   1.4,
+   2.1
+  ]
+ },
+ "settlementUpkeep": {
+  "_doc": "Each colony and station adds upkeep (spec: Cost of growth). Per year, proposed: worlds by class index (O-1 = 1), stations by level.",
+  "world": {
+   "capital": 600000000.0,
+   "energy": 40
+  },
+  "station": {
+   "capital": 1200000000.0,
+   "energy": 120
+  }
+ },
+ "shields": {
+  "_doc": "Energy at zero drops shields (spec): ships of a side with no energy fight at this share of their resistance (proposed).",
+  "resistanceShare": 0.5
+ },
+ "hullMaterials": {
+  "_doc": "Foundries supply hull materials (spec): frigates to cruisers need a supplied foundry in the empire, battleships and larger a capital foundry (proposed reading).",
+  "foundry": [
+   "frigate",
+   "destroyer",
+   "cruiser"
+  ],
+  "capital_foundry": [
+   "battleship",
+   "carrier",
+   "dreadnought",
+   "mothership"
+  ]
+ }
+}

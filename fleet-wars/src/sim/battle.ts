@@ -25,6 +25,8 @@ export interface BattleHost {
   kill(side: FactionId, fleet: number, i: number): void;
   /** A swarm drone splits: returns the new records (the original keeps its slot). */
   splitDrone(side: FactionId, fleet: number, i: number, parts: number): number[];
+  /** Share of resistance a side's shields give now (below 1 when its energy runs out). */
+  shieldFactor?(side: FactionId): number;
 }
 
 export interface SquadOrder {
@@ -493,7 +495,7 @@ export class Battle {
     while (t.units.length) {
       const target = t.units[0];
       const rec = this.host.record(t.side, target);
-      const resistance = this.host.stat(rec.type, rec.version, 'resistance', rec.split) * defense * (1 - pierce);
+      const resistance = this.host.stat(rec.type, rec.version, 'resistance', rec.split) * defense * (1 - pierce) * (this.host.shieldFactor?.(t.side) ?? 1);
       if (dmg < 0) dmg = Battle.hit(attack, resistance, minShare) * mult;
       this.damageDealt[q.side] += Math.min(dmg, rec.health);
       this.lastDamageAt = this.time;

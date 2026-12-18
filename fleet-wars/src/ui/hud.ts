@@ -8,6 +8,8 @@ import { dist } from '../sim/vec';
 import type { Pickable, Theater } from '../render/theater';
 import { el, escapeHtml, fmt } from './dom';
 import type { Forces } from '../sim/forces';
+import type { Economy } from '../sim/economy';
+import { big } from './systemView';
 
 const FACTION_NAME: Record<FactionId, string> = { rajian: 'Rajian Star Command', helian: 'Helian Fleet Command' };
 const FACTION_SUB: Record<FactionId, string> = { rajian: 'Warp fold · Rajia Prime', helian: 'Hyperlane · Helio Prime' };
@@ -20,7 +22,9 @@ export class TopBar {
   private speedButtons: HTMLButtonElement[] = [];
   private lastText = '';
 
-  constructor(private clock: GameClock, calendar: CalendarData, faction: FactionId, seed: string, handlers: { help: () => void; debug: () => void; menu: () => void }) {
+  private stocksEl: HTMLElement;
+  private lastStocks = '';
+  constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, handlers: { help: () => void; debug: () => void; menu: () => void }) {
     this.root = el(`
       <div class="topbar">
         <div class="side">
@@ -32,6 +36,7 @@ export class TopBar {
           <div class="speeds"></div>
         </div>
         <div class="side right">
+          <div class="stocks"></div>
           <span class="seed-chip">SEED <b>${escapeHtml(seed)}</b></span>
           <button class="btn icon" data-a="debug" title="Debug (F9)">DBG</button>
           <button class="btn icon" data-a="help" title="Controls (F1)">?</button>
@@ -40,6 +45,7 @@ export class TopBar {
       </div>`);
     this.date = this.root.querySelector('.date')!;
     this.meta = this.root.querySelector('.meta')!;
+    this.stocksEl = this.root.querySelector('.stocks')!;
     const speeds = this.root.querySelector('.speeds')!;
     calendar.speeds.forEach((s, i) => {
       const b = el<HTMLButtonElement>(`<button class="btn" title="${s.id === 'pause' ? 'Pause (Tab)' : `${s.label} speed (+/−)`}">${s.label}</button>`);
@@ -61,7 +67,18 @@ export class TopBar {
     }
     const mode = c.mode === 'world' ? 'World clock' : '<span class="battle">Battle clock</span>';
     const rate = c.mode === 'world' ? `1 yr / ${fmt(c.length.secondsPerYear / (c.speed.factor || 1))} s` : `${fmt(c.length.battleSolsPerMinute * c.speed.factor, 2)} sol/min`;
-    const meta = `${mode} · <b>${c.length.label}</b> · ${c.paused ? '<b>Paused</b>' : rate} · Pre-war`;
+    const meta = `${mode} · <b>${c.length.label}</b> · ${c.paused ? '<b>Paused</b>' : rate} · ${this.economy?.phaseLabel() ?? 'Pre-war'}`;
+    if (this.economy) {
+      const st = this.economy.stocks[this.faction];
+      const r = this.economy.rates(this.faction);
+      const item = (k: 'materials' | 'capital' | 'energy' | 'research', label: string, title: string) =>
+        `<div class="stock ${st[k] <= 0 && k !== 'research' ? 'empty' : ''}" title="${title} · income ${big(r.income[k])}/yr · upkeep ${big(r.upkeep[k])}/yr"><span class="k">${label}</span><span class="v mono">${big(st[k])}</span><span class="d mono ${r.net[k] < 0 ? 'neg' : ''}">${r.net[k] >= 0 ? '+' : ''}${big(r.net[k])}/yr</span></div>`;
+      const html = item('materials', 'Materials', 'Materials (kt)') + item('capital', 'Capital', 'Capital (UC)') + item('energy', 'Energy', 'Energy (TJ)') + item('research', 'Research', 'Research points (spent from milestone 6)');
+      if (html !== this.lastStocks) {
+        this.stocksEl.innerHTML = html;
+        this.lastStocks = html;
+      }
+    }
     if (this.meta.innerHTML !== meta) this.meta.innerHTML = meta;
     this.speedButtons.forEach((b, i) => b.classList.toggle('active', i === c.speedIndex));
   }
@@ -73,6 +90,8 @@ const OWNER_LABEL: Record<string, string> = { rajian: 'Rajian', helian: 'Helian'
 export class SelectionPanel {
   readonly root: HTMLElement;
   forces: Forces | null = null;
+  economy: Economy | null = null;
+  onSystem: (node: string, sys: number) => void = () => {};
   constructor(private theater: Theater, private data: MapData) {
     this.root = el(`<div class="selection panel hidden"></div>`);
   }
@@ -89,6 +108,22 @@ export class SelectionPanel {
     this.root.querySelector('[data-a=close]')?.addEventListener('click', () => this.theater.select(null));
     this.root.querySelector('[data-a=region]')?.addEventListener('click', () => this.theater.enterRegion(p.kind === 'system' ? p.node : p.id));
     this.root.querySelector('[data-a=theater]')?.addEventListener('click', () => this.theater.exitRegion());
+    this.root.querySelector('[data-a=system]')?.addEventListener('click', () => {
+      if (p.kind === 'system') this.onSystem(p.node, p.sys);
+      else if (p.kind === 'homeworld') this.onSystem(p.id, 0);
+    });
+  }
+
+  /** Who holds what in a front, and whether it is supplied (milestone 4). */
+  private holdingsHtml(node: string, side: FactionId): string {
+    const e = this.economy;
+    if (!e) return '';
+    const h = e.holdings(node);
+    const supplied = e.supplied(side).has(node);
+    const control = e.controls(side, node);
+    return `<div class="stat" style="grid-column: span 2"><div class="k">Worlds and stations held</div><div class="v">Rajian ${h.rajian} · Helian ${h.helian}</div></div>
+      <div class="stat"><div class="k">Your control</div><div class="v ${control ? '' : 'muted'}">${control ? 'Controlled' : 'Not controlled'}</div></div>
+      <div class="stat"><div class="k">Supply</div><div class="v ${supplied ? '' : 'muted'}">${supplied ? 'Connected' : 'Not connected'}</div></div>`;
   }
 
   private fogPill(s: FogState): string {
@@ -135,6 +170,7 @@ export class SelectionPanel {
         <div class="stat"><div class="k">Sighting</div><div class="v">R ${this.fogPill(fog.rajian.get(id)!)} · H ${this.fogPill(fog.helian.get(id)!)}</div></div>
         <div class="stat"><div class="k">Star systems</div><div class="v">${f.systems.length} <small>· ${fmt(f.clusterRadius * 2)} ly across</small></div></div>
         <div class="stat"><div class="k">Explored</div><div class="v">${explored} of ${f.systems.length}</div><div class="bar"><i style="width:${(explored / f.systems.length) * 100}%"></i></div></div>
+        ${this.holdingsHtml(f.id, side)}
         ${foldable ? `<div class="stat" style="grid-column: span 2"><div class="k">Rajian fold</div><div class="v">${foldable}</div></div>` : ''}
         ${yieldStat('materials', 'Materials')}
         ${yieldStat('energy', 'Energy')}
@@ -169,8 +205,28 @@ export class SelectionPanel {
         <div class="stat"><div class="k">From cluster centre</div><div class="v">${fmt(centre)} <small>ly</small></div></div>
         <div class="stat" style="grid-column: span 2"><div class="k">Your fleets here</div><div class="v">${here.length ? here.join(', ') : '—'}</div></div>
       </div>
-      <div class="effect">${explored ? `<b>${escapeHtml(roles.labels[s.role])}.</b> ${escapeHtml(roles.effects[s.role])} Colonies, stations and conquest arrive with later milestones.` : 'Uncharted: send a ship here, or a recon ship into the front, to explore it.'}</div>
-      <div class="actions"><button class="btn" data-a="center">Center view</button><button class="btn" data-a="theater">Theater view <kbd>⌫</kbd></button></div>`;
+      ${explored ? this.settlementHtml(node, sys, side) : ''}
+      <div class="effect">${explored ? `<b>${escapeHtml(roles.labels[s.role])}.</b> ${escapeHtml(roles.effects[s.role])}` : 'Uncharted: send a ship here, or a recon ship into the front, to explore it.'}</div>
+      <div class="actions">${explored ? '<button class="btn primary" data-a="system">Enter system <kbd>Enter</kbd></button>' : ''}<button class="btn" data-a="center">Center view</button><button class="btn" data-a="theater">Theater view <kbd>⌫</kbd></button></div>`;
+  }
+
+  /** The system's settlement, or its projected yield against upkeep once scouted (spec: Choosing what to take). */
+  private settlementHtml(node: string, sys: number, side: FactionId): string {
+    const e = this.economy;
+    if (!e) return '';
+    const s = e.settlementAt(node, sys);
+    if (s) {
+      const own = s.side === side;
+      return `<div class="grid"><div class="stat" style="grid-column: span 2"><div class="k">${own ? 'Your' : 'Enemy'} ${s.kind}</div><div class="v">${escapeHtml(s.name)} · ${escapeHtml(e.classOf(s).name)}</div></div>
+        <div class="stat"><div class="k">Population</div><div class="v">${big(s.population)}</div></div>
+        <div class="stat"><div class="k">Buildings</div><div class="v">${s.buildings.length} of ${e.slots(s)}</div></div></div>`;
+    }
+    const p = e.projection(node, sys);
+    if (!p.body) return '';
+    const net = (k: 'materials' | 'capital' | 'energy') => p.yields[k] - p.upkeep[k];
+    const hab = p.body.world ? `${p.body.habitability} · up to ${e.habitabilityDef(p.body.habitability).maxClass ?? 'never settled'}` : e.data.stations.siteKinds[p.body.site!].label;
+    return `<div class="grid"><div class="stat" style="grid-column: span 2"><div class="k">${p.body.world ? 'Habitable world' : 'Orbital site'}</div><div class="v">${escapeHtml(p.body.name)} · ${escapeHtml(hab)}</div></div>
+      <div class="stat" style="grid-column: span 2"><div class="k">Projected per year, developed</div><div class="v mono">M ${big(net('materials'))} · UC ${big(net('capital'))} · E ${big(net('energy'))}</div></div></div>`;
   }
 
   private homeHtml(id: string, map: GameMap, side: FactionId): string {
@@ -195,7 +251,8 @@ export class SelectionPanel {
             ? 'Your capital. Home territory holds the homeworld, its settled colonies and the gate front of each lane.'
             : 'The enemy capital. Its position should be unknown to you; it shows here only through the debug reveal.'
       }</div>
-      <div class="actions"><button class="btn" data-a="center">Center view</button></div>`;
+      ${ownHome && this.economy ? this.settlementHtml(h.id, 0, side) : ''}
+      <div class="actions">${ownHome ? '<button class="btn primary" data-a="system">Enter system <kbd>Enter</kbd></button>' : ''}<button class="btn" data-a="center">Center view</button></div>`;
   }
 }
 

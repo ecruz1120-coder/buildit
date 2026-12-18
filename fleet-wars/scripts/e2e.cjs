@@ -255,6 +255,32 @@ const { chromium } = require('playwright');
     if (closed.open || closed.mode !== 'world') failures.push('Escape did not hand the battle back');
   }
 
+  // Worlds and economy: stocks in the top bar; the homeworld's system view; queue a building.
+  const stocks = await page.$$eval('.topbar .stock', (els) => els.length);
+  if (stocks !== 4) failures.push(`top bar shows ${stocks} stocks, not 4`);
+  await page.evaluate(() => window.fleetWars.theater.select({ kind: 'homeworld', id: 'rajia' }));
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  if (!(await page.evaluate(() => window.fleetWars.session.systemView.open))) failures.push('Enter on the homeworld did not open its system view');
+  else {
+    const panel = await page.$eval('.sv-panel', (e) => e.textContent);
+    if (!/Prime/.test(panel)) failures.push('the homeworld panel does not show the Prime class');
+    const before = await page.evaluate(() => window.fleetWars.session.economy.of('rajian').find((s) => s.prime).construction.length);
+    await page.click('.sv-panel summary');
+    await page.click('.sv-panel .opt[data-id="fusion_reactor"]');
+    await page.waitForTimeout(200);
+    const after = await page.evaluate(() => window.fleetWars.session.economy.of('rajian').find((s) => s.prime).construction.length);
+    if (after !== before + 1) failures.push('clicking Fusion reactor did not queue it');
+    await page.click('.sv-panel .hull [data-a="ship"][data-id="fighter"][data-n="5"]');
+    await page.waitForTimeout(200);
+    const q = await page.evaluate(() => window.fleetWars.session.economy.of('rajian').find((s) => s.prime).production.length);
+    if (q < 1) failures.push('the fighter order did not reach the production queue');
+    await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/system.png` : '/tmp/fw-system.png' });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    if (await page.evaluate(() => window.fleetWars.session.systemView.open)) failures.push('Escape did not close the system view');
+  }
+
   console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians; recon folded to ${fold}.`);
   if (errors.length) failures.push(...errors.map((e) => `page error: ${e}`));
   await browser.close();

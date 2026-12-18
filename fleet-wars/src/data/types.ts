@@ -262,3 +262,104 @@ export interface CombatData {
   stances: { default: Stance; reconDefault: Stance; defensiveLeashBU: number; evadeLeaveHours: number };
   hiddenBonus: { start: number; max: number; fullKills: number; minHoldHours: number; escortBU: number; carrierLineShare: number };
 }
+
+// ───────────────────────────── economy (milestone 4) ─────────────────────────────
+
+export type StockKey = 'materials' | 'capital' | 'energy' | 'research';
+export type Stocks = Record<StockKey, number>;
+export type Cost = { materials: number; capital: number; energy: number };
+export type RatingKey = 'RS' | 'E' | 'T' | 'R' | 'M';
+export type BuildingPath = 'development' | 'military' | 'expansion';
+
+export interface WorldClassDef {
+  id: string;
+  name: string;
+  population: number;
+  control: number;
+  slots: number;
+  needs?: string[];
+  homeworldOnly?: boolean;
+}
+
+export interface HabitabilityDef {
+  id: string;
+  label: string;
+  maxClass: string | null;
+  weightOnWorldSystems: number;
+  growthPerYear: number;
+  cap: number;
+}
+
+export interface BuildingDef {
+  id: string;
+  name: string;
+  path: BuildingPath;
+  phase: number;
+  /** Smallest world class, or 'station' for station-only buildings. */
+  minClass: string;
+  station: boolean;
+  does: string;
+  output: { energy?: number; materials?: number; research?: number; capitalPerPerson?: number; capitalPerWorld?: number; rating?: RatingKey };
+  cost: Cost;
+  buildCycles: number;
+  upkeep: { capital: number; energy: number };
+  builds?: string[];
+  enables?: string[];
+  buildCostCut?: number;
+  buildTimeCut?: number;
+  yieldBoost?: number;
+  growthBoost?: number;
+  frontGrowthBoost?: number;
+  volcanicMultiplier?: number;
+  commsLy?: number;
+  sensorLy?: number;
+  helianPhase?: number;
+}
+
+export type SiteKind = 'station' | 'listening' | 'resource';
+
+export interface EconomyData {
+  units: Record<StockKey, string>;
+  phases: { list: { phase: number; label: string; from: number }[] };
+  start: Stocks;
+  worldClasses: { list: WorldClassDef[] };
+  habitability: { list: HabitabilityDef[] };
+  population: {
+    moraleNeeded: number;
+    cutSupplyShrinkPerYear: number;
+    outpostStart: number;
+    homeworld: number;
+    worldMoraleStart: number;
+    startColonyPopulation: [number, number];
+    primeGrowthPerYear: number;
+    primeCapShare: number;
+  };
+  settlementUpkeep: Record<'world' | 'station', { capital: number; energy: number }>;
+  shields: { resistanceShare: number };
+  hullMaterials: Record<string, string[]>;
+  ratings: { base: number; perPoint: number; weights: number[] };
+  taxes: { perPerson: number };
+  stations: {
+    levels: { id: string; name: string; population: number; slots: number }[];
+    growthPerYear: number;
+    startPopulation: number;
+    cost: Cost;
+    buildCycles: number;
+    siteKinds: Record<SiteKind, { label: string; allows: 'any' | string[]; sensorBonus?: boolean; materialsMultiplier?: number }>;
+  };
+  colonize: { cost: Cost; holdCycles: number };
+  inSystem: { auPerHour: number; rajianRecalibrationCycles: number };
+  upkeep: { shipCapitalShare: number; shipEnergy: Record<'spacecraft' | 'warship', number> };
+  shipCosts: { materialsPerUC: number; energyPerUC: number };
+  buildHours: Record<string, number>;
+  supply: { rajianLinkLy: number };
+  buildings: BuildingDef[];
+  starts: { homeworld: Record<string, number>; colony: Record<string, number> };
+  bodies: {
+    planets: Record<StarClass, [number, number]>;
+    luminosity: Record<StarClass, number>;
+    beltChance: number;
+    innerAU: number;
+    spacing: [number, number];
+  };
+}

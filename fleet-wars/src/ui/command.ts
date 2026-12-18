@@ -10,7 +10,8 @@ import { Vector3 } from 'three';
 import type { FactionId, Stance } from '../data/types';
 import type { GameClock } from '../sim/clock';
 import { sensorSources } from '../sim/fog';
-import type { Fleet, Forces, OrderKind, Place } from '../sim/forces';
+import type { Fleet, Forces, ForcesEvent, OrderKind, Place } from '../sim/forces';
+import type { Economy } from '../sim/economy';
 import { nearestSystem } from '../sim/clusters';
 import type { Pickable, Theater } from '../render/theater';
 import { toThree } from '../render/coords';
@@ -35,6 +36,8 @@ export class CommandController {
   onChange: () => void = () => {};
   /** Take command of a battle (opens the battle view). */
   onBattle: (id: number) => void = () => {};
+  /** Open a system's system view. */
+  onSystem: (node: string, sys: number) => void = () => {};
 
   constructor(
     private theater: Theater,
@@ -182,6 +185,8 @@ export class CommandController {
     }
     const hit = this.theater.pickAt(p.x, p.y);
     if (hit?.kind === 'front') this.theater.enterRegion(hit.id);
+    else if (hit?.kind === 'system') this.onSystem(hit.node, hit.sys);
+    else if (hit?.kind === 'homeworld') this.onSystem(hit.id, 0);
   };
 
   primaryType(f: Fleet): number {
@@ -291,6 +296,8 @@ export class CommandController {
       case 'Enter': {
         const s = this.theater.selected;
         if (s?.kind === 'front') this.theater.enterRegion(s.id);
+        else if (s?.kind === 'system') this.onSystem(s.node, s.sys);
+        else if (s?.kind === 'homeworld') this.onSystem(s.id, 0);
         return true;
       }
       case 'Backspace':
@@ -550,7 +557,7 @@ export class CommandCard {
 export class EventLog {
   readonly root: HTMLElement;
   private shown = -1;
-  constructor(private forces: Forces, private side: FactionId, private cmd: CommandController) {
+  constructor(private forces: Forces, private side: FactionId, private cmd: CommandController, private economy?: Economy) {
     this.root = el(`<div class="event-log panel"><h3>Reports</h3><div class="items"></div></div>`);
     this.root.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
@@ -562,21 +569,25 @@ export class EventLog {
         return;
       }
       const b = battle !== null ? forces.battle(battle) : undefined;
-      if (b) cmd.focusPlace({ node: b.node, sys: b.sys });
+      if (item.dataset.node) cmd.focusPlace({ node: item.dataset.node, sys: Number(item.dataset.sys) });
+      else if (b) cmd.focusPlace({ node: b.node, sys: b.sys });
       else if (forces.fleet(Number(item.dataset.fleet))) cmd.centerOn([Number(item.dataset.fleet)]);
     });
   }
   update(): void {
-    const mine = this.forces.events.filter((e) => e.side === this.side);
-    if (mine.length === this.shown) return;
-    this.shown = mine.length;
+    const eco = (this.economy?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
+    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place })[];
+    const key = this.forces.events.length * 1000 + eco.length + (this.forces.events[this.forces.events.length - 1]?.hours ?? 0);
+    if (key === this.shown) return;
+    this.shown = key;
     this.root.classList.toggle('hidden', mine.length === 0);
     this.root.querySelector('.items')!.innerHTML = mine
       .slice(-6)
       .reverse()
       .map((e) => {
         const live = e.alert && e.battle !== undefined && !!this.forces.battle(e.battle);
-        return `<div class="item${e.alert ? ' alert' : ''}" data-fleet="${e.fleet}"${e.battle !== undefined ? ` data-battle="${e.battle}"` : ''}><span class="mono">${this.cmd.dateOf(e.hours)}</span>${escapeHtml(e.text)}${live ? ` <button class="btn mini" data-a="command">Take command</button>` : ''}</div>`;
+        const place = e.place ? ` data-node="${e.place.node}" data-sys="${e.place.sys}"` : '';
+        return `<div class="item${e.alert ? ' alert' : ''}"${place} data-fleet="${e.fleet}"${e.battle !== undefined ? ` data-battle="${e.battle}"` : ''}><span class="mono">${this.cmd.dateOf(e.hours)}</span>${escapeHtml(e.text)}${live ? ` <button class="btn mini" data-a="command">Take command</button>` : ''}</div>`;
       })
       .join('');
   }

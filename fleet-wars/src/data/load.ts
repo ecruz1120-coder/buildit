@@ -3,7 +3,8 @@ import calendarJson from '../../data/calendar.json';
 import unitsJson from '../../data/units.json';
 import balanceJson from '../../data/balance.json';
 import combatJson from '../../data/combat.json';
-import type { BalanceData, CalendarData, CombatData, MapData, UnitsData } from './types';
+import economyJson from '../../data/economy.json';
+import type { BalanceData, CalendarData, CombatData, EconomyData, MapData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -103,3 +104,27 @@ export function checkCombatData(d: CombatData, units: UnitsData): CombatData {
 }
 
 export const COMBAT_DATA: CombatData = checkCombatData(combatJson as unknown as CombatData, UNITS_DATA);
+
+export function checkEconomyData(d: EconomyData, units: UnitsData): EconomyData {
+  const f = 'economy.json';
+  const classes = d.worldClasses.list.map((c) => c.id);
+  const ids = new Set(units.units.map((u) => u.id));
+  for (let i = 1; i < d.worldClasses.list.length - 1; i++)
+    if (d.worldClasses.list[i].population < d.worldClasses.list[i - 1].population) fail(f, `world class ${classes[i]} needs less population than the one before`);
+  for (const h of d.habitability.list) if (h.maxClass !== null && !classes.includes(h.maxClass)) fail(f, `habitability ${h.id} tops out at unknown class ${h.maxClass}`);
+  const b = new Set<string>();
+  for (const x of d.buildings) {
+    if (b.has(x.id)) fail(f, `duplicate building ${x.id}`);
+    b.add(x.id);
+    if (x.minClass !== 'station' && !classes.includes(x.minClass)) fail(f, `building ${x.id} needs unknown class ${x.minClass}`);
+    for (const u of x.builds ?? []) if (!ids.has(u)) fail(f, `building ${x.id} builds unknown unit ${u}`);
+  }
+  for (const id of Object.keys(d.buildHours)) if (!id.startsWith('_') && !ids.has(id)) fail(f, `build time for unknown unit ${id}`);
+  for (const u of units.units) if (!(d.buildHours[u.id] > 0)) fail(f, `no build time for ${u.id}`);
+  for (const k of ['homeworld', 'colony'] as const) for (const id of Object.keys(d.starts[k])) if (!b.has(id)) fail(f, `start building ${id} is unknown`);
+  for (const c of d.worldClasses.list) for (const n of c.needs ?? []) if (!b.has(n)) fail(f, `class ${c.id} needs unknown building ${n}`);
+  if (d.stations.levels.length !== 5) fail(f, 'stations need five levels, S-1 to S-5');
+  return d;
+}
+
+export const ECONOMY_DATA: EconomyData = checkEconomyData(economyJson as unknown as EconomyData, UNITS_DATA);

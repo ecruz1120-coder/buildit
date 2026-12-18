@@ -1,6 +1,8 @@
 import './fonts';
 import './style.css';
-import { BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, MAP_DATA, UNITS_DATA } from './data/load';
+import { BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, ECONOMY_DATA, MAP_DATA, UNITS_DATA } from './data/load';
+import { Economy } from './sim/economy';
+import { SystemView } from './ui/systemView';
 import type { CampaignLength, FactionId } from './data/types';
 import { GameClock } from './sim/clock';
 import { initialFog, updateFog, type FogOfWar } from './sim/fog';
@@ -34,6 +36,8 @@ interface Session {
   card: CommandCard;
   log: EventLog;
   battleView: BattleView;
+  economy: Economy;
+  systemView: SystemView;
   fogKey: string;
   uiTimer: number;
 }
@@ -84,14 +88,17 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   const clock = new GameClock(CALENDAR_DATA, length);
   const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, clock.calendar.hoursPerYear, fog, CALENDAR_DATA.campaignStartYear, clock.calendar.solsPerCycle * clock.calendar.hoursPerSol, COMBAT_DATA);
   forces.spawnStartForces();
+  const economy = new Economy(map, ECONOMY_DATA, forces, clock.calendar.hoursPerYear, clock.calendar.solsPerCycle * clock.calendar.hoursPerSol, CALENDAR_DATA.campaignStartYear, length, MAP_DATA.control.claimShare);
+  economy.setupStart();
   theater.forces = forces;
-  refog(forces, fog);
+  refog(forces, fog, economy);
   theater.refreshFog();
   session?.cmd.dispose();
 
   const help = helpOverlay(() => help.classList.add('hidden'));
   const selection = new SelectionPanel(theater, MAP_DATA);
   selection.forces = forces;
+  selection.economy = economy;
   const debug = new DebugPanel(theater, clock, map, (side) => {
     theater.setViewSide(side);
     selection.show(theater.selected, map, fog, side);
@@ -101,25 +108,42 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   const fleetPanel = new FleetPanel(forces, cmd);
   const fleetList = new FleetList(forces, faction, cmd, theater);
   const card = new CommandCard(cmd, faction);
-  const log = new EventLog(forces, faction, cmd);
+  const log = new EventLog(forces, faction, cmd, economy);
   session?.battleView.dispose();
   const battleView = new BattleView(forces, clock, faction);
+  session?.systemView.dispose();
+  const systemView = new SystemView(economy, forces, faction, MAP_DATA);
+  const openSystem = (node: string, sys: number) => {
+    if (battleView.open) return;
+    const own = node === (faction === 'rajian' ? 'rajia' : 'helio');
+    const isHome = map.homeworlds.some((h) => h.id === node);
+    const s = economy.systemsOf(node)[sys];
+    if ((isHome && !own) || (!isHome && !(s && forces.explored[faction].has(s.id)) && !economy.settlementAt(node, sys))) {
+      cmd.toast(isHome ? 'The enemy capital cannot be entered.' : 'Uncharted: explore the system to enter it.');
+      return;
+    }
+    systemView.show(node, sys);
+  };
+  selection.onSystem = openSystem;
+  cmd.onSystem = openSystem;
+  systemView.onClose = () => refreshPanels();
   cmd.onBattle = (id) => {
+    if (systemView.open) systemView.close();
     if (!battleView.show(id)) cmd.toast('That battle is over.');
   };
-  const topbar = new TopBar(clock, CALENDAR_DATA, faction, seed, {
+  const topbar = new TopBar(clock, CALENDAR_DATA, faction, seed, economy, {
     help: () => help.classList.toggle('hidden'),
     debug: () => debug.toggle(),
     menu: () => showStart(seed),
   });
-  ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, battleView.root, debug.root, help);
+  ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, systemView.root, battleView.root, debug.root, help);
   theater.onSelect = (p) => {
     selection.show(p, map, fog, theater.viewSide);
     refreshPanels();
   };
   theater.onRegion = () => selection.show(theater.selected, map, fog, theater.viewSide);
   cmd.onChange = () => refreshPanels();
-  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, fogKey: '', uiTimer: 0 };
+  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, systemView, fogKey: '', uiTimer: 0 };
   refreshPanels();
   // Open on the first fleet, so the player starts with something in hand.
   const first = forces.fleets.find((f) => f.side === faction);
@@ -127,9 +151,9 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
 }
 
 /** Fleet sensors join homeworlds and held fronts as fog sources, for both sides. */
-function refog(forces: Forces, fog: FogOfWar): void {
-  updateFog(fog, forces.map, MAP_DATA, 'rajian', forces.sensorSources('rajian'));
-  updateFog(fog, forces.map, MAP_DATA, 'helian', forces.sensorSources('helian'));
+function refog(forces: Forces, fog: FogOfWar, economy: Economy): void {
+  updateFog(fog, forces.map, MAP_DATA, 'rajian', [...forces.sensorSources('rajian'), ...economy.sensorSources('rajian')]);
+  updateFog(fog, forces.map, MAP_DATA, 'helian', [...forces.sensorSources('helian'), ...economy.sensorSources('helian')]);
 }
 
 function refreshPanels(): void {
@@ -167,6 +191,7 @@ window.addEventListener('keydown', (e) => {
     case 'Escape':
       if (!session.help.classList.contains('hidden')) session.help.classList.add('hidden');
       else if (session.battleView.key(e)) break;
+      else if (session.systemView.key(e)) break;
       else if (!session.cmd.key(e)) theater.select(null);
       break;
     case 'F9':
@@ -176,6 +201,10 @@ window.addEventListener('keydown', (e) => {
       session.help.classList.toggle('hidden');
       break;
     default:
+      if (session.systemView.open && !session.battleView.open) {
+        if (e.code === 'Backspace' && session.systemView.key(e)) break;
+        return;
+      }
       if (session.battleView.open) {
         if (e.altKey || e.repeat || !session.battleView.key(e)) return;
         break;
@@ -200,6 +229,7 @@ function stepWorld(s: Session): void {
   while (t < target) {
     t = Math.min(target, t + SLICE_HOURS);
     f.advance(t);
+    s.economy.advance(t);
     if (!s.battleView.open && alerts() > before) {
       s.clock.hours = t;
       if (!s.clock.paused) s.clock.togglePause();
@@ -218,7 +248,7 @@ function loop(now: number): void {
     const s = session;
     s.clock.advance(dt);
     stepWorld(s);
-    refog(s.forces, s.fog);
+    refog(s.forces, s.fog, s.economy);
     // Re-dress the map only when what the viewing side sees has changed.
     const side = theater.viewSide;
     let key = '';
@@ -237,7 +267,11 @@ function loop(now: number): void {
       refreshPanels();
     }
   }
+  const overlay = !!(session?.battleView.open || session?.systemView.open);
+  const mapLabels = document.querySelector<HTMLElement>('.theater-labels');
+  if (mapLabels) mapLabels.style.visibility = overlay ? 'hidden' : '';
   if (session?.battleView.open) session.battleView.frame();
+  else if (session?.systemView.open) session.systemView.frame();
   else theater.frame(dt);
   requestAnimationFrame(loop);
 }

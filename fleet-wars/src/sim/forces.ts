@@ -104,7 +104,11 @@ export class Forces implements BattleHost {
   readonly types: UnitTypes;
   readonly stores: Record<FactionId, UnitStore> = { rajian: new UnitStore(), helian: new UnitStore() };
   readonly fleets: Fleet[] = [];
-  /** Energy spent on movement, per side (a ledger until the energy stock arrives in milestone 4). */
+  /** Whether a side has the energy for a jump or lane hop (the economy installs this; milestone 4). */
+  energyGate: (side: FactionId, amount: number) => boolean = () => true;
+  /** Share of resistance a side's shields give (the economy drops it when energy runs out). */
+  shieldFactor: (side: FactionId) => number = () => 1;
+  /** Energy spent on movement, per side; the economy draws it from the energy stock. */
   readonly energySpent: Record<FactionId, number> = { rajian: 0, helian: 0 };
   /** Systems each side has explored (visited, or surveyed by a recon ship's arrival). */
   readonly explored: Record<FactionId, Set<string>> = { rajian: new Set(), helian: new Set() };
@@ -703,6 +707,11 @@ export class Forces implements BattleHost {
           continue;
         }
         const r = this.balance.movement.rajian;
+        if (!this.energyGate(fleet.side, leg.kind === 'fold' ? r.foldEnergy : r.clusterJumpEnergy)) {
+          this.noEnergy(fleet, start);
+          fleet.time = until;
+          break;
+        }
         const range = this.jumpRange(fleet);
         // Folds are measured front to front; jumps inside a cluster system to system.
         const d = leg.kind === 'fold' ? dist(this.nodePos.get(fleet.at.node)!, this.nodePos.get(leg.to.node)!) : dist(this.placePos(fleet.at), this.placePos(leg.to));
@@ -743,8 +752,13 @@ export class Forces implements BattleHost {
       // Lane or cruise: departs now, arrives later.
       const start = fleet.time;
       if (start > until) break;
-      fleet.legs.shift();
       const h = this.balance.movement.helian;
+      if (leg.kind === 'lane' && !this.energyGate(fleet.side, h.laneHopEnergy * this.map.links[leg.link].travelFactor)) {
+        this.noEnergy(fleet, start);
+        fleet.time = until;
+        break;
+      }
+      fleet.legs.shift();
       let duration: number;
       let link: number | null = null;
       let path: Vec3[];
@@ -781,6 +795,13 @@ export class Forces implements BattleHost {
     }
     fleet.legs = plan.legs;
     return true;
+  }
+
+  /** Spec: at zero energy there is no FTL. Report it once per wait. */
+  private noEnergy(fleet: Fleet, hours: number): void {
+    const last = [...this.events].reverse().find((e) => e.fleet === fleet.id);
+    if (last?.text.includes('no energy')) return;
+    this.log(fleet, hours, `${fleet.name} holds: no energy for the drive.`);
   }
 
   private log(fleet: Fleet, hours: number, text: string, extra: { battle?: number; alert?: boolean } = {}): void {

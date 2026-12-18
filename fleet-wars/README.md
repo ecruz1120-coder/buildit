@@ -4,9 +4,21 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 3 of 11 — space combat
+## Status: milestone 4 of 11 — worlds and economy
 
-Milestone 3 adds battles: every hit lands on one ship's record, the counter circle holds in equal-cost fights, carried craft launch from their carriers, and a commander can take any battle by hand on the battle clock. Milestones 1 and 2 are below it.
+Milestone 4 adds the economy: every system can be entered to see its star, planets, moons, belts and sites; worlds and stations grow, build and yield; four stocks run the empire with upkeep and supply. Milestones 1 to 3 are below it.
+
+| Built in milestone 4 | Where |
+| --- | --- |
+| `economy.json`: stocks, world classes, habitability, ratings, stations, buildings on their three paths, upkeep, ship costs and build times, supply, opening buildings | `data/economy.json` |
+| System contents rolled from the seed: planets by star class on log-spaced orbits, moons, belts, the habitable zone, one settleable world per habitable-world system, one site per station, listening or resource system | `src/sim/bodies.ts` |
+| Settlements: worlds from O-1 outposts to the Prime homeworld, stations S-1 to S-5, population growth and class climbing, habitability caps, five ratings | `src/sim/economy.ts` |
+| Materials, capital, energy and research; taxes and building yields; ship and structure upkeep; campaign-length scaling | `src/sim/economy.ts`, `src/sim/scaling.ts` |
+| Supply (Helian lane chains, Rajian fold-range chains), front control and 65% claims from real holdings | `src/sim/economy.ts`, `src/sim/control.ts` |
+| Buildings with phase, class and slot limits; construction and production queues; shipyards as production lines; new ships forming a yard fleet | `src/sim/economy.ts` |
+| Expeditions that fly to a world or site, hold it 6 cycles (outposts) or build (stations) | `src/sim/economy.ts` |
+| Movement energy drawn from the stock: no FTL at zero, shields at half | `src/sim/forces.ts`, `src/sim/battle.ts` |
+| System view (3D orrery) with the world panel, build menu, shipyards and queues; stocks in the top bar; holdings, supply and projected yield on the panels | `src/ui/systemView.ts`, `src/ui/hud.ts` |
 
 | Built in milestone 3 | Where |
 | --- | --- |
@@ -74,6 +86,8 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Queue orders | Shift + order |
 | Control groups | Ctrl+1–9 set, 1–9 recall, double tap to center |
 | Region map of a front | Zoom in, double click the front, or Enter; Backspace to leave |
+| Enter a system (its star, worlds and sites) | Double click a system or your homeworld, or select it and press Enter; Esc leaves |
+| In a system: select a body; orbit and zoom | Left click a body or a row of the list; drag, wheel |
 | Jump to the last battle alert or report | Space |
 | Fleet stance: aggressive, defensive, hold fire, evade | Command card stance buttons |
 | Take command of a battle | Take command (Reports or the fleet panel), or click the ⚔ marker |
@@ -89,6 +103,11 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Controls | F1 |
 
 ## Tests
+
+Milestone 4:
+
+- `tests/economy.test.ts`: system bodies (the same every time; one terran or ocean world per habitable-world system; one site of the right kind per station, listening and resource system; ratings 1–5); the world-class table from the spec; habitability caps (H-3 to S-3, H-2 to C-3, H-1 to O-3, UH-1 to O-1, UH-2 and UH-3 never); station levels and slots; the Prime homeworld with 20 slots; 4–6 opening colonies on held fronts; a year adding income less upkeep; ship and structure upkeep; stocks never below zero; campaign-length scaling of yields and costs; the rating factor; supply at the start, along Helian lanes and Rajian fold range, and a cut-off front yielding nothing and shrinking; control by holdings and an enemy fleet contesting it; 65% claims; growth and class climbing; growth stopping at or below 50% morale; S-1 needing a trade exchange and a shipyard; building limits by phase, class and slot; paid-up-front construction finishing on time; station site limits; refunds; shipyards as production lines and the yard fleet; hull years, faction hulls and hull costs; expeditions needing an explored system and a fleet, flying, holding 6 cycles and becoming an O-1 outpost; an enemy fleet stopping the hold; the Rajian recalibration after an in-system flight; unsafe worlds; folds drawing energy and no FTL at zero; shields at half with no energy.
+- `scripts/e2e.cjs` also checks the four stocks in the top bar, opens the homeworld's system view with Enter, queues a fusion reactor and five fighters from the panel, and leaves with Esc.
 
 Milestone 3:
 
@@ -125,6 +144,26 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 8. **Calendar.** The two transition weeks fall at the end of the year (`transitionPosition`). The simulation steps in one-hour ticks.
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
+
+## Milestone 4 interpretations
+
+Every value is in `data/economy.json` and marked proposed there unless the spec fixes it.
+
+1. **Units.** Materials in kilotonnes, capital in UC (the ships' price unit), energy in terajoules, research in points. Opening stocks: 400,000 kt, 600 billion UC, 150,000 TJ.
+2. **Campaign phase by year.** Buildings need their phase. Until milestone 10 brings first contact and the acts, the phase follows the year: Pre-war until 2248, then the spec's phase years.
+3. **What a system holds.** Planets by star class on log-spaced orbits, scaled by the star's light; moons around giants; belts. A habitable-world system's world is the planet nearest Earth-like light, made terran or ocean. Its habitability is rolled 30% H-3, 40% H-2, 20% H-1, 10% UH-1, since the spec calls these systems ideal to colonize. Other bodies are scenery, too poor to settle.
+4. **Sites.** Station sites take any building that fits a station. Listening posts take sensors, communications, a reactor, a defense platform and a relay. Resource systems hold a mining station: extraction works and reactors, with materials ×1.5.
+5. **Opening colonies** stand on the best habitable worlds of the side's held gate fronts, spread across them, 20 to 150 million people each (C-1 or C-2 where the world allows). The homeworld is Prime with 12 billion people and 15 opening buildings.
+6. **Yields.** Taxes are 18 UC per person per year times the Economic rating factor. Each producing building gives its output times its rating factor (0.8 at 1 up to 1.6 at 5). Fabrication plants cut build cost 15% and time 25%; automated industry raises every yield 30%.
+7. **Upkeep.** Ships cost 2% of their price in capital and 0.4 TJ (spacecraft) or 30 TJ (warships) a year. Each settlement costs a base amount per class step, plus each building's own upkeep.
+8. **Population.** Growth follows habitability (8%, 6%, 4% and 2% a year), easing off near the grade's cap. Rations stores and colony support hubs speed it. Cut supply shrinks it 3% a year. A world climbs a class when it reaches the next population. Astrovalent control counts as complete on settled worlds until nests arrive in milestone 5. S-1 needs a trade exchange and a shipyard, read from "with trade, military and government". Classes do not fall.
+9. **Stations** start at 800 people and grow 6% a year, climbing a level as each level's population is passed.
+10. **Founding an outpost** needs an explored system with a settleable world and one of your fleets there. The expedition costs 30,000 kt, 25 billion UC and 3,000 TJ. It flies to the world at 0.05 AU an hour, then holds it 6 cycles (spec). An enemy fleet in the system stops the clock. Stations work the same way and take 6 cycles to build. Astrovalent nests do not block settling until milestone 5.
+11. **Front control and claims** now come from real holdings: holding more worlds and stations than the other empire controls a front, unless an enemy fleet is there. Before anyone holds anything, the start state's owner keeps it. Owning 65% claims the front and makes its owner yours.
+12. **Supply.** Helian supply runs along lanes, spurs and home links through controlled fronts. Rajian supply hops controlled fronts within 2,200 ly of each other. A cut-off settlement yields nothing and builds nothing.
+13. **Ships** cost their UC price in capital, plus 1 kt of materials per 10 million UC and 1 TJ per 500 million UC. Each building that builds a hull is one production line. Frigates to cruisers need a supplied foundry somewhere in the empire, battleships and larger a capital foundry. New ships gather in a "Yard" fleet at the world that built them.
+14. **At zero.** Stocks stop at zero. With no materials and no capital, production halts. With no energy, folds and lane hops wait, and shields drop to half their resistance.
+15. **Rajian flights inside a system** recalibrate the fleet's drive for 1 cycle (the open question, proposed).
 
 ## Milestone 3 interpretations
 
@@ -181,10 +220,11 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 
 ## Open questions for the designer
 
+- **The economy's scale.** The starting stocks, taxes and building outputs are first guesses: a homeworld earns about 260 billion UC a year, enough for some 800 fighters or 17 corvettes. These are the first numbers to tune in play.
 - **Pausing for battles.** Should the world pause when your forces enter a battle (built that way now), only slow down, or carry on unless you take command?
 - **Communications in battle.** The spec's out-of-comms combat penalty needs a size. Proposed for milestone 7 with morale.
 
-- **Inside a system.** The system view (milestone 4) needs travel times between a system's bodies, whether those flights cost energy, and how many planets, moons and belts each kind of system holds. Answered: Rajian moves inside a system recalibrate in cycles; how many is open (proposed: 1, as inside a front).
+- **Inside a system.** Built with proposed values: flights at 0.05 AU an hour that cost no energy, and planets by star class (0–3 for O, 3–10 for F and G). Rajian flights inside a system recalibrate in cycles; how many is open (proposed: 1, as inside a front).
 - **Command ships.** "A fleet is a group under one command ship or mothership", but no command-ship hull exists in Phase 1. Which ship commands a fighter fleet, for the Rajian command range and the Helian swarm link?
 
 - **Astrovalent share.** 80% of unclaimed fronts start Astrovalent-held, for "mostly held by Astrovalents".
