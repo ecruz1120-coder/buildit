@@ -11,6 +11,7 @@ import type { Forces } from '../sim/forces';
 import type { Frontier } from '../sim/frontier';
 import type { Economy } from '../sim/economy';
 import { big } from './systemView';
+import type { Morale } from '../sim/morale';
 
 const FACTION_NAME: Record<FactionId, string> = { rajian: 'Rajian Star Command', helian: 'Helian Fleet Command' };
 const FACTION_SUB: Record<FactionId, string> = { rajian: 'Warp fold · Rajia Prime', helian: 'Hyperlane · Helio Prime' };
@@ -25,6 +26,8 @@ export class TopBar {
 
   private stocksEl: HTMLElement;
   private lastStocks = '';
+  /** Empire morale (milestone 7). */
+  morale: Morale | null = null;
   constructor(private clock: GameClock, calendar: CalendarData, private faction: FactionId, seed: string, private economy: Economy | null, private frontier: Frontier | null, handlers: { help: () => void; debug: () => void; menu: () => void; research?: () => void }) {
     this.root = el(`
       <div class="topbar">
@@ -83,7 +86,16 @@ export class TopBar {
       const coreHtml = this.frontier
         ? `<div class="stock cores" data-a="sellcore" title="AV cores from cleared Astrovalents: break one down for research in the Research panel (R), or click to sell one for ${big(this.economy.cost({ materials: 0, capital: this.frontier.data.rewards.avCoreSellUC, energy: 0 }).capital)} UC."><span class="k">AV core</span><span class="v mono">${cores}</span><span class="d mono">${cores ? 'sell 1' : '&nbsp;'}</span></div>`
         : '';
-      const html = item('materials', 'Materials', 'Materials (kt)') + item('capital', 'Capital', 'Capital (UC)') + item('energy', 'Energy', 'Energy (TJ)') + item('research', 'Research', 'Research points: spent in the Research panel (R)') + coreHtml;
+      let moraleHtml = '';
+      if (this.morale) {
+        const m = this.morale.empire[this.faction];
+        const b = this.morale.breakdown(this.faction);
+        const pct = (x: number) => `${Math.round(x * 100)}%`;
+        const trend = b.target - m;
+        moraleHtml = `<div class="stock morale ${m < 0.4 ? 'empty' : ''}" title="Empire morale: the share of the empire behind the war. At 0% the war is lost.
+Worlds and stations ${pct(b.worlds)} (55%) · fleets ${pct(b.fleets)} (25%) · battles won ${pct(b.battles)} (20%) → heading for ${pct(b.target)}"><span class="k">Morale</span><span class="v mono">${pct(m)}</span><span class="d mono ${trend < 0 ? 'neg' : ''}">${Math.abs(trend) < 0.005 ? 'steady' : trend > 0 ? '▲ rising' : '▼ falling'}</span></div>`;
+      }
+      const html = moraleHtml + item('materials', 'Materials', 'Materials (kt)') + item('capital', 'Capital', 'Capital (UC)') + item('energy', 'Energy', 'Energy (TJ)') + item('research', 'Research', 'Research points: spent in the Research panel (R)') + coreHtml;
       if (html !== this.lastStocks) {
         this.stocksEl.innerHTML = html;
         this.lastStocks = html;

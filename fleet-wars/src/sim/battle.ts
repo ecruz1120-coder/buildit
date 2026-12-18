@@ -31,6 +31,8 @@ export interface BattleHost {
   fleetShield?(fleet: number): number;
   /** Share of attack one fleet's weapons give (a Lepidex swarm can knock them out). */
   fleetWeapons?(fleet: number): number;
+  /** Morale, crew grade, commander rank, command range and swarm link for a squad (milestone 7). */
+  squadEdge?(fleet: number, type: number): { attack: number; defense: number; speed: number };
   /** Is everything in this system seen at full distance (Sirensight Wrems; milestone 5)? */
   revealAll?(node: string, sys: number): boolean;
 }
@@ -274,7 +276,7 @@ export class Battle {
 
   speedBU(q: Squad): number {
     const boost = this.host.def(q.type).id === BOMBER && this.time < q.boostUntil ? 1 + this.c.craft.bomberBoost : 1;
-    return this.squadStat(q, 'speed') * this.c.space.speedBUPerHour * boost;
+    return this.squadStat(q, 'speed') * this.c.space.speedBUPerHour * boost * (this.host.squadEdge?.(q.fleet, q.type).speed ?? 1);
   }
 
   /** How far away `side` notices this squad: stealth fighters at half the usual distance. */
@@ -486,12 +488,13 @@ export class Battle {
     const k = this.counter(me, them);
     const mult = k.mult * (q.bonusKind === 'damage' || q.bonusKind === 'damageDefense' ? 1 + q.bonus : 1) * this.craftBonus(q);
     const pd = them.category === 'spacecraft' ? this.c.pointDefense.shots[me.id] ?? 0 : 0;
-    const defense = t.bonusKind === 'defense' || t.bonusKind === 'damageDefense' ? 1 + t.bonus : 1;
+    const edge = this.host.squadEdge?.(q.fleet, q.type).attack ?? 1;
+    const defense = (t.bonusKind === 'defense' || t.bonusKind === 'damageDefense' ? 1 + t.bonus : 1) * (this.host.squadEdge?.(t.fleet, t.type).defense ?? 1);
     this.shots.push({ from: q.id, to: t.id, at: this.time });
     if (this.shots.length > 600) this.shots.splice(0, this.shots.length - 600);
     for (const i of q.units.slice()) {
       if (!t.units.length) break;
-      const attack = this.unitStat(q.side, i, 'attack') * (this.host.fleetWeapons?.(q.fleet) ?? 1);
+      const attack = this.unitStat(q.side, i, 'attack') * (this.host.fleetWeapons?.(q.fleet) ?? 1) * edge;
       this.shoot(q, t, attack, mult, defense, minShare, k.pierce, k.blast);
       for (let s = 0; s < pd && t.units.length; s++) this.shoot(q, t, attack * this.c.pointDefense.attackShare, 1, defense, minShare);
     }

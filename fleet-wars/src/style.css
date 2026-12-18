@@ -442,3 +442,19 @@ button, input, select { font: inherit; color: inherit; }
 .sv-panel .effect.study { border-color: color-mix(in srgb, #9effc9 40%, transparent); }
 @media (max-width: 1400px) { .topbar [data-a="debug"] { display: none; } }
 @media (max-width: 1400px) { .clock .date { font-size: 15px; white-space: nowrap; } .clock .meta { white-space: nowrap; letter-spacing: 0.1em; } .topbar .faction-name { font-size: 13px; } .topbar .stock { min-width: 50px; } .speeds { margin-left: 8px; } .speeds .btn { width: 28px; } }
+
+/* ── Milestone 7: morale and commanders ── */
+.topbar .stock.morale .v { color: var(--accent); }
+.fleet-panel .command-box { border: 1px solid var(--line); border-radius: 2px; padding: 6px 8px; margin: 6px 0; background: rgba(255,255,255,0.02); }
+.fleet-panel .command-box .cmdr { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fleet-panel .command-box .cmdr b { color: var(--accent); font-weight: 600; }
+.fleet-panel .command-box .cmdr b.warn { color: #ff8f6a; }
+.fleet-panel .command-box .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
+.fleet-panel .command-box .small { font-size: 11px; }
+.fleet-panel .command-box .tag { margin-left: 4px; }
+.fleet-panel .btn.mini-ok { padding: 2px 8px; font-size: 10.5px; }
+.fleet-panel .btn.mini-ok[disabled] { opacity: 0.45; cursor: not-allowed; }
+.bar.morale i { background: linear-gradient(90deg, #ff7a5a, #ffd37a 50%, #7fe0a8); }
+.fleet-panel { max-height: calc(50vh - 44px); overflow-y: auto; }
+.fleet-panel .command-box .grid3 .stat .v { font-size: 14px; }
+@media (max-width: 1400px) { .topbar .stocks { gap: 7px; } .topbar .stock { min-width: 44px; } .speeds { margin-right: 6px; } }

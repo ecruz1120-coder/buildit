@@ -1,7 +1,8 @@
 import './fonts';
 import './style.css';
-import { ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, ECONOMY_DATA, MAP_DATA, TECH_DATA, UNITS_DATA } from './data/load';
+import { ASTROVALENT_DATA, BALANCE_DATA, CALENDAR_DATA, COMBAT_DATA, ECONOMY_DATA, MAP_DATA, MORALE_DATA, TECH_DATA, UNITS_DATA } from './data/load';
 import { Research } from './sim/research';
+import { Morale } from './sim/morale';
 import { ResearchView } from './ui/researchView';
 import { Frontier } from './sim/frontier';
 import { Economy } from './sim/economy';
@@ -42,6 +43,7 @@ interface Session {
   economy: Economy;
   frontier: Frontier;
   research: Research;
+  morale: Morale;
   researchView: ResearchView;
   systemView: SystemView;
   fogKey: string;
@@ -99,6 +101,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   const frontier = new Frontier(economy, forces, UNITS_DATA.ground, ASTROVALENT_DATA);
   frontier.seed();
   const research = new Research(economy, forces, frontier, TECH_DATA);
+  const morale = new Morale(economy, forces, frontier, research, MORALE_DATA);
   theater.forces = forces;
   refog(forces, fog, economy);
   theater.refreshFog();
@@ -116,11 +119,13 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   const cmd = new CommandController(theater, forces, clock, faction, ui);
   const fleetPanel = new FleetPanel(forces, cmd);
   fleetPanel.research = research;
+  fleetPanel.morale = morale;
   const fleetList = new FleetList(forces, faction, cmd, theater);
   const card = new CommandCard(cmd, faction);
   const log = new EventLog(forces, faction, cmd, economy);
   log.frontier = frontier;
   log.research = research;
+  log.morale = morale;
   session?.battleView.dispose();
   const battleView = new BattleView(forces, clock, faction);
   session?.systemView.dispose();
@@ -155,7 +160,8 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
       if (systemView.open || battleView.open) return;
       researchView.toggle();
     },
-  });
+  });  topbar.morale = morale;
+
   ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, systemView.root, researchView.root, battleView.root, debug.root, help);
   theater.onSelect = (p) => {
     selection.show(p, map, fog, theater.viewSide);
@@ -163,7 +169,7 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   };
   theater.onRegion = () => selection.show(theater.selected, map, fog, theater.viewSide);
   cmd.onChange = () => refreshPanels();
-  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, research, researchView, systemView, fogKey: '', uiTimer: 0 };
+  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, battleView, economy, frontier, research, morale, researchView, systemView, fogKey: '', uiTimer: 0 };
   refreshPanels();
   // Open on the first fleet, so the player starts with something in hand.
   const first = forces.fleets.find((f) => f.side === faction);
@@ -259,6 +265,7 @@ function stepWorld(s: Session): void {
     s.economy.advance(t);
     s.frontier.advance(t);
     s.research.advance(t);
+    s.morale.advance(t);
     if (!s.battleView.open && alerts() > before) {
       s.clock.hours = t;
       if (!s.clock.paused) s.clock.togglePause();

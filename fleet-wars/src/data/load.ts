@@ -6,7 +6,8 @@ import combatJson from '../../data/combat.json';
 import economyJson from '../../data/economy.json';
 import astrovalentsJson from '../../data/astrovalents.json';
 import techJson from '../../data/tech.json';
-import type { AstrovalentData, BalanceData, CalendarData, CombatData, EconomyData, MapData, TechData, UnitsData } from './types';
+import moraleJson from '../../data/morale.json';
+import type { AstrovalentData, BalanceData, CalendarData, CombatData, EconomyData, MapData, MoraleData, TechData, UnitsData } from './types';
 
 function fail(file: string, msg: string): never {
   throw new Error(`Data error in ${file}: ${msg}`);
@@ -205,3 +206,18 @@ export function checkTechData(d: TechData, units: UnitsData, economy: EconomyDat
 }
 
 export const TECH_DATA: TechData = checkTechData(techJson as unknown as TechData, UNITS_DATA, ECONOMY_DATA);
+
+export function checkMoraleData(d: MoraleData, economy: EconomyData): MoraleData {
+  const f = 'morale.json';
+  const e = d.empire;
+  if (Math.abs(e.worldsWeight + e.fleetsWeight + e.battlesWeight - 1) > 1e-9) fail(f, 'empire morale weights must add up to 1');
+  for (const [k, v] of Object.entries({ start: e.start, liftAbove: e.liftAbove, liftTo: e.liftTo, fleetStart: d.fleet.start })) if (!(v >= 0 && v <= 1)) fail(f, `${k} must be a share`);
+  if (d.commanders.ranks.length !== 9) fail(f, 'nine commander ranks, Lieutenant Commander to Void Marshal');
+  if (d.crews.grades.length !== 4) fail(f, 'four crew grades');
+  const b = new Set(economy.buildings.map((x) => x.id));
+  for (const id of [...d.fleet.baseBuildings, d.signature.relayBuilding, d.signature.quantumNode]) if (!b.has(id)) fail(f, `unknown building ${id}`);
+  if (!economy.worldClasses.list.some((c) => c.id === d.shocks.majorMinClass)) fail(f, `unknown class ${d.shocks.majorMinClass}`);
+  return d;
+}
+
+export const MORALE_DATA: MoraleData = checkMoraleData(moraleJson as unknown as MoraleData, ECONOMY_DATA);

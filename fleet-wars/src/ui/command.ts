@@ -17,6 +17,7 @@ import type { Pickable, Theater } from '../render/theater';
 import { toThree } from '../render/coords';
 import { el, escapeHtml, fmt } from './dom';
 import type { Research } from '../sim/research';
+import type { Morale } from '../sim/morale';
 import { big } from './systemView';
 
 type Pending = 'attackMove' | 'patrol' | 'jump' | null;
@@ -382,6 +383,8 @@ export class FleetPanel {
   private lastHtml = '';
   /** Repairs, replacements and the recon line (milestone 6). */
   research: Research | null = null;
+  /** Fleet morale, crews and commanders (milestone 7). */
+  morale: Morale | null = null;
   constructor(private forces: Forces, private cmd: CommandController) {
     this.root = el(`<div class="selection fleet-panel panel hidden"></div>`);
     this.root.addEventListener('click', (e) => {
@@ -389,6 +392,12 @@ export class FleetPanel {
       const id = Number((e.target as HTMLElement).closest<HTMLElement>('[data-fleet]')?.dataset.fleet);
       if (a === 'close') cmd.selectFleets([]);
       const one = cmd.selection.length === 1 ? cmd.selection[0] : null;
+      if (a === 'appoint' && one && this.morale) {
+        const r = this.morale.replaceCommander(one);
+        cmd.toast(r.ok ? `${this.morale.state(one).commander!.name} takes command.` : r.reason, r.ok);
+        this.lastHtml = '';
+        cmd.onChange();
+      }
       if ((a === 'repair' || a === 'replace') && one && this.research) {
         const r = a === 'repair' ? this.research.repair(one) : this.research.replace(one);
         cmd.toast(r.ok ? (a === 'repair' ? `${one.name} docks for repairs.` : `Replacements ordered for ${one.name}.`) : r.reason);
@@ -464,9 +473,37 @@ export class FleetPanel {
         ${drive}
         <div class="stat"><div class="k">Communications</div><div class="v">${comms.linked ? `via ${escapeHtml(comms.via!)}` : 'Out of range'}</div></div>
       </div>
+      ${this.commandHtml(f)}
       <table class="units"><tr><th>Ship</th><th>Count</th><th>Ver.</th><th>Health</th><th>Sensor</th></tr>${rows.join('')}</table>
       <ul class="orders">${orders}</ul>${note}${this.yardHtml(f)}
       <div class="actions">${f.battle !== null ? `<button class="btn primary" data-a="command" data-battle="${f.battle}">Take command</button>` : ''}<button class="btn" data-a="center">Center view</button><span class="stance-now">Stance · ${STANCE_LABEL[f.stance]}</span></div>`;
+  }
+
+  /** Commander, crews and morale (spec: Fleet commanders; Morale; Training; signature rules). */
+  private commandHtml(f: Fleet): string {
+    const m = this.morale;
+    if (!m) return '';
+    const st = m.state(f);
+    const c = st.commander;
+    const edge = m.edge(f.id, f.counts.findIndex((n) => n > 0));
+    const base = m.baseOf(f);
+    const drift = m.fleetDrift(f);
+    const streak = c && c.streak ? (c.streak > 0 ? `${c.streak} win${c.streak === 1 ? '' : 's'} in a row` : `${-c.streak} loss${c.streak === -1 ? '' : 'es'} in a row`) : '';
+    const cost = m.replaceCost(f.side);
+    const block = c ? null : m.replaceBlock(f);
+    const sig =
+      f.side === 'rajian'
+        ? m.inComms(f) ? '' : '<span class="tag warn" title="Out of command range: 80% attack, 90% defense">Out of command range</span>'
+        : m.linked(f) ? '<span class="tag" title="Strike craft near a command ship: +15% attack and speed">Swarm link</span>' : f.counts.some((n, t) => n > 0 && this.forces.types.def(t).carriable) ? '<span class="tag warn" title="No command ship: strike craft lose the swarm link">No swarm link</span>' : '';
+    return `<div class="command-box">
+      <div class="cmdr">${c ? `<b>${escapeHtml(m.rankName(c))} ${escapeHtml(c.name)}</b><span class="muted small">${c.wins}/${c.battles} won${streak ? ` · ${streak}` : ''}</span>` : `<b class="warn">No commander</b> <button class="btn mini-ok ${block ? '' : 'primary'}" data-a="appoint" ${block ? `disabled title="${escapeHtml(block)}"` : ''}>Appoint · ${big(cost.capital)} UC · ${fmt(cost.influence)} inf</button>`}</div>
+      <div class="grid3">
+        <div class="stat"><div class="k">Morale</div><div class="v">${fmt(st.morale * 100)}% <small class="${drift < 0 ? 'warn' : 'muted'}">${drift >= 0 ? '▲' : '▼'}</small></div><div class="bar morale"><i style="width:${st.morale * 100}%"></i></div></div>
+        <div class="stat"><div class="k">Crew</div><div class="v">${m.gradeName(st.grade)} <small class="muted">${fmt(st.grade, 1)}</small></div></div>
+        <div class="stat"><div class="k">Combat edge</div><div class="v mono">${fmt(edge.attack * 100)}%</div></div>
+      </div>
+      <div class="muted small">${base ? `Base: ${escapeHtml(base.s.name)} · ${fmt(base.d)} ly` : 'No base: no held yard or depot'}${base && base.d > m.data.fleet.homeRangeLy ? ` · beyond home range ${fmt(st.away / this.forces.hoursPerYear, 1)} yr` : ''} ${sig}</div>
+    </div>`;
   }
 
   /** Repairs and replacements when the fleet sits at its own world or station (spec: Repair and replacement). */
@@ -594,6 +631,8 @@ export class CommandCard {
 export class EventLog {
   readonly root: HTMLElement;
   private shown = '';
+  /** Morale and commander reports (milestone 7). */
+  morale: { events: { hours: number; side: FactionId; text: string; place?: Place; alert?: boolean }[] } | null = null;
   /** Research, standing and yard reports (milestone 6). */
   research: { events: { hours: number; side: FactionId; text: string; place?: Place }[] } | null = null;
   /** Ground war and Astrovalent reports (milestone 5). */
@@ -623,7 +662,8 @@ export class EventLog {
     const eco = (this.economy?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
     const fr = (this.frontier?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place, alert: e.alert, ground: e.ground }));
     const rs = (this.research?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place }));
-    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr, ...rs].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
+    const mo = (this.morale?.events ?? []).filter((e) => e.side === this.side).map((e) => ({ hours: e.hours, side: e.side, fleet: -1, text: e.text, place: e.place, alert: e.alert }));
+    const mine = [...this.forces.events.filter((e) => e.side === this.side), ...eco, ...fr, ...rs, ...mo].sort((a, b) => a.hours - b.hours) as (ForcesEvent & { place?: Place; ground?: number })[];
     const tail = mine.slice(-6);
     const key = tail.map((e) => `${e.hours}|${e.text}|${e.battle !== undefined && !!this.forces.battle(e.battle)}`).join('#');
     if (key === this.shown) return;

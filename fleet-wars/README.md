@@ -4,7 +4,18 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 6 of 11 — research and upgrades
+## Status: milestone 7 of 11 — morale and commanders
+
+Milestone 7 adds morale on three levels and the people who lead the fleets. Every world, station and fleet has its own morale; the empire's is built from them and the battle record, moves gradually, and jumps with shocks when strongholds and major worlds change hands. Every fleet has a named commander who is promoted, demoted, killed and replaced, and crews that grade up from green to elite. In battle a fleet's morale, crews and commander set its edge, with the Rajian command range and the Helian swarm link on top. Milestones 1 to 6 are below it.
+
+| Built in milestone 7 | Where |
+| --- | --- |
+| Empire make-up (55% worlds by population, 25% fleets by size, 20% the last 20 battles), drift, shocks, the 85% lift and the pull below it, collapse at zero, the capital-at-zero decay; world and fleet morale rules; crew grades; commander ranks and rules; the signature rules | `data/morale.json`, `src/data/load.ts` (`checkMoraleData`) |
+| Empire, world and fleet morale; fleet bases and home range; crews joining, grading up and diluted by replacements; commanders with promotion, demotion, death and replacement; communication-line relays, quantum-locked nodes and the end of the command-range limit | `src/sim/morale.ts`, `src/sim/forces.ts` |
+| A squad's combat edge in every battle: morale, crew grade, commander rank, command range, swarm link (speed and attack) | `src/sim/battle.ts` |
+| Empire morale in the top bar with its make-up; commander, morale, crew, combat edge, base and signature status in the fleet panel, with Appoint for a leaderless fleet; morale and commander reports | `src/ui/hud.ts`, `src/ui/command.ts` |
+
+### Milestone 6 — research and upgrades
 
 Milestone 6 adds progression. Each empire researches its own tree of five phase columns and three rows, gated by the story, by reputation and influence, by research and by capital. Science and research ships fly out to a system's bodies to study them, and ships climb from V1 to V5 through upgrades that spread across the empire as a growing sphere. Yards repair ships and replace losses. Milestones 1 to 5 are below it.
 
@@ -123,6 +134,8 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Study a body with a science ship | Select the body in a system view; **Study with** a fleet carrying a science or research ship |
 | Repair a fleet · replace its losses | **Repair** and **Replace** in the fleet panel at your own world or station with a fitting yard |
 | Rebuild a lost fleet | Yards tab of the research command |
+| Appoint a new commander | **Appoint** in the fleet panel of a fleet whose commander died |
+| Empire morale and its make-up | Morale in the top bar (hover for worlds, fleets and battles) |
 | In a system: select a body; orbit and zoom | Left click a body or a row of the list; drag, wheel |
 | Jump to the last battle alert or report | Space |
 | Fleet stance: aggressive, defensive, hold fire, evade | Command card stance buttons |
@@ -139,6 +152,12 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Controls | F1 |
 
 ## Tests
+
+Milestone 7:
+
+- `tests/morale.test.ts`: empire morale starting at 65%; the 55/25/20 make-up and the last 20 battles; winning and losing battles moving it; a quarter of the gap a year; a lane key or fortress lost (−8) and taken (+6); a major world lost (−4) and taken (+3); the 85% lift to 60% and the pull below it; a point a year with no capital; collapse at zero; world morale rising toward what it contributes (at most 70%) and falling per sol of battle in its system; a fleet's base; morale falling beyond home range, faster farther and longer away; recovering at base up to 80% and the time away resetting; losses (0.6 × share) and victories (+8); 0.6 + 0.6 × morale in combat; four crew grades, trained opening fleets, green or academy-trained new crews, battles raising grades and replacements lowering them, 5% a grade; nine commander ranks from Lieutenant Commander; 3 wins promote, 2 losses demote, more than 60% lost kills; replacement at 5 billion UC and 3 influence, halved with a fleet academy; 3% a rank and 5% slower morale loss a rank; Rajian command range (80% attack, 90% defense), relays and quantum-locked communication; the Helian swarm link (+15% attack and speed with a command ship).
+- `tests/combat.test.ts` also checks that a squad's edge wins an even fight.
+- `scripts/e2e.cjs` also checks morale in the top bar, the fleet panel's commander, morale and crew, and appointing a commander to a leaderless fleet.
 
 Milestone 6:
 
@@ -191,6 +210,21 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
 
+## Milestone 7 interpretations
+
+Every value is in `data/morale.json` and marked proposed there unless the spec fixes it. Morale is kept as a share and shown as a percentage.
+
+1. **Empire morale** uses the spec's proposed make-up: 55% worlds and stations by population, 25% fleets by size, 20% the share of the last 20 battles won (65% before any). It moves a quarter of the gap to that figure a year. It starts at 65%. With capital at zero it loses a point a year (spec: Empire management). At zero the war is lost: the side is marked and told; the campaign ends it in milestone 10.
+2. **Shocks.** A lane key or fortress front changing hands: −8 to the loser, +6 to the taker. A major world (C-1 or larger, the homeworld, a resource station, or anything with a trade line port) lost: −4, taken: +3. A new outpost or station: +1.
+3. **World morale** rises toward 40% + 20% × its share of slots built + 5% if supplied + 5% if growing (at most 70%), a fifth of the gap a year. Each sol of a space battle in its system costs 1 point, of a ground battle on it 2, of a battle elsewhere in its front 0.2.
+4. **Fleet morale** starts at 70%. A fleet's base is the nearest held world or station with a shipyard (any class), supply depot or forward depot (spec). At the base it recovers 40 points a year and the time away resets; within 1,600 ly of the base 15 a year; recovery stops at 80%. Beyond 1,600 ly it falls 4 points a year plus 3 per 1,000 ly beyond, growing by half for each year away. An unsupplied front costs 10 a year more and a leaderless fleet 10. Losses cost 0.6 × the share of ships lost; a victory adds 8 and a defeat costs 5.
+5. **The links.** Above 85% the empire lifts every world, station and fleet to at least 60% at once. Below it, each is pulled 15% of the way toward the empire a year (spec: gradually).
+6. **Morale in battle**: attack and defense × (0.6 + 0.6 × morale), so a fleet at two-thirds fights at par, at 100% at 1.2 and at 0 at 0.6.
+7. **Crews.** The fleets that open the war are trained. New ships join green, or trained where their world has a fleet academy, and a fleet's grade is the crew-weighted average. So replacements lower it (spec). Each battle adds 0.15 to the survivors' grade (0.3 for a victory), up to elite. Each grade adds 5% to attack and defense.
+8. **Commanders.** New fleets get a Lieutenant Commander free, with a name drawn per faction. Wins in a row and losses in a row count only decided battles. A commander dies when the fleet loses more than 60% of the ships it had at the start of the battle. A leaderless fleet fights at 90% and its morale drains until a new commander is appointed: 5 billion UC and 3 influence, halved with a fleet academy anywhere in the empire. Each rank adds 3% to attack and defense and cuts morale loss by 5%. Command abilities stay with the player's rank and arrive with the fleet designer (milestone 8).
+9. **Rajian command range**: a Rajian fleet out of communications fights at 80% attack and 90% defense. Communications come from the homeworld, recon ships, a communication line on a held world or station (2,200 ly, the comms range), and a quantum-locked node (1,000 ly). Quantum-locked communication removes the limit.
+10. **Helian swarm link**: Helian strike craft in a fleet that holds a warship (its command ship) gain 15% attack and 15% battle speed, and lose both when no warship is left in the fleet.
+
 ## Milestone 6 interpretations
 
 Every value is in `data/tech.json` and marked proposed there unless the spec fixes it.
@@ -208,7 +242,7 @@ Every value is in `data/tech.json` and marked proposed there unless the spec fix
 11. **Studies.** A science or research ship flies to a body at in-system speed, studies it for a cycle and earns 5, 10, 30, 80, 200 or 500 points (Pre-war to Phase 5), times 0.7 to 1.4 by body type. Each body once per side; leaving abandons the study.
 12. **Version projects.** A step to V*n* costs 40 × 4^(n−2) research points and 30 × the hull's V1 price × (n−1), paid as a ship is (materials, capital, energy). The recon line costs 60 points and 400 million UC (science ship), then 500 and 3 billion (research ship); the science ship sees 1.5 times as far, the research ship twice. One rollout per hull at a time.
 13. **The retrofit sphere** starts at the credited settlement: the supplied one with the most yards (the spec's "contributed most"). It spreads at a steady rate and reaches the farthest holding or fleet in 5 + 5 × (reach ÷ 14,000 ly) years, a quarter year less per yard or overhaul dock, kept to 5 to 10 years. Ships keep their health share as they change version. Yards build at the newest version that has reached them.
-14. **Repairs and replacements.** Repairs restore 15% of a ship's health per cycle (30% with an overhaul dock, more with repair technologies) and are paid up front; leaving the yard refunds what was not restored. Replacements and rebuilt fleets arrive after half the hull's build time. Yard classes from the spec: light shipyards spacecraft, shipyards corvettes to cruisers (and spacecraft), capital shipyards battleships and larger. Crew grades from replacements arrive with training (milestone 7).
+14. **Repairs and replacements.** Repairs restore 15% of a ship's health per cycle (30% with an overhaul dock, more with repair technologies) and are paid up front; leaving the yard refunds what was not restored. Replacements and rebuilt fleets arrive after half the hull's build time. Yard classes from the spec: light shipyards spacecraft, shipyards corvettes to cruisers (and spacecraft), capital shipyards battleships and larger. Replacement crews join green (or trained with a fleet academy) and lower the fleet's grade (milestone 7).
 15. **Effects.** Sensor technologies widen fleet and survey views; Helian energy technologies raise energy yields by 10–15%; Rajian outpost links lengthen the fold-range supply chain by 400 ly each; neural links and conduit ground equipment train troops a level higher; repair technologies speed repairs. Quantum-locked communication's 1,000 ly range is recorded for the communications rules of milestone 7.
 16. **The Helian side** researches nothing on its own until the enemy AI (milestone 9).
 
@@ -324,7 +358,7 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 - **Ground war scale.** Militia at 0.1% makes a 100-million colony a 100,000-strong garrison, against 1,800 troops a dropship. Taking settled worlds is therefore a late, large-fleet affair, while nests (1,000 to 8,000 creatures) are within reach early. Confirm that is the intended balance.
 - **The economy's scale.** The starting stocks, taxes and building outputs are first guesses: a homeworld earns about 260 billion UC a year, enough for some 800 fighters or 17 corvettes. These are the first numbers to tune in play.
 - **Pausing for battles.** Should the world pause when your forces enter a battle (built that way now), only slow down, or carry on unless you take command?
-- **Communications in battle.** The spec's out-of-comms combat penalty needs a size. Proposed for milestone 7 with morale.
+- **Morale scale.** World morale tops out at 70% from contribution alone and fleets rest at 80%, which keeps the empire in the spec's usual 60–70%. Only victories lift above that. Confirm.
 
 - **Inside a system.** Built with proposed values: flights at 0.05 AU an hour that cost no energy, and planets by star class (0–3 for O, 3–10 for F and G). Rajian flights inside a system recalibrate in cycles; how many is open (proposed: 1, as inside a front).
 - **Command ships.** "A fleet is a group under one command ship or mothership", but no command-ship hull exists in Phase 1. Which ship commands a fighter fleet, for the Rajian command range and the Helian swarm link?

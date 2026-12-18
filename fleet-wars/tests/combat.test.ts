@@ -348,3 +348,23 @@ describe('hidden group bonuses (never shown)', () => {
     expect(fresh.pack.bonus).toBe(0);
   });
 });
+
+describe('squad edge (milestone 7: morale, crews, commanders, signature rules)', () => {
+  function run(edge: (fleet: number) => { attack: number; defense: number; speed: number }) {
+    const forces = world();
+    forces.squadEdge = (f) => edge(f);
+    const d = fleet(forces, 'rajian', 'Defenders', sysA, { fighter: 40 });
+    const a = fleet(forces, 'helian', 'Attackers', sysB, { fighter: 40 });
+    forces.issue(a, { kind: 'move', target: { node: arena.id, sys: sysA } });
+    let guard = 0;
+    while (!forces.finished.length && guard++ < 400) forces.advance(forces.now + 24);
+    return { battle: forces.finished[0].battle, d, a };
+  }
+  it('a better edge wins an even fight, and the edge scales the damage dealt', () => {
+    const one = { attack: 1, defense: 1, speed: 1 };
+    const base = run(() => one);
+    const up = run((f) => (f === 1 || base.d.id === f ? { attack: 1.5, defense: 1.3, speed: 1 } : one));
+    expect(up.battle.outcome?.winner).toBe('rajian');
+    expect(up.battle.losses.rajian).toBeLessThan(base.battle.losses.rajian + 1);
+  });
+});

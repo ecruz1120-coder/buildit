@@ -97,6 +97,7 @@ export interface ForcesEvent {
 
 export type OrderResult = { ok: true } | { ok: false; reason: string };
 
+const NO_EDGE = { attack: 1, defense: 1, speed: 1 };
 const NEBULA_TYPES = new Set(['nebula', 'nebula_debris']);
 export const ENEMY: Record<FactionId, FactionId> = { rajian: 'helian', helian: 'rajian' };
 
@@ -118,6 +119,11 @@ export class Forces implements BattleHost {
   onEnergyUse: (side: FactionId, at: Place, amount: number) => void = () => {};
   /** Research installs these (milestone 6): sensor reach per fleet, and a record of every ship lost. */
   sensorBoost: (fleet: Fleet) => number = () => 1;
+  /** Morale installs these (milestone 7): a squad's combat edge, extra communications sources, new crews. */
+  squadEdge: (fleet: number, type: number) => { attack: number; defense: number; speed: number } = () => NO_EDGE;
+  commsSources: (side: FactionId) => { pos: Vec3; radius: number; name: string }[] = () => [];
+  commsUnlimited: (side: FactionId) => boolean = () => false;
+  onAddUnits: (fleet: Fleet, type: number, n: number) => void = () => {};
   onLoss: (side: FactionId, fleetId: number, type: number, version: number) => void = () => {};
   /** Energy spent on movement, per side; the economy draws it from the energy stock. */
   readonly energySpent: Record<FactionId, number> = { rajian: 0, helian: 0 };
@@ -224,6 +230,7 @@ export class Forces implements BattleHost {
     }
     fleet.counts[type] += n;
     if (this.types.def(type).surveys) this.markExplored(fleet, fleet.at);
+    if (n > 0) this.onAddUnits(fleet, type, n);
   }
 
   // ───────────────────────────── queries ─────────────────────────────
@@ -1085,7 +1092,9 @@ export class Forces implements BattleHost {
   comms(fleet: Fleet): { linked: boolean; via: string | null } {
     const c = this.balance.comms;
     const p = this.positionOf(fleet);
+    if (this.commsUnlimited(fleet.side)) return { linked: true, via: 'quantum-locked link' };
     if (c.homeworldIsSource && dist(p, this.nodePos.get(HOME_OF[fleet.side])!) <= c.rangeLy) return { linked: true, via: this.nodeName(HOME_OF[fleet.side]) };
+    for (const s of this.commsSources(fleet.side)) if (dist(p, s.pos) <= s.radius) return { linked: true, via: s.name };
     for (const o of this.fleets) {
       if (o.side !== fleet.side || !this.has(o, (t) => !!this.types.def(t).givesComms)) continue;
       if (dist(p, this.positionOf(o)) <= c.rangeLy) return { linked: true, via: o.name };

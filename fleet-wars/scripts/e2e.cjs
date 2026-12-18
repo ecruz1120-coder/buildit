@@ -257,7 +257,7 @@ const { chromium } = require('playwright');
 
   // Worlds and economy: stocks in the top bar; the homeworld's system view; queue a building.
   const stocks = await page.$$eval('.topbar .stock', (els) => els.length);
-  if (stocks !== 5) failures.push(`top bar shows ${stocks} stocks, not 4 and AV cores`);
+  if (stocks !== 6) failures.push(`top bar shows ${stocks} stocks, not morale, the four stocks and AV cores`);
   await page.evaluate(() => window.fleetWars.theater.select({ kind: 'homeworld', id: 'rajia' }));
   await page.keyboard.press('Enter');
   await page.waitForTimeout(600);
@@ -350,6 +350,24 @@ const { chromium } = require('playwright');
   await page.keyboard.press('KeyR');
   await page.waitForTimeout(200);
   if (await page.isVisible('.research-view')) failures.push('R did not close the research command');
+
+  // Morale and commanders: the fleet panel names the commander; a dead commander is replaced from it.
+  const mFleet = await page.evaluate(() => {
+    const s = window.fleetWars.session;
+    const f = s.forces.fleets.find((x) => x.side === 'rajian' && x.counts[1] > 0);
+    s.morale.state(f).commander = null;
+    s.research.sides.rajian.influence = 50;
+    s.cmd.selectFleets([f.id]);
+    return f.id;
+  });
+  await page.waitForTimeout(400);
+  const cmdText = await page.$eval('.fleet-panel .command-box', (e) => e.textContent).catch(() => '');
+  if (!/No commander/.test(cmdText) || !/Morale/.test(cmdText) || !/Crew/.test(cmdText)) failures.push('the fleet panel does not show commander, morale and crew');
+  await page.click('.fleet-panel [data-a="appoint"]').catch(() => failures.push('no Appoint button'));
+  await page.waitForTimeout(400);
+  if (!(await page.evaluate((id) => !!window.fleetWars.session.morale.state(id).commander, mFleet))) failures.push('appointing a commander failed');
+  if (!/Lieutenant Commander/.test(await page.$eval('.fleet-panel .command-box', (e) => e.textContent))) failures.push('the new commander is not a Lieutenant Commander');
+  await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/commander.png` : '/tmp/fw-commander.png' });
 
   console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians; recon folded to ${fold}.`);
   if (errors.length) failures.push(...errors.map((e) => `page error: ${e}`));

@@ -557,3 +557,21 @@ export interface TechData {
     lostFleetMemory: number;
   };
 }
+
+// ───────────────────────────── morale and commanders (milestone 7) ─────────────────────────────
+
+export interface MoraleData {
+  empire: { start: number; worldsWeight: number; fleetsWeight: number; battlesWeight: number; battleMemory: number; noBattles: number; driftPerYear: number; brokeCapitalPerYear: number; liftAbove: number; liftTo: number; pullPerYear: number };
+  shocks: { strongholdLost: number; strongholdTaken: number; majorLost: number; majorTaken: number; expansion: number; majorMinClass: string };
+  world: { base: number; builtShare: number; supplied: number; growing: number; risePerYear: number; battleInSystemPerSol: number; groundOnWorldPerSol: number; battleInFrontPerSol: number; floor: number };
+  fleet: {
+    start: number; baseBuildings: string[]; homeRangeLy: number; recoverPerYear: number; atBasePerYear: number; awayPerYear: number; awayPerYearPer1000Ly: number; awayYearsFactor: number;
+    cutOffPerYear: number; restCap: number; lossShare: number; victory: number; defeat: number; combatBase: number; combatPerMorale: number; leaderlessPerYear: number;
+  };
+  crews: { grades: string[]; startGrade: number; academyGrade: number; newGrade: number; gradePerBattle: number; gradeEdge: number };
+  commanders: {
+    ranks: string[]; winsToPromote: number; lossesToDemote: number; deathLossShare: number; rankEdge: number; lossSlowPerRank: number; replaceCapitalUC: number; replaceInfluence: number; academyDiscount: number; leaderlessEdge: number;
+    names: Record<FactionId, { given: string[]; family: string[] }>;
+  };
+  signature: { outOfCommsAttack: number; outOfCommsDefense: number; relayBuilding: string; quantumNode: string; quantumNodeLy: number; unlimitedTech: string[]; linkAttack: number; linkSpeed: number };
+}
