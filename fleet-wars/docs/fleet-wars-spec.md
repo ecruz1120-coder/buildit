@@ -129,7 +129,7 @@ Rajia Prime is at (600, -6500, 0), Helio Prime at (4900, 0, -4800) and Kundal at
 
 - **Between fronts:** Helians ride the hyperlanes from front to front, flying on the lane itself. A hyperlane cuts effective distance 100×. Each cluster connects to the main lane (the lane between fronts) at only 2 to 6 entry systems. Rajians fold.
 - **Inside a front:** Helians follow local hyperlanes between systems and never recalibrate. Rajian jumps between systems spend the same jump budget as folds; the core recalibrates once 25% or less of its range is left.
-- **Inside a system:** both sides fly between the system's bodies (planets, moons, belts, stations) for research, building stations and founding colonies.
+- **Inside a system:** both sides fly between the system's bodies (planets, moons, belts, stations) for research, building stations and founding colonies. Rajian moves inside a system need a recalibration measured in cycles, as their other jumps do: 1 cycle for spacecraft; 6 cycles for warships at V1, down to 1 cycle at V5.
 
 **Each front stores:** owner, control percentage, 3 to 5 habitable worlds, orbital station slots, yields, type, lane, key flag and what each side can currently see.
 
@@ -985,7 +985,7 @@ These items still need the designer’s decision. None blocks milestone 1.
 - [ ] **Reputation and influence.** Reputation is treated as a threshold and influence as a currency. Confirm the split.
 - [ ] **Astrovalent roster.** Ten species are drawn from the stories. Add, cut or re-rank them.
 - [ ] **Science and research ships.** Their upgrade dates are not set.
-- [ ] **Inside a system.** How long do flights between a system's bodies take, and do they cost energy or recalibration? How many planets, moons and belts does a system hold, and does that differ by role (habitable world, station site, listening post, resource system)? (Needed by milestone 4.)
+- [ ] **Inside a system.** Rajians recalibrate in cycles after moves inside a system (answered). Still open: how long do flights between a system's bodies take, and do they cost energy? How many planets, moons and belts does a system hold, and does that differ by role (habitable world, station site, listening post, resource system)? (Needed by milestone 4.)
 - [x] **Worlds in clusters.** Answered: 3 to 5 systems hold habitable worlds; the rest hold stations, listening posts and the like.
 - [x] **Holding a front.** Answered: owning 65% or more of a front claims it.
 
