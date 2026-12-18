@@ -10,13 +10,13 @@ Milestone 2 adds the designer's star clusters, fleets, movement for both empires
 
 | Built in milestone 2 | Where |
 | --- | --- |
-| Fronts as star clusters: 24–48 named systems each, 100–500 ly across, with lane termini and a region map to zoom into | `src/sim/clusters.ts`, `src/render/clusterStars.ts`, `Theater.enterRegion` |
+| Fronts as star clusters: 24–48 named systems each, 100–500 ly across, with 2–6 entry systems onto the main lane, local hyperlanes, and a region map to zoom into | `src/sim/clusters.ts`, `src/render/clusterStars.ts`, `Theater.enterRegion` |
 | `units.json`: the full ship roster from the spec (V1 stats, costs, crew, troops, craft carried, sensors) | `data/units.json` |
 | `balance.json`: movement, communications, opening forces, marker budgets | `data/balance.json` |
 | Per-unit records in typed arrays: type, version, health, group | `src/sim/units.ts` |
 | The 50-marker display: 1 to 1 up to 50, then 30 warship and 20 spacecraft stacks, hand-made groups | `src/sim/markers.ts`, `src/render/fleetView.ts` |
-| Helian hyperlanes, spurs at double time, enemy-held fronts blocking; cluster cruising with no recalibration | `src/sim/forces.ts` |
-| Rajian instant folds to warp designation points within jump range, then recalibration; short cluster jumps | `src/sim/forces.ts` |
+| Helian hyperlanes as flown (100× distance cut), entry systems, spurs as weaker lanes, enemy-held fronts blocking; local hyperlanes inside clusters with no recalibration | `src/sim/forces.ts` |
+| Rajian instant folds and cluster jumps spending a jump budget; recalibration at 25% left (1 cycle for spacecraft, 6 → 1 cycles for warships by version) | `src/sim/forces.ts` |
 | Energy ledger per side, recon survey and exploration, communications, fleet sensors in the fog, nebula hiding | `src/sim/forces.ts`, `src/sim/fog.ts` |
 | Selection (click, box, double click), right-click orders, A/S/H/P/J, Shift queue, control groups, fleet panel, fleet list, command card, reports | `src/ui/command.ts` |
 
@@ -76,10 +76,10 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 
 Milestone 2:
 
-- `tests/forces.test.ts`: the opening forces and where they stand; folds are instant, recalibrate 10 years and cost 500 energy; no jump while recalibrating; cluster jumps (0.5 years, 20 energy); warp designation points; recon view surveying to 2,500 ly; the hidden enemy homeworld; no targeting of unknown space; 2,200 ly per fold; free spacecraft travel before warships, then one hop per order for uncarried strike craft from 2303 (or a side's first warship); lane hops at 260 ly a year and 25 energy; spurs at double time; enemy-held fronts blocking; no routing through unknown space; cluster cruising at 1,000 ly a year with no recalibration; Helians faster inside clusters and between fronts; phase speed factors; stop, hold, patrol and queues; fleet sensors in the fog; exploration; 2,200 ly communications; nebula hiding.
+- `tests/forces.test.ts`: the opening forces and where they stand; instant folds spending a 2,200 ly jump budget and 500 energy; recalibration at 25% left (1 cycle for spacecraft); a jump longer than what is left recalibrates first; no jump while recalibrating; cluster jumps counting toward the range (20 energy); warship ranges by hull and version and recalibration 6 → 1 cycles from V1 to V5; spacecraft riding a warship drive; warp designation points; recon view surveying to 2,500 ly; the hidden enemy homeworld; no targeting of unknown space; free spacecraft travel before warships, then one hop per order for uncarried strike craft from 2303 (or a side's first warship); the 100× hyperlane cut at 3× and 30× light; fleets flying on the drawn lane; lane hops only between entry systems; spurs as 50× lanes; enemy-held fronts blocking; no routing through unknown space; local hyperlanes inside clusters with no recalibration; phase factors; stop, hold, patrol and queues; fleet sensors in the fog; exploration; 2,200 ly communications; nebula hiding.
 - `tests/markers.test.ts`: every rule of the 50-marker display, including the 2,000/10,000 example (about 67 and 500 per marker).
 - `tests/control.test.ts`: front claims at 65% of a front's worlds and stations, for either empire or the Astrovalents; just under 65% claims nothing.
-- `tests/clusters.test.ts`: 24–48 systems, 100–500 ly across, 80 ly between clusters, names, lane termini, determinism, system roles (3–5 habitable worlds on sun-like stars, station sites per slot, listening posts at the edge, resource systems), and fold reach at 2,200 ly on 150 maps.
+- `tests/clusters.test.ts`: 24–48 systems, 100–500 ly across, 80 ly between clusters, names, 2–6 entry systems with a gateway toward each neighbour, lane courses from front to front, connected local hyperlanes, determinism, system roles (3–5 habitable worlds on sun-like stars, station sites per slot, listening posts at the edge, resource systems), and fold reach at 2,200 ly on 150 maps.
 - `tests/units.test.ts`: the roster against the spec's tables, and the typed-array records up to a full side of 1.2 million units.
 - `scripts/e2e.cjs` also clicks and box-selects fleets, sets and recalls a control group, folds the recon ship by right-click, uses H and S, and opens a region map by zooming in and selects a system.
 
@@ -109,11 +109,11 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 
 Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json → clusters`.
 
-1. **Travel times.** The spec proposes about 5 years between neighbouring fronts in Phase 1. Helian lanes run at 260 ly a year (a typical 1,300 ly hop takes 5 years). Phases scale speeds by 1, 2, 3.3, 5.8 and 7, so Phase 4 hops take under a year. Until campaign phases exist (milestone 10), Phase 1 rates apply.
-2. **Helians are faster (designer).** Inside a cluster Helians cruise at 1,000 ly a year, so any cruise is no longer than one 0.5-year Rajian cluster-jump recalibration. Between fronts, the 10-year fold recalibration is longer than a typical 5-year lane hop.
-3. **Fold range is measured front to front** (cluster centres), as the generator's reach rule is.
-4. **A fold mid-route lands at the system nearest where it came from**; the last fold lands on the chosen system. A Helian arriving by lane comes out at the system nearest the front it left.
-5. **One drive per Rajian fleet.** A cluster jump also waits out a fold's recalibration, and the reverse.
+1. **Hyperlanes cut distance 100× (designer).** A Helian hop takes the flown length ÷ 100 at the ship's drive speed. Drive speeds come from the spec's drive table, at proposed values: spacecraft 3× light (quantum ion, 1–5×), warships 30× light (antimatter, 10–100×). A typical 1,300 ly hop is about 4.3 years for spacecraft and 5 months for warships, close to the spec's "about 5 years" in Phase 1. Phases scale speeds by 1, 2, 3.3, 5.8 and 7 and divide recalibrations by the same factors. Until campaign phases exist (milestone 10), Phase 1 rates apply.
+2. **Lanes as flown (designer).** Helian fleets fly on the drawn lane: the curve through the lane's fronts is computed once in the simulation (`src/sim/lanePaths.ts`), and the renderer draws that same curve. Each cluster joins the main lane at 2 to 6 entry systems (⇌ on the region map): first a gateway toward each neighbouring front, then the systems nearest the lane, spread apart (proposed spacing). A hop runs from an entry system onto the lane's nearest point, along the lane, and off to an entry system of the far cluster. Inside a cluster, local hyperlanes link the systems (minimum spanning tree plus each system's 2 nearest neighbours, proposed) with the same 100× cut. Helians never recalibrate.
+3. **Spurs are weaker lanes (designer).** Spurs to deep-space fronts cut distance 50×, keeping the spec's double travel time.
+4. **Rajian jump budget (designer).** A warp core holds the fleet's jump range. Every jump, a fold between fronts or a jump inside a cluster, spends its distance. Once 25% or less is left, the core recalibrates and the full range returns. Spacecraft: 2,200 ly and 1 cycle. Warships: longer range by hull (proposed: corvette 2,600 ly up to dreadnought 4,400 ly), rising to 1.5× at V5 (proposed). Recalibration is 6 cycles at V1, falling evenly to 1 cycle at V5 (6, 4.75, 3.5, 2.25, 1). A jump longer than what is left recalibrates first. The fleet's oldest, shortest-ranged hull sets its drive, and spacecraft ride along on a warship drive. Folds are measured front to front (cluster centres), as the generator's reach rule is; jumps inside a cluster, system to system.
+5. **A fold mid-route lands at the system nearest where it came from**; the last fold lands on the chosen system.
 6. **Uncarried strike craft (designer).** Until warships exist, spacecraft jump and fly as they need. The carrier rule starts in the corvette's year, 2303, or earlier for a side that fields a warship. From then, craft count as carried when the fleet's hulls that carry their type have room at V1; uncarried craft hop one front per order.
 7. **Routes avoid unknown space.** Helians plan only through fronts they have seen. Astrovalent-held fronts do not block lanes; only the enemy empire's do, until Astrovalents arrive in milestone 5.
 8. **Exploration.** A recon ship explores every system of a front on arrival ("surveys a front on arrival"). Other ships explore the system they reach.
@@ -129,10 +129,10 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 ## Designer decisions
 
 - Each front is a tight cluster of dozens of star systems, 100–500 ly across, with region maps. Helians ride hyperlanes between fronts; Rajians fold. Inside a cluster Helians move faster and never recalibrate; Rajians jump and recalibrate (added to the spec's build plan).
-- Rajian folds are instant, followed by a long recalibration.
+- Rajian folds are instant. Every jump spends range; at 25% or less left the core recalibrates: 1 cycle for spacecraft; 6 cycles for warships at V1, down to 1 cycle at V5. Range scales with the hull and its upgrades.
+- Hyperlanes cut effective distance 100× (not a speed boost). Helian fleets fly on the lane line. Each cluster connects to the main lane at 2 to 6 entry systems and has local hyperlanes inside.
 - Rajian fold targets are fronts seen by a Rajian recon ship's view, plus held fronts and the homeworld.
 - Fold and lane energy is a ledger until the energy stock arrives in milestone 4.
-- Strike craft without a carrier move one front per order.
 - Starting jump range is 2,200 ly (one front: the longest lane hop the generator allows). The generator now rerolls any map where folds of that length cannot reach every front and both homeworlds. At the spec's 1,500 ly, a typical map left the Rajians only 7 of 37 places in reach. This was decided without your answer; it is one value in `data/balance.json` and `data/map.json` if you'd rather change it.
 
 - Arrow keys pan the camera; WASD stays free for unit orders (A attack-move, S stop). This replaces the spec's "WASD or edge scroll".

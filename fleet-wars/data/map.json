@@ -922,6 +922,18 @@
     "listening": "A quiet vantage at the cluster's edge for a listening post.",
     "resource": "Asteroids, gas giants and dead worlds: ground for extractors."
    }
+  },
+  "localLanes": {
+   "_doc": "Designer: local hyperlanes link a cluster's systems for Helian travel inside a front. Each cluster's lanes are its minimum spanning tree (so every system is reachable) plus each system's links to its nearest neighbours (proposed: 2).",
+   "nearestNeighbours": 2
+  },
+  "entries": {
+   "_doc": "Designer: each cluster has only 2 to 6 connections to the main lane (the hyperlane between fronts). Entry systems are a gateway toward each neighbouring front, then the systems nearest the lane, kept at least spacingShare of the cluster's diameter apart (proposed). Every entry connects onto each of the front's lanes at the lane's nearest point.",
+   "count": [
+    2,
+    6
+   ],
+   "spacingShare": 0.2
   }
  },
  "control": {

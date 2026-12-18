@@ -43,6 +43,10 @@ export interface MapFront {
   systems: StarSystem[];
   /** Farthest system from the cluster centre (ly). */
   clusterRadius: number;
+  /** Local hyperlanes inside the cluster: pairs of system indices (Helian travel inside a front). */
+  localLanes: [number, number][];
+  /** Entry systems: where the cluster connects to the main lane (2 to 6). */
+  entries: number[];
 }
 
 export interface MapHomeworld {
@@ -81,9 +85,8 @@ export interface MapLink {
   /** Helian travel-time multiplier on this link (spurs are slow). */
   travelFactor: number;
   length: number;
-  /** Hyperlane termini: the system index at each end where the lane arrives. */
-  aSystem: number;
-  bSystem: number;
+  /** The hyperlane's course from a to b (sim space): the line that is drawn and that Helian fleets fly. */
+  path: Vec3[];
 }
 
 export interface Layout {

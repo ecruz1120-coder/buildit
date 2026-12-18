@@ -462,6 +462,8 @@ function finalise(seed: string, attempt: number, d: Draft, rng: Rng, data: MapDa
       spurFrom: d.spurFrom.get(f.id) ?? null,
       systems: [], // filled by buildClusters once the map passes
       clusterRadius: 0,
+      localLanes: [],
+      entries: [],
     };
   });
   const posOf = (id: string): Vec3 =>
@@ -480,8 +482,7 @@ function finalise(seed: string, attempt: number, d: Draft, rng: Rng, data: MapDa
         lane: lane.id,
         travelFactor: 1,
         length: dist(posOf(chain[i - 1]), posOf(chain[i])),
-        aSystem: 0,
-        bSystem: 0,
+        path: [],
       });
     }
     const poly = chain.map(posOf);
@@ -497,7 +498,7 @@ function finalise(seed: string, attempt: number, d: Draft, rng: Rng, data: MapDa
     };
   });
   for (const [id, from] of d.spurFrom) {
-    links.push({ a: from, b: id, kind: 'spur', lane: null, travelFactor: g.deep.spurTravelFactor, length: dist(posOf(from), posOf(id)), aSystem: 0, bSystem: 0 });
+    links.push({ a: from, b: id, kind: 'spur', lane: null, travelFactor: g.deep.spurTravelFactor, length: dist(posOf(from), posOf(id)), path: [] });
   }
 
   const hp = (id: HomeworldId) => homeworlds.find((h) => h.id === id)!.pos;

@@ -376,6 +376,10 @@ export class FleetPanel {
         ? `<div class="v warn">Until ${this.cmd.dateOf(f.driveReadyAt)}</div>`
         : '<div class="v">Ready</div>'
       : '<div class="v">Never needed</div>';
+    const cyc = (h: number) => `${fmt(h / fo.hoursPerCycle)} cycle${Math.abs(h / fo.hoursPerCycle - 1) < 0.05 ? '' : 's'}`;
+    const drive = f.side === 'rajian'
+      ? `<div class="stat"><div class="k">Jump budget</div><div class="v">${fmt(fo.jumpLeft(f))} of ${fmt(fo.jumpRange(f))} <small>ly · recalibrates ${cyc(fo.recalibrationHours(f))}</small></div><div class="bar"><i style="width:${(fo.jumpLeft(f) / fo.jumpRange(f)) * 100}%"></i></div></div>`
+      : `<div class="stat"><div class="k">Drive</div><div class="v">${fmt(fo.driveSpeed(f))}× light <small>· hyperlanes cut distance ${fmt(fo.balance.movement.helian.laneDistanceCut)}×</small></div></div>`;
     const rows: string[] = [];
     const store = fo.stores[f.side];
     f.counts.forEach((n, t) => {
@@ -405,6 +409,7 @@ export class FleetPanel {
       <div class="grid">
         <div class="stat" style="grid-column: span 2"><div class="k">Location</div><div class="v">${where}</div></div>
         <div class="stat"><div class="k">Drive recalibration</div>${recal}</div>
+        ${drive}
         <div class="stat"><div class="k">Communications</div><div class="v">${comms.linked ? `via ${escapeHtml(comms.via!)}` : 'Out of range'}</div></div>
       </div>
       <table class="units"><tr><th>Ship</th><th>Count</th><th>Ver.</th><th>Health</th><th>Sensor</th></tr>${rows.join('')}</table>

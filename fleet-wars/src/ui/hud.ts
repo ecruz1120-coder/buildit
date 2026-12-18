@@ -324,7 +324,7 @@ export function helpOverlay(onClose: () => void): HTMLElement {
           <tr><td>Deselect</td><td><kbd>Esc</kbd></td></tr>
           <tr><td>Debug panel · this help</td><td><kbd>F9</kbd> · <kbd>F1</kbd></td></tr>
         </table>
-        <div class="note">Each front is a cluster of dozens of star systems. Helians ride hyperlanes between fronts and cruise freely inside one; Rajians fold instantly to surveyed points within jump range, then recalibrate. Fronts in dark fog are unexplored and cannot be selected. Dimmed fronts are shown as last surveyed. Each front's drop line meets the reference plane at the Void Rift's height; a dashed line hangs below it.</div>
+        <div class="note">Each front is a cluster of dozens of star systems. Helians ride hyperlanes, which cut distance 100×: the main lane between fronts, joined at each cluster's 2 to 6 entry systems (⇌), and local lanes inside a cluster. They never recalibrate. Rajians fold instantly to surveyed points; every jump spends range, and once a quarter or less is left the warp core recalibrates. Fronts in dark fog are unexplored and cannot be selected. Dimmed fronts are shown as last surveyed. Each front's drop line meets the reference plane at the Void Rift's height; a dashed line hangs below it.</div>
         <div class="launch" style="margin-top:14px"><button class="btn primary" data-a="close">Close</button></div>
       </div>
     </div>`);

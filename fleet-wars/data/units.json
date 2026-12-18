@@ -1,111 +1,584 @@
 {
-  "_doc": "Ships (spec: Military, Ship details). Stats are the V1 baseline at Standard; every combat number is a proposed value to tune. Costs in UC, low figure V1, high figure V5. firstYear is when the hull can first be researched (approx marks the spec's 'about'). sensorLy is the proposed sensor radius each ship adds (spec: Fog of war, Explore). 'carriable' strike craft without a carrier can only defend their front or hop to a neighbouring one. Ground units and the dropship arrive with milestone 5.",
-  "versions": 5,
-  "versionStep": 0.25,
-  "categories": {
-    "spacecraft": { "label": "Spacecraft", "_doc": "Fighters, interceptors, stealth fighters, swarm drones, bombers and recon ships (spec: Fleets)." },
-    "warship": { "label": "Warship" }
+ "_doc": "Ships (spec: Military, Ship details). Stats are the V1 baseline at Standard; every combat number is a proposed value to tune. Costs in UC, low figure V1, high figure V5. firstYear is when the hull can first be researched (approx marks the spec's 'about'). sensorLy is the proposed sensor radius each ship adds (spec: Fog of war, Explore). 'carriable' strike craft without a carrier can only defend their front or hop to a neighbouring one. Ground units and the dropship arrive with milestone 5.",
+ "versions": 5,
+ "versionStep": 0.25,
+ "categories": {
+  "spacecraft": {
+   "label": "Spacecraft",
+   "_doc": "Fighters, interceptors, stealth fighters, swarm drones, bombers and recon ships (spec: Fleets)."
   },
-  "units": [
-    {
-      "id": "recon", "name": "Recon ship", "category": "spacecraft", "faction": null,
-      "firstYear": null, "approx": false, "order": 0,
-      "stats": { "health": 15000, "attack": 0, "resistance": 1000, "range": null, "speed": 1.2 },
-      "upgradable": [], "costUC": [5e6, 5e7], "crew": [0, 0], "troops": null,
-      "carries": [], "craftV1": 0, "craftV5": 0, "carriable": false,
-      "sensorLy": 2500, "givesComms": true, "surveys": true,
-      "note": "AI-run. Upgrades to science ship, then research ship (milestone 6)."
-    },
-    {
-      "id": "fighter", "name": "Fighter", "category": "spacecraft", "faction": null,
-      "firstYear": null, "approx": false, "order": 0,
-      "stats": { "health": 20000, "attack": 4000, "resistance": 1500, "range": 1, "speed": 1 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [3e8, 1.2e9], "crew": [1, 2], "troops": null,
-      "carries": [], "craftV1": 0, "craftV5": 0, "carriable": true, "sensorLy": 700
-    },
-    {
-      "id": "interceptor", "name": "Interceptor", "category": "spacecraft", "faction": null,
-      "firstYear": 2265, "approx": true, "order": 1,
-      "stats": { "health": 12000, "attack": 3000, "resistance": 800, "range": 0.5, "speed": 2 },
-      "upgradable": ["weapons", "engines"], "costUC": [2e8, 1e9], "crew": [1, 2], "troops": null,
-      "carries": [], "craftV1": 0, "craftV5": 0, "carriable": true, "sensorLy": 700
-    },
-    {
-      "id": "bomber", "name": "Bomber", "category": "spacecraft", "faction": null,
-      "firstYear": 2278, "approx": true, "order": 2,
-      "stats": { "health": 45000, "attack": 15000, "resistance": 6000, "range": 2, "speed": 0.4 },
-      "upgradable": ["weapons", "armor", "navigation"], "costUC": [5e8, 1.5e9], "crew": [1, 4], "troops": null,
-      "carries": [], "craftV1": 0, "craftV5": 0, "carriable": true, "sensorLy": 700
-    },
-    {
-      "id": "stealth_fighter", "name": "Stealth fighter", "category": "spacecraft", "faction": "rajian",
-      "firstYear": 2290, "approx": true, "order": 3,
-      "stats": { "health": 20000, "attack": 4000, "resistance": 1500, "range": 1.3, "speed": 1 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [4e8, 1.5e9], "crew": [1, 2], "troops": null,
-      "carries": [], "craftV1": 0, "craftV5": 0, "carriable": true, "sensorLy": 700
-    },
-    {
-      "id": "swarm_drone", "name": "Swarm drone", "category": "spacecraft", "faction": "helian",
-      "firstYear": 2290, "approx": true, "order": 3,
-      "stats": { "health": 5000, "attack": 4000, "resistance": 0, "range": 0.2, "speed": 2 },
-      "upgradable": ["weapons", "engines"], "costUC": [2e7, 1e8], "crew": [0, 0], "troops": null,
-      "carries": [], "craftV1": 0, "craftV5": 0, "carriable": true, "sensorLy": 500
-    },
-    {
-      "id": "corvette", "name": "Corvette", "category": "warship", "faction": null,
-      "firstYear": 2303, "approx": false, "order": 4,
-      "stats": { "health": 1250000, "attack": 300000, "resistance": 125000, "range": 3, "speed": 0.8 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [1.5e10, 5e10], "crew": [50, 150], "troops": [800, 8000],
-      "carries": ["interceptor"], "craftV1": 2, "craftV5": 6, "carriable": false, "sensorLy": 900
-    },
-    {
-      "id": "frigate", "name": "Frigate", "category": "warship", "faction": null,
-      "firstYear": 2383, "approx": false, "order": 5,
-      "stats": { "health": 2500000, "attack": 500000, "resistance": 200000, "range": 6, "speed": 0.7 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [4e10, 1.2e11], "crew": [200, 700], "troops": [3200, 12000],
-      "carries": ["interceptor"], "craftV1": 4, "craftV5": 12, "carriable": false, "sensorLy": 1000
-    },
-    {
-      "id": "destroyer", "name": "Destroyer", "category": "warship", "faction": null,
-      "firstYear": 2400, "approx": true, "order": 6,
-      "stats": { "health": 5000000, "attack": 1200000, "resistance": 450000, "range": 5, "speed": 0.6 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [1e11, 2.5e11], "crew": [500, 1500], "troops": [4000, 21000],
-      "carries": ["fighter", "bomber", "interceptor"], "craftV1": 6, "craftV5": 18, "carriable": false, "sensorLy": 1000
-    },
-    {
-      "id": "cruiser", "name": "Cruiser", "category": "warship", "faction": null,
-      "firstYear": 2430, "approx": true, "order": 7,
-      "stats": { "health": 12000000, "attack": 2500000, "resistance": 1000000, "range": 6, "speed": 0.5 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [2.5e11, 8e11], "crew": [1500, 3000], "troops": [20000, 100000],
-      "carries": ["fighter", "bomber", "interceptor"], "craftV1": 12, "craftV5": 36, "carriable": false, "sensorLy": 1100
-    },
-    {
-      "id": "battleship", "name": "Battleship", "category": "warship", "faction": null,
-      "firstYear": 2453, "approx": false, "order": 8,
-      "stats": { "health": 30000000, "attack": 7000000, "resistance": 3000000, "range": 7, "speed": 0.35 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [8e11, 2e12], "crew": [5000, 15000], "troops": [5000, 15000],
-      "carries": ["fighter", "bomber", "interceptor"], "craftV1": 20, "craftV5": 60, "carriable": false, "sensorLy": 1100
-    },
-    {
-      "id": "carrier", "name": "Carrier", "category": "warship", "faction": null,
-      "firstYear": 2550, "approx": true, "order": 9,
-      "stats": { "health": 40000000, "attack": 2000000, "resistance": 2500000, "range": 4, "speed": 0.3 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [2e12, 5e12], "crew": [10000, 25000], "troops": [100000, 500000],
-      "carries": ["fighter", "bomber", "interceptor"], "craftV1": 40, "craftV5": 120, "carriable": false, "sensorLy": 1200
-    },
-    {
-      "id": "dreadnought", "name": "Dreadnought", "category": "warship", "faction": null,
-      "firstYear": 2620, "approx": true, "order": 10,
-      "stats": { "health": 100000000, "attack": 20000000, "resistance": 9000000, "range": 8, "speed": 0.25 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [5e12, 1.5e13], "crew": [25000, 50000], "troops": [200000, 850000],
-      "carries": ["fighter", "bomber", "interceptor"], "craftV1": 28, "craftV5": 84, "carriable": false, "sensorLy": 1400
-    },
-    {
-      "id": "mothership", "name": "Mothership", "category": "warship", "faction": null,
-      "firstYear": 2635, "approx": true, "order": 11,
-      "stats": { "health": 300000000, "attack": 15000000, "resistance": 20000000, "range": 6, "speed": 0.15 },
-      "upgradable": ["weapons", "engines", "shields", "armor", "navigation"], "costUC": [1.5e13, 5e13], "crew": [50000, 100000], "troops": [500000, 2500000],
-      "carries": ["fighter", "bomber", "interceptor"], "craftV1": 120, "craftV5": 1200, "carriable": false, "sensorLy": 1600
-    }
-  ]
+  "warship": {
+   "label": "Warship"
+  }
+ },
+ "units": [
+  {
+   "id": "recon",
+   "name": "Recon ship",
+   "category": "spacecraft",
+   "faction": null,
+   "firstYear": null,
+   "approx": false,
+   "order": 0,
+   "stats": {
+    "health": 15000,
+    "attack": 0,
+    "resistance": 1000,
+    "range": null,
+    "speed": 1.2
+   },
+   "upgradable": [],
+   "costUC": [
+    5000000.0,
+    50000000.0
+   ],
+   "crew": [
+    0,
+    0
+   ],
+   "troops": null,
+   "carries": [],
+   "craftV1": 0,
+   "craftV5": 0,
+   "carriable": false,
+   "sensorLy": 2500,
+   "givesComms": true,
+   "surveys": true,
+   "note": "AI-run. Upgrades to science ship, then research ship (milestone 6)."
+  },
+  {
+   "id": "fighter",
+   "name": "Fighter",
+   "category": "spacecraft",
+   "faction": null,
+   "firstYear": null,
+   "approx": false,
+   "order": 0,
+   "stats": {
+    "health": 20000,
+    "attack": 4000,
+    "resistance": 1500,
+    "range": 1,
+    "speed": 1
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    300000000.0,
+    1200000000.0
+   ],
+   "crew": [
+    1,
+    2
+   ],
+   "troops": null,
+   "carries": [],
+   "craftV1": 0,
+   "craftV5": 0,
+   "carriable": true,
+   "sensorLy": 700
+  },
+  {
+   "id": "interceptor",
+   "name": "Interceptor",
+   "category": "spacecraft",
+   "faction": null,
+   "firstYear": 2265,
+   "approx": true,
+   "order": 1,
+   "stats": {
+    "health": 12000,
+    "attack": 3000,
+    "resistance": 800,
+    "range": 0.5,
+    "speed": 2
+   },
+   "upgradable": [
+    "weapons",
+    "engines"
+   ],
+   "costUC": [
+    200000000.0,
+    1000000000.0
+   ],
+   "crew": [
+    1,
+    2
+   ],
+   "troops": null,
+   "carries": [],
+   "craftV1": 0,
+   "craftV5": 0,
+   "carriable": true,
+   "sensorLy": 700
+  },
+  {
+   "id": "bomber",
+   "name": "Bomber",
+   "category": "spacecraft",
+   "faction": null,
+   "firstYear": 2278,
+   "approx": true,
+   "order": 2,
+   "stats": {
+    "health": 45000,
+    "attack": 15000,
+    "resistance": 6000,
+    "range": 2,
+    "speed": 0.4
+   },
+   "upgradable": [
+    "weapons",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    500000000.0,
+    1500000000.0
+   ],
+   "crew": [
+    1,
+    4
+   ],
+   "troops": null,
+   "carries": [],
+   "craftV1": 0,
+   "craftV5": 0,
+   "carriable": true,
+   "sensorLy": 700
+  },
+  {
+   "id": "stealth_fighter",
+   "name": "Stealth fighter",
+   "category": "spacecraft",
+   "faction": "rajian",
+   "firstYear": 2290,
+   "approx": true,
+   "order": 3,
+   "stats": {
+    "health": 20000,
+    "attack": 4000,
+    "resistance": 1500,
+    "range": 1.3,
+    "speed": 1
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    400000000.0,
+    1500000000.0
+   ],
+   "crew": [
+    1,
+    2
+   ],
+   "troops": null,
+   "carries": [],
+   "craftV1": 0,
+   "craftV5": 0,
+   "carriable": true,
+   "sensorLy": 700
+  },
+  {
+   "id": "swarm_drone",
+   "name": "Swarm drone",
+   "category": "spacecraft",
+   "faction": "helian",
+   "firstYear": 2290,
+   "approx": true,
+   "order": 3,
+   "stats": {
+    "health": 5000,
+    "attack": 4000,
+    "resistance": 0,
+    "range": 0.2,
+    "speed": 2
+   },
+   "upgradable": [
+    "weapons",
+    "engines"
+   ],
+   "costUC": [
+    20000000.0,
+    100000000.0
+   ],
+   "crew": [
+    0,
+    0
+   ],
+   "troops": null,
+   "carries": [],
+   "craftV1": 0,
+   "craftV5": 0,
+   "carriable": true,
+   "sensorLy": 500
+  },
+  {
+   "id": "corvette",
+   "name": "Corvette",
+   "category": "warship",
+   "faction": null,
+   "firstYear": 2303,
+   "approx": false,
+   "order": 4,
+   "stats": {
+    "health": 1250000,
+    "attack": 300000,
+    "resistance": 125000,
+    "range": 3,
+    "speed": 0.8
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    15000000000.0,
+    50000000000.0
+   ],
+   "crew": [
+    50,
+    150
+   ],
+   "troops": [
+    800,
+    8000
+   ],
+   "carries": [
+    "interceptor"
+   ],
+   "craftV1": 2,
+   "craftV5": 6,
+   "carriable": false,
+   "sensorLy": 900,
+   "jumpLy": 2600
+  },
+  {
+   "id": "frigate",
+   "name": "Frigate",
+   "category": "warship",
+   "faction": null,
+   "firstYear": 2383,
+   "approx": false,
+   "order": 5,
+   "stats": {
+    "health": 2500000,
+    "attack": 500000,
+    "resistance": 200000,
+    "range": 6,
+    "speed": 0.7
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    40000000000.0,
+    120000000000.0
+   ],
+   "crew": [
+    200,
+    700
+   ],
+   "troops": [
+    3200,
+    12000
+   ],
+   "carries": [
+    "interceptor"
+   ],
+   "craftV1": 4,
+   "craftV5": 12,
+   "carriable": false,
+   "sensorLy": 1000,
+   "jumpLy": 2900
+  },
+  {
+   "id": "destroyer",
+   "name": "Destroyer",
+   "category": "warship",
+   "faction": null,
+   "firstYear": 2400,
+   "approx": true,
+   "order": 6,
+   "stats": {
+    "health": 5000000,
+    "attack": 1200000,
+    "resistance": 450000,
+    "range": 5,
+    "speed": 0.6
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    100000000000.0,
+    250000000000.0
+   ],
+   "crew": [
+    500,
+    1500
+   ],
+   "troops": [
+    4000,
+    21000
+   ],
+   "carries": [
+    "fighter",
+    "bomber",
+    "interceptor"
+   ],
+   "craftV1": 6,
+   "craftV5": 18,
+   "carriable": false,
+   "sensorLy": 1000,
+   "jumpLy": 3200
+  },
+  {
+   "id": "cruiser",
+   "name": "Cruiser",
+   "category": "warship",
+   "faction": null,
+   "firstYear": 2430,
+   "approx": true,
+   "order": 7,
+   "stats": {
+    "health": 12000000,
+    "attack": 2500000,
+    "resistance": 1000000,
+    "range": 6,
+    "speed": 0.5
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    250000000000.0,
+    800000000000.0
+   ],
+   "crew": [
+    1500,
+    3000
+   ],
+   "troops": [
+    20000,
+    100000
+   ],
+   "carries": [
+    "fighter",
+    "bomber",
+    "interceptor"
+   ],
+   "craftV1": 12,
+   "craftV5": 36,
+   "carriable": false,
+   "sensorLy": 1100,
+   "jumpLy": 3600
+  },
+  {
+   "id": "battleship",
+   "name": "Battleship",
+   "category": "warship",
+   "faction": null,
+   "firstYear": 2453,
+   "approx": false,
+   "order": 8,
+   "stats": {
+    "health": 30000000,
+    "attack": 7000000,
+    "resistance": 3000000,
+    "range": 7,
+    "speed": 0.35
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    800000000000.0,
+    2000000000000.0
+   ],
+   "crew": [
+    5000,
+    15000
+   ],
+   "troops": [
+    5000,
+    15000
+   ],
+   "carries": [
+    "fighter",
+    "bomber",
+    "interceptor"
+   ],
+   "craftV1": 20,
+   "craftV5": 60,
+   "carriable": false,
+   "sensorLy": 1100,
+   "jumpLy": 4000
+  },
+  {
+   "id": "carrier",
+   "name": "Carrier",
+   "category": "warship",
+   "faction": null,
+   "firstYear": 2550,
+   "approx": true,
+   "order": 9,
+   "stats": {
+    "health": 40000000,
+    "attack": 2000000,
+    "resistance": 2500000,
+    "range": 4,
+    "speed": 0.3
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    2000000000000.0,
+    5000000000000.0
+   ],
+   "crew": [
+    10000,
+    25000
+   ],
+   "troops": [
+    100000,
+    500000
+   ],
+   "carries": [
+    "fighter",
+    "bomber",
+    "interceptor"
+   ],
+   "craftV1": 40,
+   "craftV5": 120,
+   "carriable": false,
+   "sensorLy": 1200,
+   "jumpLy": 4000
+  },
+  {
+   "id": "dreadnought",
+   "name": "Dreadnought",
+   "category": "warship",
+   "faction": null,
+   "firstYear": 2620,
+   "approx": true,
+   "order": 10,
+   "stats": {
+    "health": 100000000,
+    "attack": 20000000,
+    "resistance": 9000000,
+    "range": 8,
+    "speed": 0.25
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    5000000000000.0,
+    15000000000000.0
+   ],
+   "crew": [
+    25000,
+    50000
+   ],
+   "troops": [
+    200000,
+    850000
+   ],
+   "carries": [
+    "fighter",
+    "bomber",
+    "interceptor"
+   ],
+   "craftV1": 28,
+   "craftV5": 84,
+   "carriable": false,
+   "sensorLy": 1400,
+   "jumpLy": 4400
+  },
+  {
+   "id": "mothership",
+   "name": "Mothership",
+   "category": "warship",
+   "faction": null,
+   "firstYear": 2635,
+   "approx": true,
+   "order": 11,
+   "stats": {
+    "health": 300000000,
+    "attack": 15000000,
+    "resistance": 20000000,
+    "range": 6,
+    "speed": 0.15
+   },
+   "upgradable": [
+    "weapons",
+    "engines",
+    "shields",
+    "armor",
+    "navigation"
+   ],
+   "costUC": [
+    15000000000000.0,
+    50000000000000.0
+   ],
+   "crew": [
+    50000,
+    100000
+   ],
+   "troops": [
+    500000,
+    2500000
+   ],
+   "carries": [
+    "fighter",
+    "bomber",
+    "interceptor"
+   ],
+   "craftV1": 120,
+   "craftV5": 1200,
+   "carriable": false,
+   "sensorLy": 1600,
+   "jumpLy": 4400
+  }
+ ],
+ "_jumpLy": "Rajian warp-core jump range at V1 for each warship hull (proposed; designer: warships get longer range, scaling with ships and upgrades). Larger hulls carry larger cores. Unused by Helian hulls."
 }

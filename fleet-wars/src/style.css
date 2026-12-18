@@ -224,3 +224,4 @@ button, input, select { font: inherit; color: inherit; }
 .label.system.role-world .role { color: #8fd69a; }
 .label.system.role-station .role { color: #9cc4ff; }
 .label.system.role-listening .role { color: #e6c27a; }
+.label.system.entry .name::before { content: '⇌ '; color: #9fe3ff; }

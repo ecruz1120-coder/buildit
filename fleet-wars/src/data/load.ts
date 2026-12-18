@@ -59,6 +59,7 @@ export function checkUnitsData(d: UnitsData): UnitsData {
     if (u.category !== 'spacecraft' && u.category !== 'warship') fail(f, `${u.id} has unknown category`);
     if (!(u.stats.health! > 0)) fail(f, `${u.id} needs health`);
     if (!(u.sensorLy > 0)) fail(f, `${u.id} needs a sensor radius`);
+    if (u.category === 'warship' && !(u.jumpLy! > 0)) fail(f, `${u.id} needs a Rajian jump range (jumpLy)`);
   }
   for (const u of d.units) for (const c of u.carries) if (!ids.has(c)) fail(f, `${u.id} carries unknown ${c}`);
   if (d.units.length > 255) fail(f, 'unit types must fit a byte');
@@ -71,8 +72,13 @@ export function checkBalanceData(d: BalanceData, units: UnitsData, map: MapData)
     for (const id of Object.keys(fl.units)) if (!units.units.find((u) => u.id === id)) fail(f, `start fleet ${fl.name} has unknown unit ${id}`);
   const m = d.markers;
   if (m.warshipMarkers + m.spacecraftMarkers > m.maxPerFleet) fail(f, 'marker budgets exceed the per-fleet maximum');
-  if (d.movement.rajian.jumpRangeLy !== map.generation.rules.foldConnectedRange)
-    fail(f, 'movement.rajian.jumpRangeLy must equal map.json generation.rules.foldConnectedRange');
+  if (d.movement.rajian.spacecraftJumpLy !== map.generation.rules.foldConnectedRange)
+    fail(f, 'movement.rajian.spacecraftJumpLy must equal map.json generation.rules.foldConnectedRange');
+  const r = d.movement.rajian, h = d.movement.helian;
+  if (!(r.rechargeAtShare >= 0 && r.rechargeAtShare < 1)) fail(f, 'movement.rajian.rechargeAtShare must be in [0, 1)');
+  if (r.recalibrationCycles.warshipV5 > r.recalibrationCycles.warshipV1) fail(f, 'warship recalibration must not grow with version');
+  if (!(h.laneDistanceCut > 1 && h.clusterLaneDistanceCut > 1)) fail(f, 'hyperlane distance cuts must be above 1');
+  if (!(h.driveLyPerYear.spacecraft > 0 && h.driveLyPerYear.warship > 0)) fail(f, 'Helian drive speeds must be positive');
   return d;
 }
 

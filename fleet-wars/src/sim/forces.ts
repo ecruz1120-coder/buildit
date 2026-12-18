@@ -12,13 +12,14 @@
  * jumps with a short recalibration. Strike craft without a carrier hop one front per order.
  */
 import type { BalanceData, FactionId, MapData, UnitsData } from '../data/types';
-import type { GameMap, MapLink, StarSystem } from './mapTypes';
+import type { GameMap, StarSystem } from './mapTypes';
 import type { FogOfWar, SensorSource } from './fog';
 import { HOME_OF } from './fog';
 import { nearestSystem } from './clusters';
 import { fleetMarkers, type Marker } from './markers';
 import { UnitStore, UnitTypes } from './units';
-import { dist, lerp, norm, sub, type Vec3 } from './vec';
+import { dist, norm, sub, type Vec3 } from './vec';
+import { cumulative, nearestOnPath, pointAlong, subPath } from './lanePaths';
 
 export interface Place {
   node: string;
@@ -47,6 +48,9 @@ export interface Transit {
   depart: number;
   arrive: number;
   link: number | null;
+  /** The course flown: a local hyperlane, or entry system → main lane → entry system. */
+  path: Vec3[];
+  cum: number[];
 }
 
 export interface Fleet {
@@ -67,6 +71,8 @@ export interface Fleet {
   holding: boolean;
   /** Rajian drive: no jump before this hour. */
   driveReadyAt: number;
+  /** Rajian drive: light-years of the jump budget used since the last recalibration. */
+  jumpUsed: number;
   /** Hours up to which this fleet has been stepped. */
   time: number;
   heading: Vec3;
@@ -102,6 +108,9 @@ export class Forces {
   readonly warshipYear: number;
   private nextId = 1;
   private nodeSystems = new Map<string, StarSystem[]>();
+  private nodeEntries = new Map<string, number[]>();
+  private localPaths = new Map<string, { n: number; d: Float64Array; next: Int16Array }>();
+  private laneRoutes = new Map<string, { path: Vec3[]; length: number }>();
   private nodePos = new Map<string, Vec3>();
 
   constructor(
@@ -113,17 +122,21 @@ export class Forces {
     readonly fog: FogOfWar,
     /** Calendar year at hour 0 of the campaign. */
     readonly startYear: number,
+    /** Hours in a calendar cycle (Rajian recalibrations are counted in cycles). */
+    readonly hoursPerCycle: number,
   ) {
     this.types = new UnitTypes(units);
     this.warshipYear = Math.min(...units.units.filter((u) => u.category === 'warship').map((u) => u.firstYear ?? Infinity));
     for (const f of map.fronts) {
       this.nodeSystems.set(f.id, f.systems);
       this.nodePos.set(f.id, f.pos);
+      this.nodeEntries.set(f.id, f.entries);
     }
     for (const h of map.homeworlds) {
       if (h.id === 'kundal') continue; // hidden and inactive until the final phase
       this.nodeSystems.set(h.id, h.systems);
       this.nodePos.set(h.id, h.pos);
+      this.nodeEntries.set(h.id, [0]);
     }
   }
 
@@ -158,6 +171,7 @@ export class Forces {
       orders: [],
       holding: false,
       driveReadyAt: this.now,
+      jumpUsed: 0,
       time: this.now,
       heading: [1, 0, 0],
     };
@@ -209,7 +223,26 @@ export class Forces {
     const t = fleet.transit;
     if (!t) return this.placePos(fleet.at);
     const u = Math.min(1, Math.max(0, (hours - t.depart) / Math.max(1e-9, t.arrive - t.depart)));
-    return lerp(this.placePos(t.from), this.placePos(t.to), u);
+    return pointAlong(t.path, t.cum, u);
+  }
+
+  /** The course still ahead: where the fleet is, the rest of its current hop, then every leg (lanes as flown). */
+  routeAhead(fleet: Fleet): Vec3[] {
+    const pts: Vec3[] = [this.positionOf(fleet)];
+    let at = fleet.at;
+    const t = fleet.transit;
+    if (t) {
+      const u = Math.min(1, Math.max(0, (this.now - t.depart) / Math.max(1e-9, t.arrive - t.depart)));
+      const d = u * t.cum[t.cum.length - 1];
+      for (let i = 0; i < t.path.length; i++) if (t.cum[i] > d) pts.push(t.path[i]);
+      at = t.to;
+    }
+    for (const leg of fleet.legs) {
+      if (leg.kind === 'lane') pts.push(...this.laneRoute(leg.link, at.node, at.sys, leg.to.sys).path.slice(1));
+      else pts.push(this.placePos(leg.to));
+      at = leg.to;
+    }
+    return pts;
   }
 
   /** Sensor radius of a fleet: its farthest-seeing ship. */
@@ -291,18 +324,141 @@ export class Forces {
     return y * this.hoursPerYear;
   }
 
-  laneHours(link: MapLink, fromSys: number, toSys: number, fromNode: string, toNode: string): number {
-    const d = dist(this.systemsOf(fromNode)[fromSys].pos, this.systemsOf(toNode)[toSys].pos);
-    return this.years((d * link.travelFactor) / (this.balance.movement.helian.laneLyPerYear * this.phaseFactor));
+  // ── drives ──
+
+  /** Warships set a fleet's drive; spacecraft ride along with them. Without warships, the spacecraft drive. */
+  driveClass(fleet: Fleet): 'warship' | 'spacecraft' {
+    return this.has(fleet, (t) => this.types.def(t).category === 'warship') ? 'warship' : 'spacecraft';
   }
-  cruiseHours(a: Vec3, b: Vec3): number {
-    return this.years(dist(a, b) / (this.balance.movement.helian.clusterLyPerYear * this.phaseFactor));
+
+  /** The lowest version of a type in the fleet (its slowest ships set the drive). */
+  private minVersion(fleet: Fleet, type: number): number {
+    const store = this.stores[fleet.side];
+    let v = Infinity;
+    for (const u of store.unitsOf(fleet.id)) if (store.type[u] === type) v = Math.min(v, store.version[u]);
+    return Number.isFinite(v) ? v : 1;
   }
-  foldCooldownHours(): number {
-    return this.years(this.balance.movement.rajian.foldCooldownYears / this.phaseFactor);
+
+  /** 0 at V1 … 1 at the top version. */
+  private versionShare(v: number): number {
+    return (Math.min(v, this.units.versions) - 1) / Math.max(1, this.units.versions - 1);
   }
-  jumpCooldownHours(): number {
-    return this.years(this.balance.movement.rajian.clusterJumpCooldownYears / this.phaseFactor);
+
+  /** Rajian jump range: 2,200 ly for spacecraft; warships by hull, growing with version (the shortest-ranged hull sets it). */
+  jumpRange(fleet: Fleet): number {
+    const r = this.balance.movement.rajian;
+    if (this.driveClass(fleet) === 'spacecraft') return r.spacecraftJumpLy;
+    let range = Infinity;
+    fleet.counts.forEach((n, t) => {
+      const d = this.types.def(t);
+      if (n <= 0 || d.category !== 'warship') return;
+      const v = this.versionShare(this.minVersion(fleet, t));
+      range = Math.min(range, d.jumpLy! * (1 + (r.warshipJumpV5Multiplier - 1) * v));
+    });
+    return range;
+  }
+
+  /** Rajian recalibration in hours: 1 cycle for spacecraft; warships 6 cycles at V1 down to 1 at V5 (the slowest hull sets it). */
+  recalibrationHours(fleet: Fleet): number {
+    const c = this.balance.movement.rajian.recalibrationCycles;
+    let cycles = c.spacecraft;
+    if (this.driveClass(fleet) === 'warship') {
+      cycles = 0;
+      fleet.counts.forEach((n, t) => {
+        if (n <= 0 || this.types.def(t).category !== 'warship') return;
+        const v = this.versionShare(this.minVersion(fleet, t));
+        cycles = Math.max(cycles, c.warshipV1 + (c.warshipV5 - c.warshipV1) * v);
+      });
+    }
+    return (cycles * this.hoursPerCycle) / this.phaseFactor;
+  }
+
+  /** Light-years of jump budget left before the core must recalibrate. */
+  jumpLeft(fleet: Fleet): number {
+    return Math.max(0, this.jumpRange(fleet) - fleet.jumpUsed);
+  }
+
+  /** Helian drive speed in ly per year (times light), before the hyperlane cut. */
+  driveSpeed(fleet: Fleet): number {
+    return this.balance.movement.helian.driveLyPerYear[this.driveClass(fleet)] * this.phaseFactor;
+  }
+
+  entriesOf(node: string): number[] {
+    return this.nodeEntries.get(node) ?? [0];
+  }
+
+  /** Shortest routes over a cluster's local hyperlanes (Floyd-Warshall, cached). */
+  private local(node: string) {
+    let l = this.localPaths.get(node);
+    if (l) return l;
+    const sys = this.systemsOf(node);
+    const n = sys.length;
+    const d = new Float64Array(n * n).fill(Infinity);
+    const next = new Int16Array(n * n).fill(-1);
+    for (let i = 0; i < n; i++) (d[i * n + i] = 0), (next[i * n + i] = i);
+    const lanes = this.map.fronts.find((f) => f.id === node)?.localLanes ?? [];
+    for (const [a, b] of lanes) {
+      const w = dist(sys[a].pos, sys[b].pos);
+      d[a * n + b] = d[b * n + a] = w;
+      next[a * n + b] = b;
+      next[b * n + a] = a;
+    }
+    for (let k = 0; k < n; k++)
+      for (let i = 0; i < n; i++) {
+        const ik = d[i * n + k];
+        if (ik === Infinity) continue;
+        for (let j = 0; j < n; j++) {
+          const v = ik + d[k * n + j];
+          if (v < d[i * n + j]) (d[i * n + j] = v), (next[i * n + j] = next[i * n + k]);
+        }
+      }
+    l = { n, d, next };
+    this.localPaths.set(node, l);
+    return l;
+  }
+
+  /** Light-years along local hyperlanes between two systems of a cluster. */
+  localDistance(node: string, a: number, b: number): number {
+    const l = this.local(node);
+    return l.d[a * l.n + b];
+  }
+
+  /** The systems passed through on local hyperlanes from a to b (excluding a). */
+  localRoute(node: string, a: number, b: number): number[] {
+    const l = this.local(node);
+    const out: number[] = [];
+    for (let i = a; i !== b && out.length <= l.n; ) out.push((i = l.next[i * l.n + b]));
+    return out;
+  }
+
+  /** The course from an entry system onto the main lane, along it, and off at an entry system of the far cluster. */
+  laneRoute(linkIdx: number, fromNode: string, fromSys: number, toSys: number): { path: Vec3[]; length: number } {
+    const k = `${linkIdx}:${fromNode}:${fromSys}:${toSys}`;
+    let r = this.laneRoutes.get(k);
+    if (r) return r;
+    const l = this.map.links[linkIdx];
+    const toNode = l.a === fromNode ? l.b : l.a;
+    const a = this.systemsOf(fromNode)[fromSys].pos, b = this.systemsOf(toNode)[toSys].pos;
+    const on = nearestOnPath(l.path, a), off = nearestOnPath(l.path, b);
+    const path = [a, ...subPath(l.path, on, off), b];
+    const cum = cumulative(path);
+    r = { path, length: cum[cum.length - 1] };
+    this.laneRoutes.set(k, r);
+    return r;
+  }
+
+  /** Helian hours on a main-lane hop: hyperlanes cut distance 100x (spurs half as much). */
+  laneHours(fleet: Fleet, linkIdx: number, fromNode: string, fromSys: number, toSys: number): number {
+    const l = this.map.links[linkIdx];
+    const h = this.balance.movement.helian;
+    const eff = (this.laneRoute(linkIdx, fromNode, fromSys, toSys).length * l.travelFactor) / h.laneDistanceCut;
+    return this.years(eff / this.driveSpeed(fleet));
+  }
+
+  /** Helian hours on local hyperlanes inside a cluster. */
+  clusterHours(fleet: Fleet, node: string, a: number, b: number): number {
+    const eff = this.localDistance(node, a, b) / this.balance.movement.helian.clusterLaneDistanceCut;
+    return this.years(eff / this.driveSpeed(fleet));
   }
 
   /** Rajian warp designation points: surveyed by a recon ship's view, held, or the homeworld. */
@@ -381,7 +537,7 @@ export class Forces {
     if (from.node === to.node) return { ok: true, legs: [{ kind: 'jump', to }] };
     const side = fleet.side;
     if (!this.isFoldTarget(side, to.node)) return { ok: false, reason: 'No warp designation point there: a recon ship must survey it first.' };
-    const range = this.balance.movement.rajian.jumpRangeLy;
+    const range = this.jumpRange(fleet);
     // Fewest folds through designation points, each within jump range (front to front).
     const prev = new Map<string, string | null>([[from.node, null]]);
     const queue = [from.node];
@@ -395,7 +551,7 @@ export class Forces {
         queue.push(node);
       }
     }
-    if (!prev.has(to.node)) return { ok: false, reason: `Out of jump range (${range.toLocaleString('en-US')} ly) along surveyed points.` };
+    if (!prev.has(to.node)) return { ok: false, reason: `Out of jump range (${Math.round(range).toLocaleString('en-US')} ly) along surveyed points.` };
     const path: string[] = [];
     for (let n: string | null = to.node; n; n = prev.get(n)!) path.unshift(n);
     if (path.length > 2 && this.isUncarried(fleet))
@@ -410,7 +566,7 @@ export class Forces {
   }
 
   private planHelian(fleet: Fleet, from: Place, to: Place): { ok: true; legs: Leg[] } | { ok: false; reason: string } {
-    if (from.node === to.node) return { ok: true, legs: [{ kind: 'cruise', to }] };
+    if (from.node === to.node) return { ok: true, legs: this.cruiseLegs(from.node, from.sys, to.sys) };
     const side = fleet.side;
     const passable = (node: string) =>
       this.nodeSystems.has(node) &&
@@ -418,7 +574,7 @@ export class Forces {
       (node === from.node || node === to.node || this.ownerOf(node) !== ENEMY[side]);
     const uncarried = this.isUncarried(fleet);
 
-    // Dijkstra over places: the start, the target and every hyperlane terminus.
+    // Dijkstra over places: the start, the target and every entry system of a passable cluster.
     type V = { key: string; place: Place };
     const key = (p: Place) => `${p.node}.${p.sys}`;
     const verts = new Map<string, V>();
@@ -426,15 +582,13 @@ export class Forces {
     addV(from);
     addV(to);
     const links = this.map.links.map((l, i) => ({ l, i })).filter(({ l }) => passable(l.a) && passable(l.b));
-    for (const { l } of links) {
-      addV({ node: l.a, sys: l.aSystem });
-      addV({ node: l.b, sys: l.bSystem });
-    }
+    for (const { l } of links) for (const node of [l.a, l.b]) for (const e of this.entriesOf(node)) addV({ node, sys: e });
     const byNode = new Map<string, V[]>();
     for (const v of verts.values()) byNode.set(v.place.node, [...(byNode.get(v.place.node) ?? []), v]);
 
-    const best = new Map<string, { cost: number; hops: number; prev: string | null; leg: Leg | null }>();
-    best.set(key(from), { cost: 0, hops: 0, prev: null, leg: null });
+    type Step = { kind: 'cruise' } | { kind: 'lane'; link: number };
+    const best = new Map<string, { cost: number; hops: number; prev: string | null; step: Step | null }>();
+    best.set(key(from), { cost: 0, hops: 0, prev: null, step: null });
     const done = new Set<string>();
     for (;;) {
       let cur: string | null = null;
@@ -445,26 +599,22 @@ export class Forces {
       const cv = verts.get(cur)!;
       // Pass-through rule: an enemy-held front can be entered but not left (unless we started there).
       const stuck = cv.place.node !== from.node && this.ownerOf(cv.place.node) === ENEMY[side];
-      const relax = (next: Place, cost: number, hops: number, leg: Leg) => {
-        const k = key(next);
+      const relax = (next: Place, cost: number, hops: number, step: Step) => {
         if (uncarried && hops > 1) return;
+        const k = key(next);
         const old = best.get(k);
-        if (!old || cost < old.cost) best.set(k, { cost, hops, prev: cur, leg });
+        if (!old || cost < old.cost) best.set(k, { cost, hops, prev: cur, step });
       };
       for (const v of byNode.get(cv.place.node) ?? []) {
         if (v.key === cur) continue;
-        relax(v.place, cb.cost + this.cruiseHours(this.placePos(cv.place), this.placePos(v.place)), cb.hops, { kind: 'cruise', to: v.place });
+        relax(v.place, cb.cost + this.clusterHours(fleet, cv.place.node, cv.place.sys, v.place.sys), cb.hops, { kind: 'cruise' });
       }
-      if (stuck) continue;
+      if (stuck || !this.entriesOf(cv.place.node).includes(cv.place.sys)) continue;
       for (const { l, i } of links) {
-        if (l.a === cv.place.node && l.aSystem === cv.place.sys) {
-          const to2 = { node: l.b, sys: l.bSystem };
-          relax(to2, cb.cost + this.laneHours(l, l.aSystem, l.bSystem, l.a, l.b), cb.hops + 1, { kind: 'lane', link: i, to: to2 });
-        }
-        if (l.b === cv.place.node && l.bSystem === cv.place.sys) {
-          const to2 = { node: l.a, sys: l.aSystem };
-          relax(to2, cb.cost + this.laneHours(l, l.bSystem, l.aSystem, l.b, l.a), cb.hops + 1, { kind: 'lane', link: i, to: to2 });
-        }
+        if (l.a !== cv.place.node && l.b !== cv.place.node) continue;
+        const far = l.a === cv.place.node ? l.b : l.a;
+        for (const e of this.entriesOf(far))
+          relax({ node: far, sys: e }, cb.cost + this.laneHours(fleet, i, cv.place.node, cv.place.sys, e), cb.hops + 1, { kind: 'lane', link: i });
       }
     }
     if (!best.has(key(to))) {
@@ -472,8 +622,17 @@ export class Forces {
       return { ok: false, reason: 'No open hyperlane route: the way is unknown or blocked by an enemy-held front.' };
     }
     const legs: Leg[] = [];
-    for (let k: string | null = key(to); k && best.get(k)!.leg; k = best.get(k)!.prev) legs.unshift(best.get(k)!.leg!);
+    for (let k: string = key(to); best.get(k)!.prev; k = best.get(k)!.prev!) {
+      const here = verts.get(k)!.place, there = verts.get(best.get(k)!.prev!)!.place;
+      const step = best.get(k)!.step!;
+      legs.unshift(...(step.kind === 'lane' ? [{ kind: 'lane' as const, link: step.link, to: here }] : this.cruiseLegs(here.node, there.sys, here.sys)));
+    }
     return { ok: true, legs };
+  }
+
+  /** One cruise leg per local hyperlane between two systems of a cluster. */
+  private cruiseLegs(node: string, a: number, b: number): Leg[] {
+    return this.localRoute(node, a, b).map((sys) => ({ kind: 'cruise' as const, to: { node, sys } }));
   }
 
   // ───────────────────────────── stepping ─────────────────────────────
@@ -511,11 +670,35 @@ export class Forces {
           continue;
         }
         const r = this.balance.movement.rajian;
+        const range = this.jumpRange(fleet);
+        // Folds are measured front to front; jumps inside a cluster system to system.
+        const d = leg.kind === 'fold' ? dist(this.nodePos.get(fleet.at.node)!, this.nodePos.get(leg.to.node)!) : dist(this.placePos(fleet.at), this.placePos(leg.to));
+        if (d > range + 1e-6) {
+          this.log(fleet, start, `${fleet.name}: jump to ${this.placeName(leg.to)} is beyond its ${Math.round(range).toLocaleString('en-US')} ly range.`);
+          this.stop(fleet);
+          continue;
+        }
+        let at = start;
+        if (fleet.jumpUsed + d > range + 1e-6) {
+          // Not enough budget left for this jump: recalibrate first.
+          const ready = start + this.recalibrationHours(fleet);
+          fleet.jumpUsed = 0;
+          fleet.driveReadyAt = ready;
+          if (ready > until) {
+            fleet.time = start;
+            break;
+          }
+          at = ready;
+        }
         fleet.legs.shift();
         fleet.heading = norm(sub(this.placePos(leg.to), this.placePos(fleet.at)));
         fleet.at = leg.to;
-        fleet.time = start;
-        fleet.driveReadyAt = start + (leg.kind === 'fold' ? this.foldCooldownHours() : this.jumpCooldownHours());
+        fleet.time = at;
+        fleet.jumpUsed += d;
+        if (range - fleet.jumpUsed <= r.rechargeAtShare * range + 1e-6) {
+          fleet.driveReadyAt = at + this.recalibrationHours(fleet);
+          fleet.jumpUsed = 0;
+        } else fleet.driveReadyAt = at;
         this.energySpent[fleet.side] += leg.kind === 'fold' ? r.foldEnergy : r.clusterJumpEnergy;
         this.markExplored(fleet, leg.to);
         continue;
@@ -527,18 +710,20 @@ export class Forces {
       const h = this.balance.movement.helian;
       let duration: number;
       let link: number | null = null;
+      let path: Vec3[];
       if (leg.kind === 'lane') {
         const l = this.map.links[leg.link];
-        const fromSys = l.a === fleet.at.node ? l.aSystem : l.bSystem;
-        duration = this.laneHours(l, fromSys, leg.to.sys, fleet.at.node, leg.to.node);
+        duration = this.laneHours(fleet, leg.link, fleet.at.node, fleet.at.sys, leg.to.sys);
+        path = this.laneRoute(leg.link, fleet.at.node, fleet.at.sys, leg.to.sys).path;
         this.energySpent[fleet.side] += h.laneHopEnergy * l.travelFactor;
         link = leg.link;
       } else {
-        duration = this.cruiseHours(this.placePos(fleet.at), this.placePos(leg.to));
+        duration = this.clusterHours(fleet, fleet.at.node, fleet.at.sys, leg.to.sys);
+        path = [this.placePos(fleet.at), this.placePos(leg.to)];
         this.energySpent[fleet.side] += h.clusterMoveEnergy;
       }
-      fleet.heading = norm(sub(this.placePos(leg.to), this.placePos(fleet.at)));
-      fleet.transit = { kind: leg.kind, from: fleet.at, to: leg.to, depart: start, arrive: start + Math.max(1, Math.round(duration)), link };
+      fleet.heading = norm(sub(path[Math.min(2, path.length - 1)], path[0]));
+      fleet.transit = { kind: leg.kind, from: fleet.at, to: leg.to, depart: start, arrive: start + Math.max(1, Math.round(duration)), link, path, cum: cumulative(path) };
     }
     if (!fleet.transit && fleet.time < until) fleet.time = until;
   }

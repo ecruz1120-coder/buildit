@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MAP_DATA } from '../src/data/load';
 import { generateMap } from '../src/sim/mapgen';
 import { validateClusters } from '../src/sim/clusters';
-import { dist } from '../src/sim/vec';
+import { dist, dot, sub } from '../src/sim/vec';
 
 const maps = Array.from({ length: 150 }, (_, i) => generateMap(`cluster-${i}`, MAP_DATA));
 const c = MAP_DATA.clusters;
@@ -49,14 +49,40 @@ describe('fronts are star clusters', () => {
   it('homeworlds are a single home system', () => {
     for (const h of maps[0].homeworlds) expect(h.systems).toHaveLength(1);
   });
-  it('lanes arrive at the system nearest the far end', () => {
+  it('each cluster joins the main lane at 2 to 6 entry systems, with a gateway toward each neighbour', () => {
+    for (const m of maps)
+      for (const f of m.fronts) {
+        expect(f.entries.length).toBeGreaterThanOrEqual(2);
+        expect(f.entries.length).toBeLessThanOrEqual(6);
+        expect(new Set(f.entries).size).toBe(f.entries.length);
+        for (const l of m.links.filter((x) => x.a === f.id || x.b === f.id)) {
+          const far = l.a === f.id ? l.path[l.path.length - 1] : l.path[0];
+          const facing = f.entries.some((e) => dot(sub(f.systems[e].pos, f.pos), sub(far, f.pos)) > 0);
+          expect(facing).toBe(true);
+        }
+      }
+  });
+  it('lane courses run from front to front (lanes curve through their chain, spurs are straight)', () => {
     const m = maps[0];
-    const sys = (id: string) => m.fronts.find((f) => f.id === id)?.systems ?? m.homeworlds.find((h) => h.id === id)!.systems;
     const pos = (id: string) => m.fronts.find((f) => f.id === id)?.pos ?? m.homeworlds.find((h) => h.id === id)!.pos;
     for (const l of m.links) {
-      const best = Math.min(...sys(l.a).map((s) => dist(s.pos, pos(l.b))));
-      expect(dist(sys(l.a)[l.aSystem].pos, pos(l.b))).toBe(best);
+      expect(dist(l.path[0], pos(l.a))).toBeLessThan(1e-6);
+      expect(dist(l.path[l.path.length - 1], pos(l.b))).toBeLessThan(1e-6);
     }
+  });
+  it('local hyperlanes link every system of a cluster', () => {
+    for (const m of maps.slice(0, 30))
+      for (const f of m.fronts) {
+        const adj = new Map<number, number[]>();
+        for (const [a, b] of f.localLanes) {
+          adj.set(a, [...(adj.get(a) ?? []), b]);
+          adj.set(b, [...(adj.get(b) ?? []), a]);
+        }
+        const seen = new Set([0]);
+        const q = [0];
+        while (q.length) for (const n of adj.get(q.pop()!) ?? []) if (!seen.has(n)) (seen.add(n), q.push(n));
+        expect(seen.size).toBe(f.systems.length);
+      }
   });
   it('the same seed gives the same clusters', () => {
     const a = generateMap('cluster-7', MAP_DATA), b = maps[7];

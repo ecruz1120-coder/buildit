@@ -129,6 +129,8 @@ export interface ClusterConfig {
   coreBias: number;
   starClasses: Record<StarClass, { weight: number; color: string; label: string }>;
   names: { first: string[]; middle: string[]; last: string[] };
+  localLanes: { nearestNeighbours: number };
+  entries: { count: [number, number]; spacingShare: number };
   roles: {
     primaryIsWorld: boolean;
     listeningSites: number;
@@ -167,6 +169,8 @@ export interface UnitDef {
   /** Strike craft that need a carrier to travel beyond a neighbouring front. */
   carriable: boolean;
   sensorLy: number;
+  /** Rajian warp-core jump range at V1 (warships only; spacecraft use the balance value). */
+  jumpLy?: number;
   givesComms?: boolean;
   surveys?: boolean;
 }
@@ -180,8 +184,21 @@ export interface UnitsData {
 export interface BalanceData {
   movement: {
     phaseSpeedFactor: number[];
-    helian: { laneLyPerYear: number; clusterLyPerYear: number; laneHopEnergy: number; clusterMoveEnergy: number };
-    rajian: { jumpRangeLy: number; foldCooldownYears: number; clusterJumpCooldownYears: number; foldEnergy: number; clusterJumpEnergy: number };
+    helian: {
+      driveLyPerYear: { spacecraft: number; warship: number };
+      laneDistanceCut: number;
+      clusterLaneDistanceCut: number;
+      laneHopEnergy: number;
+      clusterMoveEnergy: number;
+    };
+    rajian: {
+      spacecraftJumpLy: number;
+      warshipJumpV5Multiplier: number;
+      rechargeAtShare: number;
+      recalibrationCycles: { spacecraft: number; warshipV1: number; warshipV5: number };
+      foldEnergy: number;
+      clusterJumpEnergy: number;
+    };
   };
   comms: { rangeLy: number; homeworldIsSource: boolean };
   startForces: { fleets: { name: string; units: Record<string, number> }[] };

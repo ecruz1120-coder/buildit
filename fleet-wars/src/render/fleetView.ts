@@ -325,9 +325,7 @@ export class FleetView {
     for (const id of ctx.selected) {
       const fleet = forces.fleet(id);
       if (!fleet || fleet.side !== ctx.viewSide) continue;
-      const pts: Vec3[] = [forces.positionOf(fleet)];
-      if (fleet.transit) pts.push(forces.placePos(fleet.transit.to));
-      for (const leg of fleet.legs) pts.push(forces.placePos(leg.to));
+      const pts: Vec3[] = forces.routeAhead(fleet);
       const patrol = fleet.orders[0]?.kind === 'patrol' ? fleet.orders[0].origin : undefined;
       if (patrol) pts.push(forces.placePos(patrol));
       if (pts.length < 2) continue;

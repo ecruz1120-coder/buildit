@@ -24,7 +24,7 @@ Both sides share one economy, one UI and one set of victory rules. They differ i
 | --- | --- | --- |
 | Homeworld | Rajia Prime | Helio Prime |
 | FTL | Warp fold: jumps point to point between warp designation points, ignoring lanes | Hyperlane: rides the lanes from front to front |
-| Movement limits | Jump range (one front at start, about 1,500 ly on this map), recalibration cooldown after each jump, high energy cost per jump | Lanes only. An enemy-held front blocks everything behind it |
+| Movement limits | Jump range (one front at start, about 1,500 ly on this map), spent by every jump; once 25% or less is left the core recalibrates (1 cycle for spacecraft; 6 cycles for warships at V1, down to 1 cycle at V5). Range grows with the hull and its upgrades. High energy cost per jump | Lanes only, which cut effective distance 100×. An enemy-held front blocks everything behind it |
 | Strengths | Firepower, shields, sensors, communications, durable hulls | Speed, numbers, swarm coordination, swarm drones |
 | Weaknesses | Slow to mobilize, expensive ships, cannot retreat while recalibrating | Fragile craft, weak in long sieges, swarm falters when its command ship dies |
 | Doctrine | Disciplined formations built around corvettes, then frigates, then dreadnoughts | A command ship launching drones, fighters and interceptors |
@@ -108,7 +108,7 @@ Rajia Prime is at (600, -6500, 0), Helio Prime at (4900, 0, -4800) and Kundal at
 
 **Lane fronts** link in order along their lane, V1 to V9, R1 to R9 and H1 to H9, with each end linked to a homeworld.
 
-**Deep-space fronts** sit off the lanes. Rajians fold to them directly. Helians reach each by a slow spur from its nearest lane front at double travel time. They hold the richest yields and the widest sensor views.
+**Deep-space fronts** sit off the lanes. Rajians fold to them directly. Helians reach each by a slow spur from its nearest lane front at double travel time: a weaker lane that cuts distance 50× instead of 100×. They hold the richest yields and the widest sensor views.
 
 **Front types**
 
@@ -127,8 +127,8 @@ Rajia Prime is at (600, -6500, 0), Helio Prime at (4900, 0, -4800) and Kundal at
 
 **Fronts are star clusters.** Each front is a tight cluster of dozens of star systems, 100 to 500 ly across, for the player to explore and conquer system by system. The game has layered maps: the theater view shows the 35 fronts and the lanes between them, and zooming into a front opens its region map of systems.
 
-- **Between fronts:** Helians ride the hyperlanes from front to front. Rajians fold.
-- **Inside a front:** Helians move between systems faster and never recalibrate. Rajians jump between systems and must recalibrate after each jump.
+- **Between fronts:** Helians ride the hyperlanes from front to front, flying on the lane itself. A hyperlane cuts effective distance 100×. Each cluster connects to the main lane (the lane between fronts) at only 2 to 6 entry systems. Rajians fold.
+- **Inside a front:** Helians follow local hyperlanes between systems and never recalibrate. Rajian jumps between systems spend the same jump budget as folds; the core recalibrates once 25% or less of its range is left.
 
 **Each front stores:** owner, control percentage, 3 to 5 habitable worlds, orbital station slots, yields, type, lane, key flag and what each side can currently see.
 

@@ -1,6 +1,5 @@
 import {
   AdditiveBlending,
-  CatmullRomCurve3,
   Color,
   DoubleSide,
   Group,
@@ -21,6 +20,9 @@ import {
   WebGLRenderer,
   WebGLCubeRenderTarget,
   BufferGeometry,
+  Float32BufferAttribute,
+  LineBasicMaterial,
+  LineSegments,
   ACESFilmicToneMapping,
   DirectionalLight,
   HemisphereLight,
@@ -37,6 +39,7 @@ import type { FactionId, MapData, SystemRole } from '../data/types';
 import type { GameMap, MapFront, MapHomeworld } from '../sim/mapTypes';
 import { HOME_OF, sensorSources, type FogOfWar, type FogState } from '../sim/fog';
 import { add, sub } from '../sim/vec';
+import { nearestOnPath } from '../sim/lanePaths';
 import { applyMatrix } from '../sim/geometry';
 import { CameraRig } from './cameraRig';
 import { toThree } from './coords';
@@ -147,6 +150,7 @@ export class Theater {
   private stars: ClusterStars | null = null;
   readonly fleetView: FleetView;
   private systemLabels: { el: HTMLDivElement; obj: CSS2DObject; id: string; pos: Vector3 }[] = [];
+  private regionLanes: LineSegments<BufferGeometry, LineBasicMaterial>[] | null = null;
   /** The front whose region map is open, or null on the theater view. */
   region: string | null = null;
   forces: Forces | null = null;
@@ -363,15 +367,10 @@ export class Theater {
     this.fronts.set(f.id, { front: f, pos, group, star, icon, brackets, drop, foot, label, labelEl: el, starColor });
   }
 
-  private posOf(id: string): Vector3 {
-    return (this.fronts.get(id)?.pos ?? this.homes.get(id)!.pos).clone();
-  }
-
   private buildLanes(map: GameMap): void {
     const resolution = new Vector2(this.host.clientWidth, this.host.clientHeight);
     for (const lane of map.lanes) {
       const chain = ['rajia', ...lane.order, 'helio'];
-      const curve = new CatmullRomCurve3(chain.map((id) => this.posOf(id)), false, 'centripetal', 0.5);
       const color = LANE_COLORS[lane.id];
       const base = new LineMaterial({ linewidth: 2.4, vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, resolution });
       const flow = new LineMaterial({
@@ -389,12 +388,14 @@ export class Theater {
       this.flowMaterials.push(flow);
       const n = chain.length - 1;
       for (let i = 0; i < n; i++) {
-        const samples = 28;
-        const pts: number[] = [];
-        for (let s = 0; s <= samples; s++) {
-          const p = curve.getPoint((i + s / samples) / n);
-          pts.push(p.x, p.y, p.z);
-        }
+        // The sim's own lane course, so fleets fly on the drawn line.
+        const link = map.links.find((l) => l.lane === lane.id && ((l.a === chain[i] && l.b === chain[i + 1]) || (l.b === chain[i] && l.a === chain[i + 1])))!;
+        const course = link.a === chain[i] ? link.path : [...link.path].reverse();
+        const samples = course.length - 1;
+        const pts: number[] = course.flatMap((q) => {
+          const p = toThree(q);
+          return [p.x, p.y, p.z];
+        });
         const geometry = new LineGeometry();
         geometry.setPositions(pts);
         const flowGeometry = new LineGeometry();
@@ -412,13 +413,11 @@ export class Theater {
     const spurMat = new LineMaterial({ linewidth: 1.4, vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, dashed: true, dashSize: 90, gapSize: 110, resolution });
     this.laneMaterials.push(spurMat);
     for (const link of map.links.filter((l) => l.kind === 'spur')) {
-      const a = this.posOf(link.a), b = this.posOf(link.b);
-      const samples = 12;
-      const pts: number[] = [];
-      for (let s = 0; s <= samples; s++) {
-        const p = a.clone().lerp(b, s / samples);
-        pts.push(p.x, p.y, p.z);
-      }
+      const samples = link.path.length - 1;
+      const pts: number[] = link.path.flatMap((q) => {
+        const p = toThree(q);
+        return [p.x, p.y, p.z];
+      });
       const geometry = new LineGeometry();
       geometry.setPositions(pts);
       const l = new Line2(geometry, spurMat);
@@ -649,9 +648,9 @@ export class Theater {
       this.clearSystemLabels();
       this.region = id;
       this.rig.limits.minDistance = 60;
-      v.front.systems.forEach((s) => {
+      v.front.systems.forEach((s, i) => {
         const el = document.createElement('div');
-        el.className = `label system role-${s.role} ${s.primary ? 'primary' : ''}`;
+        el.className = `label system role-${s.role} ${s.primary ? 'primary' : ''} ${v.front.entries.includes(i) ? 'entry' : ''}`;
         el.innerHTML = `<span class="name">${s.name}</span><span class="sub">${s.star}<span class="role"> · ${ROLE_SHORT[s.role]}</span></span>`;
         const obj = new CSS2DObject(el);
         const pos = toThree(s.pos);
@@ -660,6 +659,7 @@ export class Theater {
         this.world.add(obj);
         this.systemLabels.push({ el, obj, id: s.id, pos });
       });
+      this.drawRegionLanes(v.front);
       this.refreshStars();
       this.onRegion(id);
     }
@@ -683,6 +683,37 @@ export class Theater {
       l.el.remove();
     }
     this.systemLabels = [];
+    if (this.regionLanes) {
+      for (const o of this.regionLanes) {
+        this.world.remove(o);
+        o.geometry.dispose();
+      }
+      this.regionLanes = null;
+    }
+  }
+
+  /** Region map: the cluster's local hyperlanes, and each entry system's connection onto the main lane. */
+  private drawRegionLanes(f: MapFront): void {
+    const local: number[] = [];
+    for (const [a, b] of f.localLanes) {
+      const p = toThree(f.systems[a].pos), q = toThree(f.systems[b].pos);
+      local.push(p.x, p.y, p.z, q.x, q.y, q.z);
+    }
+    const ramps: number[] = [];
+    for (const l of this.map!.links.filter((x) => x.a === f.id || x.b === f.id))
+      for (const e of f.entries) {
+        const p = toThree(f.systems[e].pos), q = toThree(nearestOnPath(l.path, f.systems[e].pos).point);
+        ramps.push(p.x, p.y, p.z, q.x, q.y, q.z);
+      }
+    const mk = (pts: number[], color: number, opacity: number) => {
+      const g = new BufferGeometry();
+      g.setAttribute('position', new Float32BufferAttribute(pts, 3));
+      const o = new LineSegments(g, new LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: AdditiveBlending }));
+      o.renderOrder = 9;
+      this.world.add(o);
+      return o;
+    };
+    this.regionLanes = [mk(local, 0x5f8fd0, 0.28), mk(ramps, 0x9fe3ff, 0.75)];
   }
 
   /** Zooming in on a front opens its region map; pulling back out closes it. */
