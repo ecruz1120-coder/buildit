@@ -24,7 +24,7 @@ Both sides share one economy, one UI and one set of victory rules. They differ i
 | --- | --- | --- |
 | Homeworld | Rajia Prime | Helio Prime |
 | FTL | Warp fold: jumps point to point between warp designation points, ignoring lanes | Hyperlane: rides the lanes from front to front |
-| Movement limits | Jump range (one front at start, about 1,500 ly on this map), spent by every jump; once 25% or less is left the core recalibrates. Spacecraft recalibrate 6 cycles after every jump between fronts and 1 cycle inside a front; warships 6 cycles at V1, down to 1 cycle at V5. Range grows with the hull and its upgrades. High energy cost per jump | Lanes only, which cut effective distance 100×. An enemy-held front blocks everything behind it |
+| Movement limits | Jump range (one front at start, about 1,500 ly on this map), spent by every jump. Every jump between fronts is followed by a recalibration; inside a front the core recalibrates once 25% or less is left. Spacecraft recalibrate 6 cycles after a jump between fronts and 1 cycle inside a front; warships 6 cycles at V1, down to 1 cycle at V5. Range grows with the hull and its upgrades. High energy cost per jump | Lanes only, which cut effective distance 100×. An enemy-held front blocks everything behind it |
 | Strengths | Firepower, shields, sensors, communications, durable hulls | Speed, numbers, swarm coordination, swarm drones |
 | Weaknesses | Slow to mobilize, expensive ships, cannot retreat while recalibrating | Fragile craft, weak in long sieges, swarm falters when its command ship dies |
 | Doctrine | Disciplined formations built around corvettes, then frigates, then dreadnoughts | A command ship launching drones, fighters and interceptors |

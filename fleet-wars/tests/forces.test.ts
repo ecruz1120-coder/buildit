@@ -178,6 +178,19 @@ describe('Rajian fold', () => {
     expect(r('dreadnought')).toBeGreaterThan(r('cruiser'));
   });
 
+  it('warships also recalibrate after every fold between fronts, for their version-based time', () => {
+    const s = setup();
+    const r = s.fleet('rajian', recon);
+    const target = neighbour(s, r);
+    const f = s.forces.createFleet('rajian', 'Escort', r.at);
+    s.forces.addUnits(f, s.forces.types.idx('corvette'), 1, 5);
+    s.forces.issue(f, { kind: 'move', target: { node: target.id, sys: 0 } });
+    s.forces.advance(0);
+    expect(f.at.node).toBe(target.id);
+    expect(f.driveReadyAt).toBeCloseTo(C, 6);
+    expect(f.jumpUsed).toBe(0);
+  });
+
   it('with warships aboard, spacecraft ride along on the warship drive', () => {
     const s = setup();
     const f = s.fleet('rajian', first);

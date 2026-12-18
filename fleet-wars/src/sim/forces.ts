@@ -698,8 +698,8 @@ export class Forces {
         fleet.at = leg.to;
         fleet.time = at;
         fleet.jumpUsed += d;
-        // Spacecraft recalibrate after every fold between fronts; otherwise once 25% or less is left.
-        const forced = leg.kind === 'fold' && this.driveClass(fleet) === 'spacecraft';
+        // Every fold between fronts is followed by a recalibration; otherwise once 25% or less is left.
+        const forced = leg.kind === 'fold';
         if (forced || range - fleet.jumpUsed <= r.rechargeAtShare * range + 1e-6) {
           fleet.driveReadyAt = at + this.recalibrationHours(fleet, leg.kind);
           fleet.jumpUsed = 0;
