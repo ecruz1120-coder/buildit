@@ -24,7 +24,7 @@ Both sides share one economy, one UI and one set of victory rules. They differ i
 | --- | --- | --- |
 | Homeworld | Rajia Prime | Helio Prime |
 | FTL | Warp fold: jumps point to point between warp designation points, ignoring lanes | Hyperlane: rides the lanes from front to front |
-| Movement limits | Jump range (one front at start, about 1,500 ly on this map), spent by every jump; once 25% or less is left the core recalibrates (1 cycle for spacecraft; 6 cycles for warships at V1, down to 1 cycle at V5). Range grows with the hull and its upgrades. High energy cost per jump | Lanes only, which cut effective distance 100×. An enemy-held front blocks everything behind it |
+| Movement limits | Jump range (one front at start, about 1,500 ly on this map), spent by every jump; once 25% or less is left the core recalibrates. Spacecraft recalibrate 6 cycles after every jump between fronts and 1 cycle inside a front; warships 6 cycles at V1, down to 1 cycle at V5. Range grows with the hull and its upgrades. High energy cost per jump | Lanes only, which cut effective distance 100×. An enemy-held front blocks everything behind it |
 | Strengths | Firepower, shields, sensors, communications, durable hulls | Speed, numbers, swarm coordination, swarm drones |
 | Weaknesses | Slow to mobilize, expensive ships, cannot retreat while recalibrating | Fragile craft, weak in long sieges, swarm falters when its command ship dies |
 | Doctrine | Disciplined formations built around corvettes, then frigates, then dreadnoughts | A command ship launching drones, fighters and interceptors |
@@ -128,8 +128,8 @@ Rajia Prime is at (600, -6500, 0), Helio Prime at (4900, 0, -4800) and Kundal at
 **Fronts are star clusters.** Each front is a tight cluster of dozens of star systems, 100 to 500 ly across, for the player to explore and conquer system by system. The game has layered maps: the theater view shows the 35 fronts and the lanes between them, and zooming into a front opens its region map of systems. Each system can be entered in turn: its system view shows the star and everything in orbit around it (planets, moons, asteroid belts, stations, colonies and other sites), and ships fly between them to research, build stations, found colonies and so on.
 
 - **Between fronts:** Helians ride the hyperlanes from front to front, flying on the lane itself. A hyperlane cuts effective distance 100×. Each cluster connects to the main lane (the lane between fronts) at only 2 to 6 entry systems. Rajians fold.
-- **Inside a front:** Helians follow local hyperlanes between systems and never recalibrate. Rajian jumps between systems spend the same jump budget as folds; the core recalibrates once 25% or less of its range is left.
-- **Inside a system:** both sides fly between the system's bodies (planets, moons, belts, stations) for research, building stations and founding colonies. Every Rajian move inside a system needs a 6-cycle recalibration.
+- **Inside a front:** Helians follow local hyperlanes between systems and never recalibrate. Rajian jumps between systems spend the same jump budget as folds; the core recalibrates once 25% or less of its range is left (1 cycle for spacecraft).
+- **Inside a system:** both sides fly between the system's bodies (planets, moons, belts, stations) for research, building stations and founding colonies. Rajian moves inside a system need a recalibration counted in cycles.
 
 **Each front stores:** owner, control percentage, 3 to 5 habitable worlds, orbital station slots, yields, type, lane, key flag and what each side can currently see.
 
@@ -985,7 +985,7 @@ These items still need the designer’s decision. None blocks milestone 1.
 - [ ] **Reputation and influence.** Reputation is treated as a threshold and influence as a currency. Confirm the split.
 - [ ] **Astrovalent roster.** Ten species are drawn from the stories. Add, cut or re-rank them.
 - [ ] **Science and research ships.** Their upgrade dates are not set.
-- [ ] **Inside a system.** Rajians recalibrate for 6 cycles after every move inside a system (answered). Still open: how long do flights between a system's bodies take, and do they cost energy? How many planets, moons and belts does a system hold, and does that differ by role (habitable world, station site, listening post, resource system)? (Needed by milestone 4.)
+- [ ] **Inside a system.** Rajian moves there recalibrate in cycles (answered); how many cycles is open (proposed: 1, as inside a front). Also open: how long do flights between a system's bodies take, and do they cost energy? How many planets, moons and belts does a system hold, and does that differ by role (habitable world, station site, listening post, resource system)? (Needed by milestone 4.)
 - [x] **Worlds in clusters.** Answered: 3 to 5 systems hold habitable worlds; the rest hold stations, listening posts and the like.
 - [x] **Holding a front.** Answered: owning 65% or more of a front claims it.
 

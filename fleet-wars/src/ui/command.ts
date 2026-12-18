@@ -376,9 +376,9 @@ export class FleetPanel {
         ? `<div class="v warn">Until ${this.cmd.dateOf(f.driveReadyAt)}</div>`
         : '<div class="v">Ready</div>'
       : '<div class="v">Never needed</div>';
-    const cyc = (h: number) => `${fmt(h / fo.hoursPerCycle)} cycle${Math.abs(h / fo.hoursPerCycle - 1) < 0.05 ? '' : 's'}`;
+    const cyc = (h: number) => `${fmt(h / fo.hoursPerCycle)} cyc.`;
     const drive = f.side === 'rajian'
-      ? `<div class="stat"><div class="k">Jump budget</div><div class="v">${fmt(fo.jumpLeft(f))} of ${fmt(fo.jumpRange(f))} <small>ly · recalibrates ${cyc(fo.recalibrationHours(f))}</small></div><div class="bar"><i style="width:${(fo.jumpLeft(f) / fo.jumpRange(f)) * 100}%"></i></div></div>`
+      ? `<div class="stat"><div class="k">Jump budget</div><div class="v">${fmt(fo.jumpLeft(f))} of ${fmt(fo.jumpRange(f))} <small>ly</small></div><div class="bar"><i style="width:${(fo.jumpLeft(f) / fo.jumpRange(f)) * 100}%"></i></div><div class="sub">recal. ${fo.driveClass(f) === 'spacecraft' ? `${cyc(fo.recalibrationHours(f, 'fold'))} per fold · ${cyc(fo.recalibrationHours(f))} in a front` : cyc(fo.recalibrationHours(f))}</div></div>`
       : `<div class="stat"><div class="k">Drive</div><div class="v">${fmt(fo.driveSpeed(f))}× light <small>· hyperlanes cut distance ${fmt(fo.balance.movement.helian.laneDistanceCut)}×</small></div></div>`;
     const rows: string[] = [];
     const store = fo.stores[f.side];

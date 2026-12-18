@@ -195,7 +195,7 @@ export interface BalanceData {
       spacecraftJumpLy: number;
       warshipJumpV5Multiplier: number;
       rechargeAtShare: number;
-      recalibrationCycles: { spacecraft: number; warshipV1: number; warshipV5: number };
+      recalibrationCycles: { spacecraftFold: number; spacecraftInFront: number; warshipV1: number; warshipV5: number };
       foldEnergy: number;
       clusterJumpEnergy: number;
     };

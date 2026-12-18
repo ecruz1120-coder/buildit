@@ -358,10 +358,13 @@ export class Forces {
     return range;
   }
 
-  /** Rajian recalibration in hours: 1 cycle for spacecraft; warships 6 cycles at V1 down to 1 at V5 (the slowest hull sets it). */
-  recalibrationHours(fleet: Fleet): number {
+  /**
+   * Rajian recalibration in hours. Spacecraft: 6 cycles after a fold between fronts, 1 cycle inside a
+   * front. Warships: 6 cycles at V1 down to 1 at V5 (the slowest hull sets it).
+   */
+  recalibrationHours(fleet: Fleet, after: 'fold' | 'jump' = 'jump'): number {
     const c = this.balance.movement.rajian.recalibrationCycles;
-    let cycles = c.spacecraft;
+    let cycles = after === 'fold' ? c.spacecraftFold : c.spacecraftInFront;
     if (this.driveClass(fleet) === 'warship') {
       cycles = 0;
       fleet.counts.forEach((n, t) => {
@@ -695,8 +698,10 @@ export class Forces {
         fleet.at = leg.to;
         fleet.time = at;
         fleet.jumpUsed += d;
-        if (range - fleet.jumpUsed <= r.rechargeAtShare * range + 1e-6) {
-          fleet.driveReadyAt = at + this.recalibrationHours(fleet);
+        // Spacecraft recalibrate after every fold between fronts; otherwise once 25% or less is left.
+        const forced = leg.kind === 'fold' && this.driveClass(fleet) === 'spacecraft';
+        if (forced || range - fleet.jumpUsed <= r.rechargeAtShare * range + 1e-6) {
+          fleet.driveReadyAt = at + this.recalibrationHours(fleet, leg.kind);
           fleet.jumpUsed = 0;
         } else fleet.driveReadyAt = at;
         this.energySpent[fleet.side] += leg.kind === 'fold' ? r.foldEnergy : r.clusterJumpEnergy;

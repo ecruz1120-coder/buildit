@@ -21,12 +21,13 @@
    "clusterMoveEnergy": 0
   },
   "rajian": {
-   "_doc": "Designer: folds are instant. The warp core holds a jump budget equal to the fleet's jump range; every jump, a fold between fronts or a jump inside a cluster, spends its distance. Once 25% or less of the range is left, the core recalibrates, then the full range returns. A jump longer than what is left recalibrates first. Spacecraft: 2,200 ly (one front, the map's fold-reach rule) and 1 cycle. Warships: longer range by hull (units.json jumpLy), rising with version to 1.5x at V5 (proposed); recalibration starts at 6 cycles at V1 and falls evenly to 1 cycle at V5 (designer). When a fleet has warships, they set its drive and its craft ride along.",
+   "_doc": "Designer: folds are instant. The warp core holds a jump budget equal to the fleet's jump range; every jump, a fold between fronts or a jump inside a cluster, spends its distance. Once 25% or less of the range is left, the core recalibrates, then the full range returns. A jump longer than what is left recalibrates first. Spacecraft: 2,200 ly (one front, the map's fold-reach rule); every fold between fronts is followed by a 6-cycle recalibration, and inside a front the core recalibrates for 1 cycle (designer). Warships: longer range by hull (units.json jumpLy), rising with version to 1.5x at V5 (proposed); recalibration starts at 6 cycles at V1 and falls evenly to 1 cycle at V5 (designer). When a fleet has warships, they set its drive and its craft ride along.",
    "spacecraftJumpLy": 2200,
    "warshipJumpV5Multiplier": 1.5,
    "rechargeAtShare": 0.25,
    "recalibrationCycles": {
-    "spacecraft": 1,
+    "spacecraftFold": 6,
+    "spacecraftInFront": 1,
     "warshipV1": 6,
     "warshipV5": 1
    },

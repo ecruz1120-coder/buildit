@@ -62,7 +62,7 @@ describe('Rajian fold', () => {
   const neighbour = (s: ReturnType<typeof setup>, f: Fleet) =>
     s.map.fronts.find((x) => x.id !== f.at.node && dist(x.pos, s.nodePos(f.at.node)) <= mv.rajian.spacecraftJumpLy && s.forces.isFoldTarget('rajian', x.id) && s.fog.rajian.get(x.id) !== 'unknown')!;
 
-  it('is instant, spends its distance from the jump budget and costs 500 energy', () => {
+  it('is instant, costs 500 energy, and spacecraft then recalibrate for 6 cycles', () => {
     const s = setup();
     const r = s.fleet('rajian', recon);
     const target = neighbour(s, r);
@@ -73,17 +73,19 @@ describe('Rajian fold', () => {
     expect(r.at).toEqual({ node: target.id, sys: 0 });
     expect(r.transit).toBeNull();
     expect(s.forces.energySpent.rajian).toBe(mv.rajian.foldEnergy);
-    if (2200 - d > mv.rajian.rechargeAtShare * 2200) {
-      expect(s.forces.jumpLeft(r)).toBeCloseTo(2200 - d, 6);
-      expect(s.forces.recalibrating(r)).toBe(false);
-    } else expect(s.forces.recalibrating(r)).toBe(true);
+    expect(d).toBeLessThan(0.75 * 2200); // even with range to spare, a spacecraft fold forces the recalibration
+    expect(r.driveReadyAt).toBe(6 * C);
+    expect(s.forces.recalibrating(r)).toBe(true);
+    s.forces.advance(6 * C);
+    expect(s.forces.jumpLeft(r)).toBe(2200);
   });
 
-  it('spacecraft jump 2,200 ly and recalibrate for 1 cycle', () => {
+  it('spacecraft jump 2,200 ly; they recalibrate 6 cycles after a fold between fronts and 1 cycle inside a front', () => {
     const s = setup();
     const f = s.fleet('rajian', first);
     expect(s.forces.driveClass(f)).toBe('spacecraft');
     expect(s.forces.jumpRange(f)).toBe(2200);
+    expect(s.forces.recalibrationHours(f, 'fold')).toBe(6 * C);
     expect(s.forces.recalibrationHours(f)).toBe(C);
   });
 
@@ -131,6 +133,7 @@ describe('Rajian fold', () => {
     expect(r.at.node).not.toBe(target.id);
     s.forces.advance(C);
     expect(r.at.node).toBe(target.id);
+    expect(r.driveReadyAt).toBe(C + 6 * C);
   });
 
   it('cannot jump while recalibrating', () => {
