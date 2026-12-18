@@ -1,0 +1,90 @@
+import type { FactionId, FrontTypeId, LaneId, Yields } from '../data/types';
+import type { Vec3 } from './vec';
+
+export type HomeworldId = 'rajia' | 'helio' | 'kundal';
+export type FrontOwner = FactionId | 'astrovalent' | 'none';
+
+export interface MapFront {
+  id: string;
+  name: string;
+  type: FrontTypeId;
+  lane: LaneId | null;
+  /** 1..9 position along the lane counted from the Rajian end; null for deep space. */
+  laneSlot: number | null;
+  key: boolean;
+  named: boolean;
+  /** World position (ly), z up, Void Rift at the origin. */
+  pos: Vec3;
+  owner: FrontOwner;
+  /** 0..100 */
+  control: number;
+  worlds: number;
+  stationSlots: number;
+  /** Projected yield per in-world year at Standard length. */
+  yields: Yields;
+  /** Deep-space fronts only: the lane front the Helian spur leaves from. */
+  spurFrom: string | null;
+}
+
+export interface MapHomeworld {
+  id: HomeworldId;
+  name: string;
+  system: string;
+  faction: FactionId | 'kundalian';
+  pos: Vec3;
+  /** Settled colony worlds inside home territory (Kundal: 0). */
+  colonies: number;
+  hiddenUntilPhase: number | null;
+}
+
+export interface MapLane {
+  id: LaneId;
+  name: string;
+  character: string;
+  /** Front ids by slot, Rajian end first. */
+  order: string[];
+  midKeySlot: number;
+  /** Homeworld → fronts → homeworld polyline length (ly). */
+  length: number;
+  /** Path length from each homeworld to the lane's midpoint key front. */
+  toMidpoint: { rajia: number; helio: number };
+}
+
+export type LinkKind = 'home' | 'lane' | 'spur';
+
+export interface MapLink {
+  a: string;
+  b: string;
+  kind: LinkKind;
+  lane: LaneId | null;
+  /** Helian travel-time multiplier on this link (spurs are slow). */
+  travelFactor: number;
+  length: number;
+}
+
+export interface Layout {
+  headingDeg: number;
+  tiltDeg: number;
+  tiltAxis: Vec3;
+  mirrored: boolean;
+  /** Row-major 3x3 orthonormal matrix: world = M · local (about the Void Rift centre). */
+  matrix: number[];
+}
+
+export type TriangleShape = 'acute' | 'obtuse' | 'right';
+
+export interface GameMap {
+  seed: string;
+  /** Which attempt passed (0-based). Rerolls are deterministic for a seed. */
+  attempt: number;
+  homeRadius: number;
+  rift: { pos: Vec3; radius: number };
+  homeworlds: MapHomeworld[];
+  fronts: MapFront[];
+  lanes: MapLane[];
+  links: MapLink[];
+  layout: Layout;
+  volume: { center: Vec3; size: Vec3 };
+  triangle: { shape: TriangleShape; isosceles: boolean; anglesDeg: [number, number, number]; sides: [number, number, number] };
+  homeYield: { rajia: number; helio: number };
+}

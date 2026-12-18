@@ -1,0 +1,751 @@
+{
+ "_doc": "Skeleton of the Fleet Wars theater (spec: Theater map, Home territory and procedural generation). Coordinates in light-years from the Void Rift centre; x = width, y = depth, z = height (up). Names, types, lanes and key flags are fixed rules; every number under 'generation' is a proposed value to tune.",
+ "units": "ly",
+ "voidRift": {
+  "name": "Void Rift",
+  "pos": [
+   0,
+   0,
+   0
+  ],
+  "radius": 1000
+ },
+ "homeworlds": [
+  {
+   "id": "rajia",
+   "name": "Rajia Prime",
+   "system": "Stella",
+   "faction": "rajian",
+   "pos": [
+    600,
+    -6500,
+    0
+   ]
+  },
+  {
+   "id": "helio",
+   "name": "Helio Prime",
+   "system": "Phantom",
+   "faction": "helian",
+   "pos": [
+    4900,
+    0,
+    -4800
+   ]
+  },
+  {
+   "id": "kundal",
+   "name": "Kundal",
+   "system": "Luminous",
+   "faction": "kundalian",
+   "pos": [
+    -1300,
+    -900,
+    4400
+   ],
+   "hiddenUntilPhase": 5
+  }
+ ],
+ "frontTypes": {
+  "fortress": {
+   "label": "Fortress",
+   "effect": "Defensive bonus for the holder"
+  },
+  "listening_post": {
+   "label": "Listening post",
+   "effect": "Large sensor radius"
+  },
+  "shipyard_site": {
+   "label": "Shipyard site",
+   "effect": "Extra station slots, faster ship production"
+  },
+  "resource_field": {
+   "label": "Resource field",
+   "effect": "High material yield"
+  },
+  "nebula": {
+   "label": "Nebula",
+   "effect": "Fleets inside are hidden from outside"
+  },
+  "debris_field": {
+   "label": "Debris field",
+   "effect": "Damage over time to ships, salvage income"
+  },
+  "nebula_debris": {
+   "label": "Nebula and debris",
+   "effect": "Fleets inside are hidden from outside; damage over time; salvage income"
+  }
+ },
+ "lanes": [
+  {
+   "id": "vetra",
+   "name": "Vetra Run",
+   "character": "Longest and highest. Good sensor ground",
+   "homeA": "rajia",
+   "homeB": "helio",
+   "skeletonLength": 17000,
+   "fronts": [
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V5",
+    "V6",
+    "V7",
+    "V8",
+    "V9"
+   ],
+   "gateA": "V1",
+   "midKey": "V5",
+   "gateB": "V9",
+   "apexShiftMax": 2500,
+   "apexConstraint": "aboveRiftBelowKundal"
+  },
+  {
+   "id": "rift",
+   "name": "Rift Corridor",
+   "character": "Runs through the nebula. Fleets hide, debris damages",
+   "homeA": "rajia",
+   "homeB": "helio",
+   "skeletonLength": 13400,
+   "fronts": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9"
+   ],
+   "gateA": "R1",
+   "midKey": "R5",
+   "gateB": "R9",
+   "apexShiftMax": 2500,
+   "apexConstraint": "insideRift"
+  },
+  {
+   "id": "hollow",
+   "name": "Hollow Reach Passage",
+   "character": "Shortest and most exposed",
+   "homeA": "rajia",
+   "homeB": "helio",
+   "skeletonLength": 9400,
+   "fronts": [
+    "H1",
+    "H2",
+    "H3",
+    "H4",
+    "H5",
+    "H6",
+    "H7",
+    "H8",
+    "H9"
+   ],
+   "gateA": "H1",
+   "midKey": "H5",
+   "gateB": "H9",
+   "apexShiftMax": 2500,
+   "apexConstraint": "none"
+  }
+ ],
+ "fronts": [
+  {
+   "id": "V1",
+   "name": "Valis Outpost",
+   "type": "fortress",
+   "lane": "vetra",
+   "key": true,
+   "named": true,
+   "pos": [
+    250,
+    -5350,
+    650
+   ]
+  },
+  {
+   "id": "V2",
+   "name": "Outpost Vetra",
+   "type": "listening_post",
+   "lane": "vetra",
+   "key": false,
+   "named": true,
+   "pos": [
+    -100,
+    -4200,
+    1300
+   ]
+  },
+  {
+   "id": "V3",
+   "name": "Vetra 3",
+   "type": "shipyard_site",
+   "lane": "vetra",
+   "key": false,
+   "named": false,
+   "pos": [
+    -400,
+    -3000,
+    2000
+   ]
+  },
+  {
+   "id": "V4",
+   "name": "Vetra 4",
+   "type": "resource_field",
+   "lane": "vetra",
+   "key": false,
+   "named": false,
+   "pos": [
+    -750,
+    -1850,
+    2650
+   ]
+  },
+  {
+   "id": "V5",
+   "name": "Kundal Shelf",
+   "type": "listening_post",
+   "lane": "vetra",
+   "key": true,
+   "named": true,
+   "pos": [
+    -1100,
+    -700,
+    3300
+   ]
+  },
+  {
+   "id": "V6",
+   "name": "Rift Crown",
+   "type": "nebula",
+   "lane": "vetra",
+   "key": false,
+   "named": true,
+   "pos": [
+    100,
+    -550,
+    1700
+   ]
+  },
+  {
+   "id": "V7",
+   "name": "Vetra 7",
+   "type": "resource_field",
+   "lane": "vetra",
+   "key": false,
+   "named": false,
+   "pos": [
+    1300,
+    -400,
+    50
+   ]
+  },
+  {
+   "id": "V8",
+   "name": "Vetra 8",
+   "type": "shipyard_site",
+   "lane": "vetra",
+   "key": false,
+   "named": false,
+   "pos": [
+    2500,
+    -300,
+    -1550
+   ]
+  },
+  {
+   "id": "V9",
+   "name": "Vetra Gate",
+   "type": "fortress",
+   "lane": "vetra",
+   "key": true,
+   "named": true,
+   "pos": [
+    3700,
+    -150,
+    -3200
+   ]
+  },
+  {
+   "id": "R1",
+   "name": "Rift Gate",
+   "type": "fortress",
+   "lane": "rift",
+   "key": true,
+   "named": true,
+   "pos": [
+    450,
+    -5050,
+    0
+   ]
+  },
+  {
+   "id": "R2",
+   "name": "Corridor 2",
+   "type": "resource_field",
+   "lane": "rift",
+   "key": false,
+   "named": false,
+   "pos": [
+    350,
+    -3650,
+    0
+   ]
+  },
+  {
+   "id": "R3",
+   "name": "Corridor 3",
+   "type": "shipyard_site",
+   "lane": "rift",
+   "key": false,
+   "named": false,
+   "pos": [
+    200,
+    -2350,
+    0
+   ]
+  },
+  {
+   "id": "R4",
+   "name": "Rift Edge",
+   "type": "debris_field",
+   "lane": "rift",
+   "key": false,
+   "named": true,
+   "pos": [
+    100,
+    -1050,
+    0
+   ]
+  },
+  {
+   "id": "R5",
+   "name": "Void Rift Core",
+   "type": "nebula_debris",
+   "lane": "rift",
+   "key": true,
+   "named": true,
+   "pos": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "R6",
+   "name": "Rift Descent",
+   "type": "debris_field",
+   "lane": "rift",
+   "key": false,
+   "named": true,
+   "pos": [
+    800,
+    0,
+    -750
+   ]
+  },
+  {
+   "id": "R7",
+   "name": "Corridor 7",
+   "type": "resource_field",
+   "lane": "rift",
+   "key": false,
+   "named": false,
+   "pos": [
+    1750,
+    0,
+    -1750
+   ]
+  },
+  {
+   "id": "R8",
+   "name": "Corridor 8",
+   "type": "shipyard_site",
+   "lane": "rift",
+   "key": false,
+   "named": false,
+   "pos": [
+    2750,
+    0,
+    -2700
+   ]
+  },
+  {
+   "id": "R9",
+   "name": "Phantom Gate",
+   "type": "fortress",
+   "lane": "rift",
+   "key": true,
+   "named": true,
+   "pos": [
+    3800,
+    0,
+    -3750
+   ]
+  },
+  {
+   "id": "H1",
+   "name": "Stella Gate",
+   "type": "fortress",
+   "lane": "hollow",
+   "key": true,
+   "named": true,
+   "pos": [
+    1300,
+    -6050,
+    -650
+   ]
+  },
+  {
+   "id": "H2",
+   "name": "Passage 2",
+   "type": "resource_field",
+   "lane": "hollow",
+   "key": false,
+   "named": false,
+   "pos": [
+    1900,
+    -5600,
+    -1250
+   ]
+  },
+  {
+   "id": "H3",
+   "name": "Nareth-6",
+   "type": "debris_field",
+   "lane": "hollow",
+   "key": false,
+   "named": true,
+   "pos": [
+    2500,
+    -5050,
+    -1800
+   ]
+  },
+  {
+   "id": "H4",
+   "name": "Passage 4",
+   "type": "shipyard_site",
+   "lane": "hollow",
+   "key": false,
+   "named": false,
+   "pos": [
+    3000,
+    -4500,
+    -2350
+   ]
+  },
+  {
+   "id": "H5",
+   "name": "Hollow Reach",
+   "type": "resource_field",
+   "lane": "hollow",
+   "key": true,
+   "named": true,
+   "pos": [
+    3450,
+    -3850,
+    -2850
+   ]
+  },
+  {
+   "id": "H6",
+   "name": "Passage 6",
+   "type": "listening_post",
+   "lane": "hollow",
+   "key": false,
+   "named": false,
+   "pos": [
+    3850,
+    -3200,
+    -3300
+   ]
+  },
+  {
+   "id": "H7",
+   "name": "Passage 7",
+   "type": "resource_field",
+   "lane": "hollow",
+   "key": false,
+   "named": false,
+   "pos": [
+    4200,
+    -2450,
+    -3750
+   ]
+  },
+  {
+   "id": "H8",
+   "name": "Passage 8",
+   "type": "shipyard_site",
+   "lane": "hollow",
+   "key": false,
+   "named": false,
+   "pos": [
+    4500,
+    -1700,
+    -4150
+   ]
+  },
+  {
+   "id": "H9",
+   "name": "Helio Gate",
+   "type": "fortress",
+   "lane": "hollow",
+   "key": true,
+   "named": true,
+   "pos": [
+    4700,
+    -850,
+    -4500
+   ]
+  },
+  {
+   "id": "D1",
+   "name": "Deep 1",
+   "type": "resource_field",
+   "lane": null,
+   "key": false,
+   "named": false,
+   "pos": [
+    150,
+    -3900,
+    650
+   ]
+  },
+  {
+   "id": "D2",
+   "name": "Deep 2",
+   "type": "listening_post",
+   "lane": null,
+   "key": false,
+   "named": false,
+   "pos": [
+    1100,
+    -4600,
+    -600
+   ]
+  },
+  {
+   "id": "D3",
+   "name": "Silent Veil",
+   "type": "nebula",
+   "lane": null,
+   "key": false,
+   "named": true,
+   "pos": [
+    1550,
+    -200,
+    -850
+   ]
+  },
+  {
+   "id": "D4",
+   "name": "Deep 4",
+   "type": "resource_field",
+   "lane": null,
+   "key": false,
+   "named": false,
+   "pos": [
+    3000,
+    -1250,
+    -2750
+   ]
+  },
+  {
+   "id": "D5",
+   "name": "Deep 5",
+   "type": "listening_post",
+   "lane": null,
+   "key": false,
+   "named": false,
+   "pos": [
+    -1900,
+    1500,
+    1200
+   ]
+  },
+  {
+   "id": "D6",
+   "name": "Deep 6",
+   "type": "resource_field",
+   "lane": null,
+   "key": false,
+   "named": false,
+   "pos": [
+    2600,
+    -2600,
+    1500
+   ]
+  },
+  {
+   "id": "D7",
+   "name": "Deep 7",
+   "type": "resource_field",
+   "lane": null,
+   "key": false,
+   "named": false,
+   "pos": [
+    3800,
+    -4800,
+    -3600
+   ]
+  },
+  {
+   "id": "D8",
+   "name": "Deep 8",
+   "type": "listening_post",
+   "lane": null,
+   "key": false,
+   "named": false,
+   "pos": [
+    1500,
+    2300,
+    -2600
+   ]
+  }
+ ],
+ "anchorFronts": [
+  "H3",
+  "H5",
+  "D3",
+  "R5"
+ ],
+ "generation": {
+  "_doc": "Proposed generator limits (spec: Values to tune \u2192 generator limits). 'rule' entries are the spec's fixed pass/reroll rules.",
+  "maxAttempts": 400,
+  "rules": {
+   "minFrontSpacing": 600,
+   "maxLaneNeighbourSpacing": 2200,
+   "laneLengthMin": 8000,
+   "laneLengthMax": 18000,
+   "midpointTravelTolerance": 0.15,
+   "homeYieldRadius": 4000,
+   "homeYieldTolerance": 0.1,
+   "minHomeworldSeparation": 4000
+  },
+  "playVolume": {
+   "_doc": "Axis-aligned in the skeleton frame, then carried through the layout rotation. The spec gives about 6,800 x 8,800 x 9,200 ly for the skeleton itself; padding keeps rolled shifts inside.",
+   "center": [
+    1500,
+    -2100,
+    -200
+   ],
+   "size": [
+    9600,
+    11600,
+    12000
+   ]
+  },
+  "layout": {
+   "maxTiltDeg": 20,
+   "mirrorChance": 0.35
+  },
+  "homeworldShiftMax": 800,
+  "homeRadiusMin": 1000,
+  "homeRadiusMax": 2000,
+  "homeColoniesMin": 4,
+  "homeColoniesMax": 6,
+  "gateDistanceOfHomeRadius": [
+   0.55,
+   0.85
+  ],
+  "gateMaxOfHomeRadius": 0.95,
+  "frontShiftMax": 400,
+  "midKeySlots": [
+   4,
+   5,
+   6
+  ],
+  "midKeyArcTolerance": 0.03,
+  "apexMinAboveRift": 1000,
+  "apexMinBelowKundal": 700,
+  "riftApexShiftMax": 250,
+  "laneTangentJitter": 0.55,
+  "laneSlotJitter": 0.18,
+  "riftMaxOffPlane": 2500,
+  "triangleRightAngleToleranceDeg": 4,
+  "triangleIsoscelesTolerance": 0.04,
+  "deep": {
+   "minDistanceFromHomeTerritory": 400,
+   "maxSpurLength": 2600,
+   "spurTravelFactor": 2,
+   "candidateTries": 600
+  },
+  "unnamedTypeWeights": {
+   "resource_field": 4,
+   "shipyard_site": 2,
+   "listening_post": 2,
+   "debris_field": 1.5,
+   "nebula": 1,
+   "fortress": 0
+  },
+  "worldsPerFront": [
+   2,
+   5
+  ],
+  "stationSlotsBase": [
+   1,
+   3
+  ],
+  "stationSlotsShipyardBonus": 2,
+  "astrovalentHeldShare": 0.8,
+  "yields": {
+   "_doc": "Projected yield per front per year at Standard length, before the economy exists. Units are abstract until milestone 4 sets the stocks.",
+   "perWorld": {
+    "materials": 10,
+    "energy": 6,
+    "capital": 6,
+    "research": 2
+   },
+   "typeMultipliers": {
+    "resource_field": {
+     "materials": 2.2
+    },
+    "shipyard_site": {
+     "materials": 1.1,
+     "capital": 1.2
+    },
+    "listening_post": {
+     "research": 1.6
+    },
+    "nebula": {
+     "energy": 1.3,
+     "research": 1.3
+    },
+    "debris_field": {
+     "materials": 1.4
+    },
+    "nebula_debris": {
+     "materials": 1.3,
+     "energy": 1.2,
+     "research": 1.4
+    },
+    "fortress": {
+     "capital": 1.1
+    }
+   },
+   "rollRange": [
+    0.6,
+    1.4
+   ],
+   "deepMultiplier": 1.5,
+   "anchorRadius": 1800,
+   "anchorMultiplier": 1.35,
+   "rerollsBeforeFail": 40
+  },
+  "riftBarycentricMin": -0.12,
+  "riftCentroidRatioMax": 0.8,
+  "_riftDoc": "'Rift roughly in the middle': its projection onto the homeworld plane may sit at most riftBarycentricMin outside an edge (the skeleton itself is at -0.056), it is at most riftMaxOffPlane from that plane, and its distance to the triangle's centroid is at most riftCentroidRatioMax of the nearest homeworld's (skeleton: 0.69).",
+  "shortestLaneMargin": 150,
+  "shortestLaneLowShare": 0.35
+ },
+ "fog": {
+  "_doc": "Proposed sensor radii (ly) for milestone 1 sources: homeworlds and held fronts. Ships add sources in milestone 2.",
+  "homeworldSensor": 2200,
+  "heldFrontSensor": 1300,
+  "listeningPostSensor": 2600
+ }
+}

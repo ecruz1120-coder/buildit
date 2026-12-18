@@ -1,0 +1,92 @@
+{
+ "_doc": "Galactic calendar and campaign lengths (spec: Time and clocks). Unit lengths, clock rates and campaign spans are fixed rules; the cost/output percentages are proposed.",
+ "hoursPerSol": 30,
+ "solsPerWeek": 10,
+ "weeksPerCycle": 3,
+ "cyclesPerYear": 16,
+ "transitionWeeksPerYear": 2,
+ "transitionPosition": "end",
+ "tickHours": 1,
+ "campaignStartYear": 2210,
+ "campaignEndYear": 2930,
+ "speeds": [
+  {
+   "id": "pause",
+   "label": "II",
+   "factor": 0
+  },
+  {
+   "id": "quarter",
+   "label": "\u00bc",
+   "factor": 0.25
+  },
+  {
+   "id": "half",
+   "label": "\u00bd",
+   "factor": 0.5
+  },
+  {
+   "id": "normal",
+   "label": "1\u00d7",
+   "factor": 1
+  },
+  {
+   "id": "double",
+   "label": "2\u00d7",
+   "factor": 2
+  },
+  {
+   "id": "quad",
+   "label": "4\u00d7",
+   "factor": 4
+  }
+ ],
+ "lengths": [
+  {
+   "id": "rapid",
+   "label": "Rapid",
+   "fullCampaignHours": 5,
+   "secondsPerYear": 25,
+   "battleSolsPerMinute": 4,
+   "costMultiplier": 0.6,
+   "outputMultiplier": 1.4
+  },
+  {
+   "id": "fast",
+   "label": "Fast",
+   "fullCampaignHours": 10,
+   "secondsPerYear": 50,
+   "battleSolsPerMinute": 2,
+   "costMultiplier": 0.8,
+   "outputMultiplier": 1.2
+  },
+  {
+   "id": "standard",
+   "label": "Standard",
+   "fullCampaignHours": 20,
+   "secondsPerYear": 100,
+   "battleSolsPerMinute": 1,
+   "costMultiplier": 1.0,
+   "outputMultiplier": 1.0
+  },
+  {
+   "id": "long",
+   "label": "Long",
+   "fullCampaignHours": 40,
+   "secondsPerYear": 200,
+   "battleSolsPerMinute": 0.5,
+   "costMultiplier": 1.2,
+   "outputMultiplier": 0.85
+  },
+  {
+   "id": "endless",
+   "label": "Endless",
+   "fullCampaignHours": 80,
+   "secondsPerYear": 400,
+   "battleSolsPerMinute": 0.25,
+   "costMultiplier": 1.4,
+   "outputMultiplier": 0.7
+  }
+ ],
+ "defaultLength": "standard"
+}
