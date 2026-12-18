@@ -125,10 +125,11 @@ Rajia Prime is at (600, -6500, 0), Helio Prime at (4900, 0, -4800) and Kundal at
 
 **Kundal** stays hidden and inactive above the Vetra Run until the final phase.
 
-**Fronts are star clusters.** Each front is a tight cluster of dozens of star systems, 100 to 500 ly across, for the player to explore and conquer system by system. The game has layered maps: the theater view shows the 35 fronts and the lanes between them, and zooming into a front opens its region map of systems.
+**Fronts are star clusters.** Each front is a tight cluster of dozens of star systems, 100 to 500 ly across, for the player to explore and conquer system by system. The game has layered maps: the theater view shows the 35 fronts and the lanes between them, and zooming into a front opens its region map of systems. Each system can be entered in turn: its system view shows the star and everything in orbit around it (planets, moons, asteroid belts, stations, colonies and other sites), and ships fly between them to research, build stations, found colonies and so on.
 
 - **Between fronts:** Helians ride the hyperlanes from front to front, flying on the lane itself. A hyperlane cuts effective distance 100×. Each cluster connects to the main lane (the lane between fronts) at only 2 to 6 entry systems. Rajians fold.
 - **Inside a front:** Helians follow local hyperlanes between systems and never recalibrate. Rajian jumps between systems spend the same jump budget as folds; the core recalibrates once 25% or less of its range is left.
+- **Inside a system:** both sides fly between the system's bodies (planets, moons, belts, stations) for research, building stations and founding colonies.
 
 **Each front stores:** owner, control percentage, 3 to 5 habitable worlds, orbital station slots, yields, type, lane, key flag and what each side can currently see.
 
@@ -956,9 +957,9 @@ Build a single-player browser game in TypeScript, in eleven milestones. Each mil
 1. **Map and time.** Seeded map generator with its validation rules. 3D view of fronts, lanes, drop lines, the Void Rift, the dark nebula boundary and the starfield. Orbit camera and front selection. Calendar, both clocks, the five campaign lengths and the speed controls. Fog of war states.
 2. **Fleets and movement.** Each front generated as a cluster of dozens of star systems, 100 to 500 ly across, with a region map to zoom into. Per-unit records and the 50-marker display. Helian lane travel and Rajian fold between fronts with range, cooldown and energy cost. Movement between systems inside a front: faster for Helians with no recalibration, jumps with recalibration for Rajians. Recon ship view and communications. Selection and the standard orders.
 3. **Space combat.** Ship stats, the damage rule and counters. Interceptor, bomber, stealth fighter and swarm drone behavior. Carried craft. Manual battles on the battle clock and the simulated resolver. Hidden group bonuses.
-4. **Worlds and economy.** Star systems with worlds, classes, habitability and ratings. Population. The four stocks, upkeep and supply. Infrastructure on its three paths with slots. Stations and production queues.
+4. **Worlds and economy.** Star systems with worlds, classes, habitability and ratings. The system view: every system can be entered to see its star, planets, moons, belts, stations and colonies, and ships fly between them to survey, build stations and found colonies. Population. The four stocks, upkeep and supply. Infrastructure on its three paths with slots. Stations and production queues.
 5. **Ground war and Astrovalents.** Scouts, infiltrators, defenders and garrisons. The world panel simulation and the 6-cycle hold. Nests, control percentages, species and roaming swarms. The Quicksilver Lepidex swarm and tranquilizer beams.
-6. **Research and upgrades.** Both research trees with the point scale and story gates. Science and research ships. Ship versions and the spreading retrofit. Experience, reputation, influence and the unlock rule. Repair and replacement.
+6. **Research and upgrades.** Both research trees with the point scale and story gates. Science and research ships, flying between a system's bodies to study them. Ship versions and the spreading retrofit. Experience, reputation, influence and the unlock rule. Repair and replacement.
 7. **Morale and commanders.** Empire, world and fleet morale with their links and shocks. Fleet commanders, promotion, demotion, death and replacement.
 8. **Fleet designer and autonomy.** The holographic designer, formations, drawn plays and playbooks. Doctrines, goals, auto and manual control, fleet reports.
 9. **Enemy AI.** The three difficulty games and the player profile, using every system the player has.
@@ -984,6 +985,7 @@ These items still need the designer’s decision. None blocks milestone 1.
 - [ ] **Reputation and influence.** Reputation is treated as a threshold and influence as a currency. Confirm the split.
 - [ ] **Astrovalent roster.** Ten species are drawn from the stories. Add, cut or re-rank them.
 - [ ] **Science and research ships.** Their upgrade dates are not set.
+- [ ] **Inside a system.** How long do flights between a system's bodies take, and do they cost energy or recalibration? How many planets, moons and belts does a system hold, and does that differ by role (habitable world, station site, listening post, resource system)? (Needed by milestone 4.)
 - [x] **Worlds in clusters.** Answered: 3 to 5 systems hold habitable worlds; the rest hold stations, listening posts and the like.
 - [x] **Holding a front.** Answered: owning 65% or more of a front claims it.
 

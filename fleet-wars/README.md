@@ -131,6 +131,7 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 - Each front is a tight cluster of dozens of star systems, 100–500 ly across, with region maps. Helians ride hyperlanes between fronts; Rajians fold. Inside a cluster Helians move faster and never recalibrate; Rajians jump and recalibrate (added to the spec's build plan).
 - Rajian folds are instant. Every jump spends range; at 25% or less left the core recalibrates: 1 cycle for spacecraft; 6 cycles for warships at V1, down to 1 cycle at V5. Range scales with the hull and its upgrades.
 - Hyperlanes cut effective distance 100× (not a speed boost). Helian fleets fly on the lane line. Each cluster connects to the main lane at 2 to 6 entry systems and has local hyperlanes inside.
+- Layered maps go one level deeper: every system can be entered, showing its star, planets, moons, belts, stations and colonies, with ships flying between them to research, build stations and colonize. Added to the build plan under milestone 4 (worlds and economy), with science and research ships' work there under milestone 6.
 - Rajian fold targets are fronts seen by a Rajian recon ship's view, plus held fronts and the homeworld.
 - Fold and lane energy is a ledger until the energy stock arrives in milestone 4.
 - Starting jump range is 2,200 ly (one front: the longest lane hop the generator allows). The generator now rerolls any map where folds of that length cannot reach every front and both homeworlds. At the spec's 1,500 ly, a typical map left the Rajians only 7 of 37 places in reach. This was decided without your answer; it is one value in `data/balance.json` and `data/map.json` if you'd rather change it.
@@ -142,6 +143,7 @@ Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json
 
 ## Open questions for the designer
 
+- **Inside a system.** The system view (milestone 4) needs travel times between a system's bodies, whether those flights cost energy or recalibration, and how many planets, moons and belts each kind of system holds.
 - **Command ships.** "A fleet is a group under one command ship or mothership", but no command-ship hull exists in Phase 1. Which ship commands a fighter fleet, for the Rajian command range and the Helian swarm link?
 
 - **Astrovalent share.** 80% of unclaimed fronts start Astrovalent-held, for "mostly held by Astrovalents".
