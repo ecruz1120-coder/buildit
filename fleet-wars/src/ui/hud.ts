@@ -6,6 +6,7 @@ import { HOME_OF } from '../sim/fog';
 import { dist } from '../sim/vec';
 import type { Pickable, Theater } from '../render/theater';
 import { el, escapeHtml, fmt } from './dom';
+import type { Forces } from '../sim/forces';
 
 const FACTION_NAME: Record<FactionId, string> = { rajian: 'Rajian Star Command', helian: 'Helian Fleet Command' };
 const FACTION_SUB: Record<FactionId, string> = { rajian: 'Warp fold · Rajia Prime', helian: 'Hyperlane · Helio Prime' };
@@ -70,19 +71,23 @@ const OWNER_LABEL: Record<string, string> = { rajian: 'Rajian', helian: 'Helian'
 /** Bottom-centre selection panel: everything a front stores, as far as the viewing side can see. */
 export class SelectionPanel {
   readonly root: HTMLElement;
+  forces: Forces | null = null;
   constructor(private theater: Theater, private data: MapData) {
     this.root = el(`<div class="selection panel hidden"></div>`);
   }
 
   show(p: Pickable | null, map: GameMap, fog: FogOfWar, side: FactionId): void {
-    if (!p) {
+    if (!p || p.kind === 'fleet') {
       this.root.classList.add('hidden');
       return;
     }
     this.root.classList.remove('hidden');
-    this.root.innerHTML = p.kind === 'front' ? this.frontHtml(p.id, map, fog, side) : this.homeHtml(p.id, map, side);
+    this.root.innerHTML =
+      p.kind === 'front' ? this.frontHtml(p.id, map, fog, side) : p.kind === 'system' ? this.systemHtml(p.node, p.sys, map, side) : this.homeHtml(p.id, map, side);
     this.root.querySelector('[data-a=center]')?.addEventListener('click', () => this.theater.focusOn(p.id));
     this.root.querySelector('[data-a=close]')?.addEventListener('click', () => this.theater.select(null));
+    this.root.querySelector('[data-a=region]')?.addEventListener('click', () => this.theater.enterRegion(p.kind === 'system' ? p.node : p.id));
+    this.root.querySelector('[data-a=theater]')?.addEventListener('click', () => this.theater.exitRegion());
   }
 
   private fogPill(s: FogState): string {
@@ -103,6 +108,9 @@ export class SelectionPanel {
       ? `${escapeHtml(lane.name)} · slot ${f.laneSlot} of 9${f.laneSlot === lane.midKeySlot ? ' · midpoint' : f.laneSlot === 1 || f.laneSlot === 9 ? ' · gate' : ''}`
       : `Deep space · Helian spur from ${escapeHtml(map.fronts.find((x) => x.id === f.spurFrom)!.name)} at half speed`;
     const seenAs = fog[side].get(id) ?? 'unknown';
+    const explored = this.forces ? f.systems.filter((x) => this.forces!.explored[side].has(x.id)).length : 0;
+    const foldable = side === 'rajian' && this.forces ? (this.forces.isFoldTarget('rajian', id) ? 'Warp designation point' : 'Not yet surveyed for folds') : null;
+    const inRegion = this.theater.region === id;
     return `
       <div class="head">
         <div class="title">${escapeHtml(f.name)}<span class="id">${f.id}</span></div>
@@ -121,13 +129,43 @@ export class SelectionPanel {
         <div class="stat"><div class="k">Station slots</div><div class="v">${f.stationSlots}</div></div>
         <div class="stat"><div class="k">From ${escapeHtml(own.name)}</div><div class="v">${fmt(dist(f.pos, own.pos))} <small>ly</small></div></div>
         <div class="stat"><div class="k">Sighting</div><div class="v">R ${this.fogPill(fog.rajian.get(id)!)} · H ${this.fogPill(fog.helian.get(id)!)}</div></div>
+        <div class="stat"><div class="k">Star systems</div><div class="v">${f.systems.length} <small>· ${fmt(f.clusterRadius * 2)} ly across</small></div></div>
+        <div class="stat"><div class="k">Explored</div><div class="v">${explored} of ${f.systems.length}</div><div class="bar"><i style="width:${(explored / f.systems.length) * 100}%"></i></div></div>
+        ${foldable ? `<div class="stat" style="grid-column: span 2"><div class="k">Rajian fold</div><div class="v">${foldable}</div></div>` : ''}
         ${yieldStat('materials', 'Materials')}
         ${yieldStat('energy', 'Energy')}
         ${yieldStat('capital', 'Capital')}
         ${yieldStat('research', 'Research')}
       </div>
       <div class="effect"><b>${t.label}.</b> ${t.effect}. Projected yield ${fmt(total)} per year at Standard${seenAs === 'surveyed' ? ' · shown as last seen' : ''}.</div>
-      <div class="actions"><button class="btn" data-a="center">Center view</button></div>`;
+      <div class="actions"><button class="btn" data-a="center">Center view</button>${
+        inRegion ? '<button class="btn" data-a="theater">Theater view <kbd>⌫</kbd></button>' : '<button class="btn primary" data-a="region">Region map <kbd>Enter</kbd></button>'
+      }</div>`;
+  }
+
+  private systemHtml(node: string, sys: number, map: GameMap, side: FactionId): string {
+    const f = map.fronts.find((x) => x.id === node)!;
+    const s = f.systems[sys];
+    const star = this.data.clusters.starClasses[s.star];
+    const explored = this.forces?.explored[side].has(s.id) ?? false;
+    const here = this.forces
+      ? this.forces.fleets.filter((x) => x.side === side && !x.transit && x.at.node === node && x.at.sys === sys).map((x) => escapeHtml(x.name))
+      : [];
+    const centre = Math.hypot(s.pos[0] - f.pos[0], s.pos[1] - f.pos[1], s.pos[2] - f.pos[2]);
+    return `
+      <div class="head">
+        <div class="title">${escapeHtml(s.name)}<span class="id">${escapeHtml(f.name)} · ${s.id}</span></div>
+        <div class="tags">${s.primary ? '<span class="tag key">Primary</span>' : ''}<span class="tag">${escapeHtml(star.label)}</span>
+          <span class="tag ${explored ? '' : 'warn'}">${explored ? 'Explored' : 'Uncharted'}</span>
+          <button class="btn icon" data-a="close" title="Deselect (Esc)">✕</button></div>
+      </div>
+      <div class="grid">
+        <div class="stat"><div class="k">Star class</div><div class="v"><span class="dot" style="background:${star.color}"></span> ${s.star}</div></div>
+        <div class="stat"><div class="k">From cluster centre</div><div class="v">${fmt(centre)} <small>ly</small></div></div>
+        <div class="stat" style="grid-column: span 2"><div class="k">Your fleets here</div><div class="v">${here.length ? here.join(', ') : '—'}</div></div>
+      </div>
+      <div class="effect">${explored ? 'Explored. Worlds and conquest arrive with later milestones.' : 'Uncharted: send a ship here, or a recon ship into the front, to explore it.'}</div>
+      <div class="actions"><button class="btn" data-a="center">Center view</button><button class="btn" data-a="theater">Theater view <kbd>⌫</kbd></button></div>`;
   }
 
   private homeHtml(id: string, map: GameMap, side: FactionId): string {
@@ -159,6 +197,7 @@ export class SelectionPanel {
 /** Debug switches: reveal fog, view as either side, flip clocks, and the map's generation report. */
 export class DebugPanel {
   readonly root: HTMLElement;
+  forces: Forces | null = null;
   constructor(private theater: Theater, private clock: GameClock, private map: GameMap, private onSide: (s: FactionId) => void) {
     this.root = el(`<div class="debug panel hidden"></div>`);
     this.render();
@@ -190,7 +229,12 @@ export class DebugPanel {
         <tr><td>Yield ≤4,000 ly R/H</td><td>${fmt(m.homeYield.rajia)} / ${fmt(m.homeYield.helio)}</td></tr>
         ${lanes}
         <tr><td>Sim ticks</td><td data-ticks>${fmt(this.clock.ticks)}</td></tr>
-      </table>`;
+        <tr><td>Energy spent on travel R/H</td><td data-energy>${this.energyText()}</td></tr>
+        <tr><td>Unit records R/H</td><td data-units>${this.unitsText()}</td></tr>
+      </table>
+      <div class="row"><span>Test armada at your homeworld<br><small class="muted">2,000 cruisers, 10,000 fighters and a hand-made pack of 4 corvettes, to see stacks</small></span>
+        <button class="btn" data-a="armada">Add</button></div>`;
+    this.root.querySelector('[data-a=armada]')!.addEventListener('click', () => this.addArmada());
     this.root.querySelector<HTMLInputElement>('[data-a=reveal]')!.addEventListener('change', (e) => {
       this.theater.setReveal((e.target as HTMLInputElement).checked);
     });
@@ -211,6 +255,30 @@ export class DebugPanel {
     if (this.root.classList.contains('hidden')) return;
     const t = this.root.querySelector('[data-ticks]');
     if (t) t.textContent = fmt(this.clock.ticks);
+    const e = this.root.querySelector('[data-energy]');
+    if (e) e.textContent = this.energyText();
+    const u = this.root.querySelector('[data-units]');
+    if (u) u.textContent = this.unitsText();
+  }
+  private energyText(): string {
+    const f = this.forces;
+    return f ? `${fmt(f.energySpent.rajian)} / ${fmt(f.energySpent.helian)}` : '—';
+  }
+  private unitsText(): string {
+    const f = this.forces;
+    return f ? `${fmt(f.stores.rajian.alive)} / ${fmt(f.stores.helian.alive)}` : '—';
+  }
+  /** Debug only: a full-size fleet to exercise the 50-marker display. */
+  private addArmada(): void {
+    const f = this.forces;
+    if (!f) return;
+    const side = this.theater.viewSide;
+    const n = f.fleets.filter((x) => x.side === side && x.name.startsWith('Test Armada')).length;
+    const fleet = f.createFleet(side, `Test Armada ${n + 1}`, { node: HOME_OF[side], sys: 0 });
+    f.addUnits(fleet, f.types.idx('cruiser'), 2000);
+    f.addUnits(fleet, f.types.idx('fighter'), 10000);
+    f.addUnits(fleet, f.types.idx('corvette'), 4, 1, 1);
+    this.render();
   }
 }
 
@@ -235,7 +303,14 @@ export function helpOverlay(onClose: () => void): HTMLElement {
       <div class="panel">
         <h3>Controls</h3>
         <table>
-          <tr><td>Select a front or homeworld</td><td><kbd>Left click</kbd></td></tr>
+          <tr><td>Select a fleet, front, system or homeworld</td><td><kbd>Left click</kbd>, <kbd>Shift</kbd> adds</td></tr>
+          <tr><td>Box-select fleets · all of a type on screen</td><td><kbd>Left drag</kbd> · <kbd>Double click</kbd> a fleet</td></tr>
+          <tr><td>Move (fold or ride the lanes)</td><td><kbd>Right click</kbd> a front, system or homeworld, or <kbd>J</kbd></td></tr>
+          <tr><td>Attack-move, stop, hold, patrol</td><td><kbd>A</kbd> <kbd>S</kbd> <kbd>H</kbd> <kbd>P</kbd></td></tr>
+          <tr><td>Queue orders</td><td><kbd>Shift</kbd> + order</td></tr>
+          <tr><td>Control groups</td><td><kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> set, <kbd>1</kbd>–<kbd>9</kbd> recall, double tap to center</td></tr>
+          <tr><td>Region map of a front</td><td>Zoom in, <kbd>Double click</kbd> or <kbd>Enter</kbd>; <kbd>Backspace</kbd> back out</td></tr>
+          <tr><td>Jump to the last report</td><td><kbd>Space</kbd></td></tr>
           <tr><td>Pan</td><td><kbd>Right drag</kbd>, <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> or screen edge</td></tr>
           <tr><td>Zoom</td><td><kbd>Mouse wheel</kbd></td></tr>
           <tr><td>Orbit and tilt</td><td><kbd>Middle drag</kbd> or <kbd>Alt</kbd>+<kbd>Left drag</kbd>, <kbd>Q</kbd><kbd>E</kbd> to turn</td></tr>
@@ -244,7 +319,7 @@ export function helpOverlay(onClose: () => void): HTMLElement {
           <tr><td>Deselect</td><td><kbd>Esc</kbd></td></tr>
           <tr><td>Debug panel · this help</td><td><kbd>F9</kbd> · <kbd>F1</kbd></td></tr>
         </table>
-        <div class="note">Fronts in dark fog are unexplored and cannot be selected. Dimmed fronts are shown as last surveyed. Each front's drop line meets the reference plane at the Void Rift's height; a dashed line hangs below it.</div>
+        <div class="note">Each front is a cluster of dozens of star systems. Helians ride hyperlanes between fronts and cruise freely inside one; Rajians fold instantly to surveyed points within jump range, then recalibrate. Fronts in dark fog are unexplored and cannot be selected. Dimmed fronts are shown as last surveyed. Each front's drop line meets the reference plane at the Void Rift's height; a dashed line hangs below it.</div>
         <div class="launch" style="margin-top:14px"><button class="btn primary" data-a="close">Close</button></div>
       </div>
     </div>`);

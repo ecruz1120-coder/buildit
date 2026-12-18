@@ -4,7 +4,23 @@ A single-player real-time strategy game for desktop browsers: the Rajian–Helia
 
 The design spec is [`docs/fleet-wars-spec.md`](docs/fleet-wars-spec.md); the technology chains are in [`docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx`](docs/Fleet_Wars_Rajian_and_Helian_Tech_Trees.docx). The build follows the spec's eleven milestones, one at a time.
 
-## Status: milestone 1 of 11 — map and time
+## Status: milestone 2 of 11 — fleets and movement
+
+Milestone 2 adds the designer's star clusters, fleets, movement for both empires, recon and communications, and the standard RTS orders. Milestone 1 (map and time) is below it.
+
+| Built in milestone 2 | Where |
+| --- | --- |
+| Fronts as star clusters: 24–48 named systems each, 100–500 ly across, with lane termini and a region map to zoom into | `src/sim/clusters.ts`, `src/render/clusterStars.ts`, `Theater.enterRegion` |
+| `units.json`: the full ship roster from the spec (V1 stats, costs, crew, troops, craft carried, sensors) | `data/units.json` |
+| `balance.json`: movement, communications, opening forces, marker budgets | `data/balance.json` |
+| Per-unit records in typed arrays: type, version, health, group | `src/sim/units.ts` |
+| The 50-marker display: 1 to 1 up to 50, then 30 warship and 20 spacecraft stacks, hand-made groups | `src/sim/markers.ts`, `src/render/fleetView.ts` |
+| Helian hyperlanes, spurs at double time, enemy-held fronts blocking; cluster cruising with no recalibration | `src/sim/forces.ts` |
+| Rajian instant folds to warp designation points within jump range, then recalibration; short cluster jumps | `src/sim/forces.ts` |
+| Energy ledger per side, recon survey and exploration, communications, fleet sensors in the fog, nebula hiding | `src/sim/forces.ts`, `src/sim/fog.ts` |
+| Selection (click, box, double click), right-click orders, A/S/H/P/J, Shift queue, control groups, fleet panel, fleet list, command card, reports | `src/ui/command.ts` |
+
+| Built in milestone 1 | Where |
 
 | Built | Where |
 | --- | --- |
@@ -38,7 +54,15 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 
 | Action | Input |
 | --- | --- |
-| Select a front or homeworld | Left click |
+| Select a fleet, front, system or homeworld | Left click; Shift adds |
+| Box-select own fleets | Left drag |
+| All own fleets of a type on screen | Double click a fleet |
+| Move: fold or ride the lanes | Right click a front, system or homeworld; or J then click |
+| Attack-move, stop, hold, patrol | A, S, H, P |
+| Queue orders | Shift + order |
+| Control groups | Ctrl+1–9 set, 1–9 recall, double tap to center |
+| Region map of a front | Zoom in, double click the front, or Enter; Backspace to leave |
+| Jump to the last report | Space |
 | Pan | Right drag, arrow keys, or the screen edge |
 | Zoom | Mouse wheel (zooms toward the cursor) |
 | Orbit and tilt | Middle drag, or Alt + left drag; Q and E turn |
@@ -49,6 +73,16 @@ Append `?seed=ANYTHING` to the URL to open a specific map.
 | Controls | F1 |
 
 ## Tests
+
+Milestone 2:
+
+- `tests/forces.test.ts`: the opening forces and where they stand; folds are instant, recalibrate 10 years and cost 500 energy; no jump while recalibrating; cluster jumps (0.5 years, 20 energy); warp designation points; recon view surveying to 2,500 ly; the hidden enemy homeworld; no targeting of unknown space; 2,200 ly per fold; one hop per order for uncarried strike craft; lane hops at 260 ly a year and 25 energy; spurs at double time; enemy-held fronts blocking; no routing through unknown space; cluster cruising at 1,000 ly a year with no recalibration; Helians faster inside clusters and between fronts; phase speed factors; stop, hold, patrol and queues; fleet sensors in the fog; exploration; 2,200 ly communications; nebula hiding.
+- `tests/markers.test.ts`: every rule of the 50-marker display, including the 2,000/10,000 example (about 67 and 500 per marker).
+- `tests/clusters.test.ts`: 24–48 systems, 100–500 ly across, 80 ly between clusters, names, lane termini, determinism, and fold reach at 2,200 ly on 150 maps.
+- `tests/units.test.ts`: the roster against the spec's tables, and the typed-array records up to a full side of 1.2 million units.
+- `scripts/e2e.cjs` also clicks and box-selects fleets, sets and recalls a control group, folds the recon ship by right-click, uses H and S, and opens a region map by zooming in and selects a system.
+
+Milestone 1:
 
 - `tests/mapgen.test.ts` generates 1,000 seeds and checks every map against the validator, plus each numbered rule directly: homeworld separation, the Rift between the homeworlds, 600 ly spacing, 2,200 ly lane gaps, 8,000–18,000 ly lanes with the shortest lane varying, 15% midpoint fairness, 10% home-yield fairness, the 1,000–2,000 ly home radius, 4–6 colonies, starting owners, 2–5 worlds, the midpoint key in the middle third, rotation, tilt and mirroring, spurs at double time.
 - `tests/validator.test.ts` breaks generated maps on purpose and checks the validator catches each break.
@@ -70,7 +104,33 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 9. **Sensor radii for the start state** (homeworld 2,200 ly, held front 1,300 ly, listening post 2,600 ly) are proposed values.
 10. **Faction choice on the start screen.** The milestone lists only seed, length and new map, but fog of war needs a side.
 
+## Milestone 2 interpretations
+
+Proposed values are in `data/balance.json`, `data/units.json` and `data/map.json → clusters`.
+
+1. **Travel times.** The spec proposes about 5 years between neighbouring fronts in Phase 1. Helian lanes run at 260 ly a year (a typical 1,300 ly hop takes 5 years). Phases scale speeds by 1, 2, 3.3, 5.8 and 7, so Phase 4 hops take under a year. Until campaign phases exist (milestone 10), Phase 1 rates apply.
+2. **Helians are faster (designer).** Inside a cluster Helians cruise at 1,000 ly a year, so any cruise is no longer than one 0.5-year Rajian cluster-jump recalibration. Between fronts, the 10-year fold recalibration is longer than a typical 5-year lane hop.
+3. **Fold range is measured front to front** (cluster centres), as the generator's reach rule is.
+4. **A fold mid-route lands at the system nearest where it came from**; the last fold lands on the chosen system. A Helian arriving by lane comes out at the system nearest the front it left.
+5. **One drive per Rajian fleet.** A cluster jump also waits out a fold's recalibration, and the reverse.
+6. **Uncarried strike craft.** Craft count as carried when the fleet's hulls that carry their type have room at V1. No carriers exist yet, so the opening fighters hop one front per order.
+7. **Routes avoid unknown space.** Helians plan only through fronts they have seen. Astrovalent-held fronts do not block lanes; only the enemy empire's do, until Astrovalents arrive in milestone 5.
+8. **Exploration.** A recon ship explores every system of a front on arrival ("surveys a front on arrival"). Other ships explore the system they reach.
+9. **Communications.** Sources are the homeworld and recon ships, at 2,200 ly ("one front away"). Relays and command ships join with the structures and hulls that carry them. The out-of-comms combat penalty arrives with combat in milestone 3.
+10. **Sensor radii per ship** are proposed (recon 2,500 ly, fighters 700 ly, larger hulls more). Recon sees past the longest lane hop, so a recon ship always sees the next lane front.
+11. **Stop in hyperspace.** A Helian fleet already on a lane or mid-cruise finishes that hop before it stops.
+12. **Attack-move** is stored as its own order but moves like a move order until combat exists (milestone 3). Stances and formations wait for combat and the fleet designer (milestones 3 and 8).
+13. **Ship health at higher versions** is left for upgrades (milestone 6): the spec raises "every stat that ship is allowed to upgrade" by 25%, but the upgradable list names systems (weapons, armor…) rather than stats.
+14. **The test armada** in the debug panel (2,000 cruisers, 10,000 fighters, a pack of 4 corvettes) exists only to show the marker display at full size.
+
 ## Designer decisions
+
+- Each front is a tight cluster of dozens of star systems, 100–500 ly across, with region maps. Helians ride hyperlanes between fronts; Rajians fold. Inside a cluster Helians move faster and never recalibrate; Rajians jump and recalibrate (added to the spec's build plan).
+- Rajian folds are instant, followed by a long recalibration.
+- Rajian fold targets are fronts seen by a Rajian recon ship's view, plus held fronts and the homeworld.
+- Fold and lane energy is a ledger until the energy stock arrives in milestone 4.
+- Strike craft without a carrier move one front per order.
+- Starting jump range is 2,200 ly (one front: the longest lane hop the generator allows). The generator now rerolls any map where folds of that length cannot reach every front and both homeworlds. At the spec's 1,500 ly, a typical map left the Rajians only 7 of 37 places in reach. This was decided without your answer; it is one value in `data/balance.json` and `data/map.json` if you'd rather change it.
 
 - Arrow keys pan the camera; WASD stays free for unit orders (A attack-move, S stop). This replaces the spec's "WASD or edge scroll".
 - Tab pauses and resumes.
@@ -78,6 +138,10 @@ Each of these is a tunable value in `data/map.json` or `data/calendar.json`, not
 - Fronts with proper names keep their type; numbered working names draw a new type each playthrough (confirmed).
 
 ## Open questions for the designer
+
+- **Worlds in clusters.** A front holds 2 to 5 worlds but is now dozens of systems. Do the worlds sit in a few systems, or does every system carry worlds? (Milestone 4.)
+- **Holding a front.** With systems conquered one by one, does a front's owner and control percentage come from the share of systems held?
+- **Command ships.** "A fleet is a group under one command ship or mothership", but no command-ship hull exists in Phase 1. Which ship commands a fighter fleet, for the Rajian command range and the Helian swarm link?
 
 - **Astrovalent share.** 80% of unclaimed fronts start Astrovalent-held, for "mostly held by Astrovalents".
 - **Kundal and spacing.** The 600 ly minimum spacing is applied to the homeworlds and Kundal as well as the fronts.

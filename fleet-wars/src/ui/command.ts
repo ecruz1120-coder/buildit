@@ -1,0 +1,533 @@
+/**
+ * Selection and the standard orders (spec: Core loop and controls).
+ *
+ * Left click selects, a left drag boxes own fleets, a double click selects every own fleet on
+ * screen of the same type. Right click orders a move (a right drag pans instead). A, P and J arm
+ * attack-move, patrol and fold/lane for the next click; S stops, H holds. Shift queues.
+ * Ctrl+1..9 sets a control group, 1..9 recalls it and a double tap centres on it.
+ */
+import { Vector3 } from 'three';
+import type { FactionId } from '../data/types';
+import type { GameClock } from '../sim/clock';
+import { sensorSources } from '../sim/fog';
+import type { Fleet, Forces, OrderKind, Place } from '../sim/forces';
+import { nearestSystem } from '../sim/clusters';
+import type { Pickable, Theater } from '../render/theater';
+import { toThree } from '../render/coords';
+import { el, escapeHtml, fmt } from './dom';
+
+type Pending = 'attackMove' | 'patrol' | 'jump' | null;
+
+const PENDING_LABEL: Record<Exclude<Pending, null>, string> = {
+  attackMove: 'Attack-move: click a target',
+  patrol: 'Patrol: click the far end of the beat',
+  jump: 'Fold / lane: click a destination',
+};
+
+export class CommandController {
+  pending: Pending = null;
+  readonly groups = new Map<number, number[]>();
+  private lastRecall = { digit: 0, at: 0 };
+  private box: HTMLDivElement;
+  private down: { x: number; y: number; shift: boolean } | null = null;
+  private toastEl: HTMLDivElement;
+  private toastTimer = 0;
+  onChange: () => void = () => {};
+
+  constructor(
+    private theater: Theater,
+    private forces: Forces,
+    private clock: GameClock,
+    private side: FactionId,
+    uiRoot: HTMLElement,
+  ) {
+    this.box = el<HTMLDivElement>(`<div class="select-box hidden"></div>`);
+    this.toastEl = el<HTMLDivElement>(`<div class="toast order-toast panel" style="opacity:0"></div>`);
+    uiRoot.append(this.box, this.toastEl);
+    const c = theater.renderer.domElement;
+    c.addEventListener('pointerdown', this.onDown);
+    c.addEventListener('pointerup', this.onUp);
+    c.addEventListener('dblclick', this.onDouble);
+    window.addEventListener('pointermove', this.onMove);
+    // A box released outside the map still finishes its selection.
+    window.addEventListener('pointerup', this.onWindowUp);
+  }
+
+  dispose(): void {
+    const c = this.theater.renderer.domElement;
+    c.removeEventListener('pointerdown', this.onDown);
+    c.removeEventListener('pointerup', this.onUp);
+    c.removeEventListener('dblclick', this.onDouble);
+    window.removeEventListener('pointermove', this.onMove);
+    window.removeEventListener('pointerup', this.onWindowUp);
+    this.box.remove();
+    this.toastEl.remove();
+  }
+
+  get selection(): Fleet[] {
+    return [...this.theater.selectedFleets].map((id) => this.forces.fleet(id)!).filter(Boolean);
+  }
+  private get ownSelection(): Fleet[] {
+    return this.selection.filter((f) => f.side === this.side);
+  }
+
+  selectFleets(ids: number[], add = false): void {
+    if (!add) this.theater.selectedFleets.clear();
+    for (const id of ids) this.theater.selectedFleets.add(id);
+    if (this.theater.selectedFleets.size) this.theater.select(null);
+    this.onChange();
+  }
+
+  private local(e: MouseEvent) {
+    const r = this.theater.renderer.domElement.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  private onDown = (e: PointerEvent) => {
+    if (e.button !== 0 || e.altKey) return;
+    const p = this.local(e);
+    this.down = { ...p, shift: e.shiftKey };
+  };
+
+  private onMove = (e: PointerEvent) => {
+    if (!this.down) return;
+    const p = this.local(e);
+    const r = this.theater.renderer.domElement.getBoundingClientRect();
+    if (Math.hypot(p.x - this.down.x, p.y - this.down.y) < 6) return;
+    this.box.classList.remove('hidden');
+    Object.assign(this.box.style, {
+      left: `${r.left + Math.min(p.x, this.down.x)}px`,
+      top: `${r.top + Math.min(p.y, this.down.y)}px`,
+      width: `${Math.abs(p.x - this.down.x)}px`,
+      height: `${Math.abs(p.y - this.down.y)}px`,
+    });
+  };
+
+  private onUp = (e: PointerEvent) => {
+    const p = this.local(e);
+    if (e.button === 2) {
+      // A right drag was a pan (camera rig); only a still right click gives an order.
+      if (this.theater.rig.panning) return;
+      this.orderAt(p.x, p.y, this.pending ?? 'move', e.shiftKey);
+      return;
+    }
+    if (e.button !== 0 || !this.down) return;
+    const d = this.down;
+    this.down = null;
+    if (!this.box.classList.contains('hidden')) {
+      this.box.classList.add('hidden');
+      this.selectFleets(this.theater.fleetsInRect(d.x, d.y, p.x, p.y), d.shift);
+      return;
+    }
+    if (this.pending) {
+      this.orderAt(p.x, p.y, this.pending, e.shiftKey);
+      return;
+    }
+    this.clickAt(p.x, p.y, e.shiftKey);
+  };
+
+  private onWindowUp = (e: PointerEvent) => {
+    if (e.button !== 0 || !this.down || e.target === this.theater.renderer.domElement) return;
+    const p = this.local(e);
+    const d = this.down;
+    this.down = null;
+    if (!this.box.classList.contains('hidden')) {
+      this.box.classList.add('hidden');
+      this.selectFleets(this.theater.fleetsInRect(d.x, d.y, p.x, p.y), d.shift);
+    }
+  };
+
+  /** Left click: a fleet, else a front, homeworld or system. */
+  clickAt(x: number, y: number, shift = false): void {
+    const fleet = this.theater.pickFleet(x, y);
+    if (fleet !== null) {
+      const f = this.forces.fleet(fleet)!;
+      if (f.side !== this.side) {
+        this.theater.selectedFleets.clear();
+        this.theater.select({ kind: 'fleet', id: `fleet:${fleet}`, fleet });
+        this.onChange();
+        return;
+      }
+      if (shift && this.theater.selectedFleets.has(fleet)) {
+        this.theater.selectedFleets.delete(fleet);
+        this.onChange();
+      } else this.selectFleets([fleet], shift);
+      return;
+    }
+    const hit = this.theater.pickAt(x, y);
+    if (!shift) this.theater.selectedFleets.clear();
+    this.theater.select(hit);
+    this.onChange();
+  }
+
+  /** Double click: a front opens its region map; an own fleet selects all of its type on screen. */
+  private onDouble = (e: MouseEvent) => {
+    const p = this.local(e);
+    const fleet = this.theater.pickFleet(p.x, p.y);
+    if (fleet !== null) {
+      const f = this.forces.fleet(fleet)!;
+      if (f.side !== this.side) return;
+      const type = this.primaryType(f);
+      const w = this.theater.renderer.domElement.clientWidth, h = this.theater.renderer.domElement.clientHeight;
+      const same = this.theater.fleetsInRect(0, 0, w, h).filter((id) => this.primaryType(this.forces.fleet(id)!) === type);
+      this.selectFleets(same, e.shiftKey);
+      return;
+    }
+    const hit = this.theater.pickAt(p.x, p.y);
+    if (hit?.kind === 'front') this.theater.enterRegion(hit.id);
+  };
+
+  primaryType(f: Fleet): number {
+    let best = -1, n = 0;
+    f.counts.forEach((c, t) => {
+      if (c > n) {
+        n = c;
+        best = t;
+      }
+    });
+    return best;
+  }
+
+  /** Turn a pick into a place: a system as is, a front at the system nearest the fleet. */
+  private placeFor(p: Pickable, fleet: Fleet): Place | null {
+    if (p.kind === 'system') return { node: p.node, sys: p.sys };
+    if (p.kind === 'homeworld') return p.id === 'kundal' ? null : { node: p.id, sys: 0 };
+    if (p.kind === 'front') {
+      const systems = this.forces.systemsOf(p.id);
+      return { node: p.id, sys: nearestSystem(systems, this.forces.positionOf(fleet)) };
+    }
+    return null;
+  }
+
+  orderAt(x: number, y: number, kind: OrderKind | 'move' | 'jump', queue: boolean): void {
+    const fleets = this.ownSelection;
+    this.pending = null;
+    this.onChange();
+    if (!fleets.length) return;
+    const hit = this.theater.pickAt(x, y);
+    if (!hit) {
+      this.toast('No target there. Unknown space cannot be targeted.');
+      return;
+    }
+    let ok = 0;
+    let reason = '';
+    for (const f of fleets) {
+      const target = this.placeFor(hit, f);
+      if (!target) continue;
+      const k: OrderKind = kind === 'jump' ? 'move' : (kind as OrderKind);
+      const res = this.forces.issue(f, { kind: k, target }, queue);
+      if (res.ok) ok++;
+      else reason ||= `${f.name}: ${res.reason}`;
+    }
+    if (reason) this.toast(reason);
+    else if (ok) this.toast(`${ok > 1 ? `${ok} fleets` : fleets[0].name} ${queue ? 'queued' : 'ordered'} to ${hit.kind === 'system' ? this.forces.placeName({ node: hit.node, sys: hit.sys }) : this.forces.nodeName(hit.kind === 'fleet' ? '' : hit.id)}`, true);
+    this.onChange();
+  }
+
+  stop(): void {
+    for (const f of this.ownSelection) this.forces.stop(f);
+    this.onChange();
+  }
+  hold(): void {
+    for (const f of this.ownSelection) this.forces.hold(f);
+    this.onChange();
+  }
+  arm(p: Pending): void {
+    if (!this.ownSelection.length) return;
+    this.pending = this.pending === p ? null : p;
+    this.onChange();
+  }
+
+  /** Keyboard; returns true when the key was used. */
+  key(e: KeyboardEvent): boolean {
+    const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
+    if (digit) {
+      const n = Number(digit);
+      if (e.ctrlKey || e.metaKey) {
+        this.groups.set(n, [...this.theater.selectedFleets].filter((id) => this.forces.fleet(id)?.side === this.side));
+        this.toast(`Control group ${n} set`, true);
+      } else {
+        const ids = (this.groups.get(n) ?? []).filter((id) => this.forces.fleet(id));
+        if (!ids.length) return true;
+        const now = performance.now();
+        if (this.lastRecall.digit === n && now - this.lastRecall.at < 400) this.centerOn(ids);
+        this.lastRecall = { digit: n, at: now };
+        this.selectFleets(ids);
+      }
+      return true;
+    }
+    switch (e.code) {
+      case 'KeyA':
+        this.arm('attackMove');
+        return true;
+      case 'KeyP':
+        this.arm('patrol');
+        return true;
+      case 'KeyJ':
+        this.arm('jump');
+        return true;
+      case 'KeyS':
+        this.stop();
+        return true;
+      case 'KeyH':
+        this.hold();
+        return true;
+      case 'Enter': {
+        const s = this.theater.selected;
+        if (s?.kind === 'front') this.theater.enterRegion(s.id);
+        return true;
+      }
+      case 'Backspace':
+        this.theater.exitRegion();
+        return true;
+      case 'Space': {
+        const ev = this.forces.events.filter((x) => x.side === this.side).pop();
+        if (ev) this.centerOn([ev.fleet]);
+        return true;
+      }
+      case 'Escape':
+        if (this.pending) {
+          this.pending = null;
+          this.onChange();
+          return true;
+        }
+        if (this.theater.selectedFleets.size) {
+          this.selectFleets([]);
+          return true;
+        }
+        if (this.theater.region && !this.theater.selected) {
+          this.theater.exitRegion();
+          return true;
+        }
+        return false;
+    }
+    return false;
+  }
+
+  centerOn(ids: number[]): void {
+    const pts = ids.map((id) => this.forces.fleet(id)).filter((f): f is Fleet => !!f).map((f) => toThree(this.forces.positionOf(f)));
+    if (!pts.length) return;
+    const c = pts.reduce((a, b) => a.add(b), new Vector3()).multiplyScalar(1 / pts.length);
+    this.theater.focusPoint(c);
+  }
+
+  toast(text: string, good = false): void {
+    this.toastEl.textContent = text;
+    this.toastEl.classList.toggle('good', good);
+    this.toastEl.style.opacity = '1';
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => (this.toastEl.style.opacity = '0'), 3200);
+  }
+
+  pendingLabel(): string | null {
+    return this.pending ? PENDING_LABEL[this.pending] : null;
+  }
+
+  dateOf(hours: number): string {
+    return this.clock.calendar.format(this.clock.calendar.dateAt(hours));
+  }
+}
+
+// ───────────────────────────── panels ─────────────────────────────
+
+const STATUS = (forces: Forces, f: Fleet): string => {
+  if (f.transit) return f.transit.kind === 'lane' ? 'In hyperspace' : 'Cruising';
+  if (forces.recalibrating(f)) return f.legs.length ? 'Recalibrating to jump' : 'Recalibrating';
+  if (f.orders[0]?.kind === 'patrol') return 'Patrolling';
+  if (f.legs.length) return 'Moving';
+  if (f.holding) return 'Holding';
+  return 'Idle';
+};
+
+/** Bottom-centre fleet panel: health, cooldowns, communications and orders of the selection. */
+export class FleetPanel {
+  readonly root: HTMLElement;
+  private lastHtml = '';
+  constructor(private forces: Forces, private cmd: CommandController) {
+    this.root = el(`<div class="selection fleet-panel panel hidden"></div>`);
+    this.root.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLElement>('[data-a]')?.dataset.a;
+      const id = Number((e.target as HTMLElement).closest<HTMLElement>('[data-fleet]')?.dataset.fleet);
+      if (a === 'close') cmd.selectFleets([]);
+      if (a === 'center') cmd.centerOn(cmd.selection.map((f) => f.id));
+      if (a === 'only' && id) cmd.selectFleets([id]);
+    });
+  }
+
+  update(fleets: Fleet[], enemy: Fleet | null): void {
+    const show = fleets.length > 0 || !!enemy;
+    this.root.classList.toggle('hidden', !show);
+    if (!show) return;
+    const html = enemy ? this.enemyHtml(enemy) : fleets.length === 1 ? this.oneHtml(fleets[0]) : this.manyHtml(fleets);
+    if (html !== this.lastHtml) {
+      this.root.innerHTML = html;
+      this.lastHtml = html;
+    }
+  }
+
+  private oneHtml(f: Fleet): string {
+    const fo = this.forces;
+    const comms = fo.comms(f);
+    const where = f.transit
+      ? `${escapeHtml(fo.placeName(f.transit.from))} → ${escapeHtml(fo.placeName(f.transit.to))}<div class="sub">arrives ${this.cmd.dateOf(f.transit.arrive)}</div>`
+      : escapeHtml(fo.placeName(f.at));
+    const recal = f.side === 'rajian'
+      ? fo.recalibrating(f)
+        ? `<div class="v warn">Until ${this.cmd.dateOf(f.driveReadyAt)}</div>`
+        : '<div class="v">Ready</div>'
+      : '<div class="v">Never needed</div>';
+    const rows: string[] = [];
+    const store = fo.stores[f.side];
+    f.counts.forEach((n, t) => {
+      if (!n) return;
+      const d = fo.types.def(t);
+      // Health from the per-unit records.
+      let hp = 0;
+      let vSum = 0;
+      for (const i of store.unitsOf(f.id)) if (store.type[i] === t) {
+        hp += store.health[i];
+        vSum += store.version[i];
+      }
+      const pct = (hp / (n * fo.types.baseHealth(t))) * 100;
+      rows.push(`<tr><td>${escapeHtml(d.name)}${d.carriable ? ' <span class="muted">· strike craft</span>' : ''}</td><td class="mono">${fmt(n)}</td><td class="mono">V${fmt(vSum / n)}</td>
+        <td><div class="bar hp"><i style="width:${pct}%"></i></div></td><td class="mono">${fmt(d.sensorLy)} ly</td></tr>`);
+    });
+    const orders = f.orders.length
+      ? f.orders.map((o) => `<li>${o.kind === 'attackMove' ? 'Attack-move' : o.kind === 'patrol' ? 'Patrol' : 'Move'} to ${escapeHtml(fo.placeName(o.target))}</li>`).join('')
+      : '<li class="muted">No orders</li>';
+    const note = fo.isUncarried(f) ? '<div class="effect">Strike craft without a carrier: one front per order.</div>' : '';
+    return `
+      <div class="head">
+        <div class="title">${escapeHtml(f.name)}<span class="id">${f.side === 'rajian' ? 'Warp fold' : 'Hyperlane'}</span></div>
+        <div class="tags"><span class="tag ${f.side}">${STATUS(fo, f)}</span><span class="tag ${comms.linked ? '' : 'warn'}">${comms.linked ? 'Comms' : 'No comms'}</span>
+        <button class="btn icon" data-a="close" title="Deselect (Esc)">✕</button></div>
+      </div>
+      <div class="grid">
+        <div class="stat" style="grid-column: span 2"><div class="k">Location</div><div class="v">${where}</div></div>
+        <div class="stat"><div class="k">Drive recalibration</div>${recal}</div>
+        <div class="stat"><div class="k">Communications</div><div class="v">${comms.linked ? `via ${escapeHtml(comms.via!)}` : 'Out of range'}</div></div>
+      </div>
+      <table class="units"><tr><th>Ship</th><th>Count</th><th>Ver.</th><th>Health</th><th>Sensor</th></tr>${rows.join('')}</table>
+      <ul class="orders">${orders}</ul>${note}
+      <div class="actions"><button class="btn" data-a="center">Center view</button></div>`;
+  }
+
+  private manyHtml(fleets: Fleet[]): string {
+    const total = fleets.reduce((s, f) => s + this.forces.size(f), 0);
+    return `
+      <div class="head"><div class="title">${fleets.length} fleets<span class="id">${fmt(total)} ships</span></div>
+      <div class="tags"><button class="btn icon" data-a="close">✕</button></div></div>
+      <table class="units">${fleets
+        .map((f) => `<tr data-fleet="${f.id}" data-a="only" class="clickable"><td>${escapeHtml(f.name)}</td><td class="mono">${fmt(this.forces.size(f))}</td><td>${STATUS(this.forces, f)}</td><td>${escapeHtml(this.forces.placeName(f.transit?.to ?? f.at))}</td></tr>`)
+        .join('')}</table>
+      <div class="actions"><button class="btn" data-a="center">Center view</button></div>`;
+  }
+
+  private enemyHtml(f: Fleet): string {
+    const n = this.forces.size(f);
+    return `
+      <div class="head"><div class="title">Contact<span class="id">${f.side === 'rajian' ? 'Rajian' : 'Helian'} ships</span></div>
+      <div class="tags"><span class="tag ${f.side}">Enemy</span><button class="btn icon" data-a="close">✕</button></div></div>
+      <div class="grid"><div class="stat"><div class="k">Ships sighted</div><div class="v">${fmt(n)}</div></div>
+      <div class="stat" style="grid-column: span 3"><div class="k">Position</div><div class="v">${escapeHtml(f.transit ? `Underway toward ${this.forces.nodeName(f.transit.to.node)}` : this.forces.placeName(f.at))}</div></div></div>`;
+  }
+}
+
+/** Left edge: every own fleet with its status and location. */
+export class FleetList {
+  readonly root: HTMLElement;
+  private lastHtml = '';
+  constructor(private forces: Forces, private side: FactionId, cmd: CommandController, private theater: Theater) {
+    this.root = el(`<div class="fleet-list panel"><h3>Fleets</h3><div class="rows"></div></div>`);
+    this.root.addEventListener('click', (e) => {
+      const id = Number((e.target as HTMLElement).closest<HTMLElement>('[data-fleet]')?.dataset.fleet);
+      if (id) cmd.selectFleets([id], (e as MouseEvent).shiftKey);
+    });
+    this.root.addEventListener('dblclick', (e) => {
+      const id = Number((e.target as HTMLElement).closest<HTMLElement>('[data-fleet]')?.dataset.fleet);
+      if (id) cmd.centerOn([id]);
+    });
+  }
+  update(): void {
+    const rows = this.forces.fleets
+      .filter((f) => f.side === this.side && this.forces.size(f) > 0)
+      .map((f) => {
+        const sel = this.theater.selectedFleets.has(f.id);
+        const comms = this.forces.comms(f).linked;
+        const loc = f.transit ? `→ ${this.forces.nodeName(f.transit.to.node)}` : this.forces.nodeName(f.at.node);
+        return `<div class="row ${sel ? 'sel' : ''}" data-fleet="${f.id}"><span class="n">${escapeHtml(f.name)}</span><span class="c mono">${fmt(this.forces.size(f))}</span>
+          <span class="s">${STATUS(this.forces, f)}${comms ? '' : ' · <b class="warn">no comms</b>'}</span><span class="l">${escapeHtml(loc)}</span></div>`;
+      })
+      .join('');
+    if (rows !== this.lastHtml) {
+      this.root.querySelector('.rows')!.innerHTML = rows;
+      this.lastHtml = rows;
+    }
+  }
+}
+
+/** Bottom right: order buttons for the selection. */
+export class CommandCard {
+  readonly root: HTMLElement;
+  constructor(private cmd: CommandController, side: FactionId) {
+    this.root = el(`
+      <div class="command-card panel">
+        <div class="pending mono"></div>
+        <div class="buttons">
+          <button class="btn" data-o="move" title="Right click a target">Move<kbd>RMB</kbd></button>
+          <button class="btn" data-o="attackMove" title="Attack-move (A)">Attack<kbd>A</kbd></button>
+          <button class="btn" data-o="stop" title="Stop (S)">Stop<kbd>S</kbd></button>
+          <button class="btn" data-o="hold" title="Hold (H)">Hold<kbd>H</kbd></button>
+          <button class="btn" data-o="patrol" title="Patrol (P)">Patrol<kbd>P</kbd></button>
+          <button class="btn" data-o="jump" title="${side === 'rajian' ? 'Fold jump' : 'Enter lane'} (J)">${side === 'rajian' ? 'Fold' : 'Lane'}<kbd>J</kbd></button>
+        </div>
+      </div>`);
+    this.root.addEventListener('click', (e) => {
+      const o = (e.target as HTMLElement).closest<HTMLElement>('[data-o]')?.dataset.o;
+      if (o === 'stop') cmd.stop();
+      else if (o === 'hold') cmd.hold();
+      else if (o === 'attackMove' || o === 'patrol' || o === 'jump') cmd.arm(o);
+      else if (o === 'move') cmd.toast('Right click a front, system or homeworld');
+    });
+  }
+  update(hasOwn: boolean): void {
+    this.root.classList.toggle('disabled', !hasOwn);
+    const label = this.cmd.pendingLabel();
+    const p = this.root.querySelector('.pending')!;
+    p.textContent = label ?? (hasOwn ? 'Orders · Shift queues' : 'Select a fleet');
+    p.classList.toggle('armed', !!label);
+    this.root.querySelectorAll<HTMLButtonElement>('[data-o]').forEach((b) => b.classList.toggle('active', b.dataset.o === this.cmd.pending));
+  }
+}
+
+/** Right edge: recent fleet reports. */
+export class EventLog {
+  readonly root: HTMLElement;
+  private shown = -1;
+  constructor(private forces: Forces, private side: FactionId, private cmd: CommandController) {
+    this.root = el(`<div class="event-log panel"><h3>Reports</h3><div class="items"></div></div>`);
+  }
+  update(): void {
+    const mine = this.forces.events.filter((e) => e.side === this.side);
+    if (mine.length === this.shown) return;
+    this.shown = mine.length;
+    this.root.classList.toggle('hidden', mine.length === 0);
+    this.root.querySelector('.items')!.innerHTML = mine
+      .slice(-6)
+      .reverse()
+      .map((e) => `<div class="item"><span class="mono">${this.cmd.dateOf(e.hours)}</span>${escapeHtml(e.text)}</div>`)
+      .join('');
+  }
+}
+
+/** Which fleets the viewing side can see right now. */
+export function visibleFleets(forces: Forces, theater: Theater, side: FactionId, reveal: boolean): Set<number> {
+  const out = new Set<number>();
+  const sources = [...theaterSources(theater, side)];
+  for (const f of forces.fleets) if (reveal || forces.canSee(side, f, sources)) out.add(f.id);
+  return out;
+}
+
+function theaterSources(theater: Theater, side: FactionId) {
+  return [...sensorSources(theater.map!, theater.data!, side), ...theater.extraSources(side)];
+}

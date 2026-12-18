@@ -1,5 +1,7 @@
 /**
- * Browser check for milestone 1 (run against `npm run preview`):
+ * Browser check for milestones 1 and 2 (run against `npm run preview`):
+ *  - fleets show, can be clicked and box-selected, take right-click orders and S/H/control groups,
+ *  - zooming into a front opens its region map, whose systems can be selected,
  *  - every front and visible homeworld can be selected by clicking it,
  *  - unknown fronts cannot be selected under fog,
  *  - the date advances on the world clock,
@@ -52,7 +54,14 @@ const { chromium } = require('playwright');
     await page.mouse.click(pos.x, pos.y);
     await page.waitForTimeout(80);
     const sel = await page.evaluate(() => window.fleetWars.theater.selected?.id ?? null);
-    if (sel !== id) failures.push(`clicking ${id} selected ${sel}`);
+    // A fleet parked on a front takes the click first, as in any RTS; that counts as reachable.
+    const fleetHere = await page.evaluate((id) => {
+      const t = window.fleetWars.theater;
+      const sel = [...t.selectedFleets];
+      if (t.selected?.kind === 'fleet') sel.push(t.selected.fleet);
+      return sel.some((f) => t.forces.fleet(f).at.node === id);
+    }, id);
+    if (sel !== id && !fleetHere) failures.push(`clicking ${id} selected ${sel}`);
   }
   const panel = await page.locator('.selection:not(.hidden) .title').count();
   if (!panel) failures.push('selection panel not shown');
@@ -64,6 +73,103 @@ const { chromium } = require('playwright');
     return [a, s.clock.hours];
   });
   if (!(dates[1] > dates[0])) failures.push('clock did not advance');
+
+  // ── Milestone 2: fleets, selection, orders, region maps ──
+  await page.evaluate(() => {
+    const t = window.fleetWars.theater;
+    t.setReveal(false);
+    t.select(null);
+    window.fleetWars.session.cmd.selectFleets([]);
+  });
+  const fleetsInfo = await page.evaluate(() => {
+    const s = window.fleetWars.session, t = window.fleetWars.theater;
+    return s.forces.fleets.map((f) => ({ id: f.id, side: f.side, name: f.name, visible: t.visibleFleets.has(f.id) }));
+  });
+  for (const f of fleetsInfo) {
+    if (f.side === 'rajian' && !f.visible) failures.push(`own fleet ${f.name} not drawn`);
+    if (f.side === 'helian' && f.visible) failures.push(`enemy fleet ${f.name} visible through fog at the start`);
+  }
+  const recon = fleetsInfo.find((f) => f.side === 'rajian' && f.name === 'Recon 1').id;
+  const first = fleetsInfo.find((f) => f.side === 'rajian' && f.name === '1st Fleet').id;
+  // Click a fleet on screen.
+  await page.evaluate((id) => {
+    const fw = window.fleetWars, t = fw.theater, fo = fw.session.forces;
+    const p = fo.positionOf(fo.fleet(id));
+    t.rig.set(new t.rig.target.constructor(p[0], p[2], -p[1]), 2600, t.rig.yaw, 0.6);
+  }, recon);
+  await page.waitForTimeout(1200);
+  const anchor = (id) => page.evaluate((id) => { const t = window.fleetWars.theater; const a = t.fleetView.anchors.get(id); return a ? t.project(a.world) : null; }, id);
+  const ra = await anchor(recon);
+  if (!ra) failures.push('recon fleet not on screen');
+  else {
+    await page.mouse.click(ra.x, ra.y);
+    await page.waitForTimeout(150);
+    const sel = await page.evaluate(() => [...window.fleetWars.theater.selectedFleets]);
+    if (sel.length !== 1) failures.push(`clicking a fleet selected ${JSON.stringify(sel)}`);
+    if (!(await page.locator('.fleet-panel:not(.hidden) .title').count())) failures.push('fleet panel not shown');
+  }
+  // Box select both start fleets.
+  const fa = await anchor(first);
+  if (ra && fa) {
+    const x0 = Math.min(ra.x, fa.x) - 40, y0 = Math.min(ra.y, fa.y) - 40, x1 = Math.max(ra.x, fa.x) + 40, y1 = Math.max(ra.y, fa.y) + 40;
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x1, y1, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    const n = await page.evaluate(() => window.fleetWars.theater.selectedFleets.size);
+    if (n !== 2) failures.push(`box select picked ${n} fleets (anchors ${JSON.stringify([ra, fa])}, box ${[x0, y0, x1, y1].map(Math.round)})`);
+  }
+  // Control group: Ctrl+1 then recall with 1.
+  await page.keyboard.press('Control+Digit1');
+  await page.evaluate(() => window.fleetWars.session.cmd.selectFleets([]));
+  await page.keyboard.press('Digit1');
+  if ((await page.evaluate(() => window.fleetWars.theater.selectedFleets.size)) !== 2) failures.push('control group 1 did not recall');
+  // Right-click a surveyed neighbouring front with the recon ship: an instant fold.
+  await page.evaluate((id) => window.fleetWars.session.cmd.selectFleets([id]), recon);
+  const fold = await page.evaluate((id) => {
+    const fw = window.fleetWars, fo = fw.session.forces, f = fo.fleet(id);
+    const here = fo.placePos(f.at);
+    const t = fo.map.fronts.find((x) => x.id !== f.at.node && fo.isFoldTarget('rajian', x.id) && fw.session.fog.rajian.get(x.id) !== 'unknown' && x.owner !== 'rajian' && Math.hypot(...x.pos.map((v, i) => v - here[i])) < 2100);
+    fw.theater.rig.set(fw.theater.fronts.get(t.id).pos.clone(), 3200, fw.theater.rig.yaw, 0.6);
+    return t.id;
+  }, recon);
+  await page.waitForTimeout(1500);
+  const tp = await page.evaluate((id) => window.fleetWars.theater.screenPosition(id), fold);
+  await page.mouse.click(tp.x, tp.y, { button: 'right' });
+  await page.waitForTimeout(800);
+  const after = await page.evaluate((id) => { const f = window.fleetWars.session.forces.fleet(id); return { node: f.at.node, recal: window.fleetWars.session.forces.recalibrating(f) }; }, recon);
+  const toastText = await page.evaluate(() => document.querySelector('.order-toast')?.textContent);
+  if (after.node !== fold) failures.push(`right-click fold went to ${after.node}, expected ${fold} (toast: ${toastText}; pick ${JSON.stringify(await page.evaluate(([x, y]) => window.fleetWars.theater.pickAt(x, y), [tp.x, tp.y]))})`);
+  if (!after.recal) failures.push('no recalibration after the fold');
+  // S stops, H holds.
+  await page.evaluate((id) => window.fleetWars.session.cmd.selectFleets([id]), first);
+  await page.keyboard.press('KeyH');
+  if (!(await page.evaluate((id) => window.fleetWars.session.forces.fleet(id).holding, first))) failures.push('H did not hold');
+  await page.keyboard.press('KeyS');
+  if (await page.evaluate((id) => window.fleetWars.session.forces.fleet(id).holding, first)) failures.push('S did not clear hold');
+  // Zooming in opens the region map; its systems can be selected.
+  await page.evaluate((node) => { const t = window.fleetWars.theater; t.rig.set(t.fronts.get(node).pos.clone(), 900, t.rig.yaw, 0.7); }, fold);
+  await page.waitForTimeout(1200);
+  const region = await page.evaluate(() => window.fleetWars.theater.region);
+  if (region !== fold) failures.push(`zooming in opened region ${region}`);
+  const sys = await page.evaluate((node) => {
+    const t = window.fleetWars.theater;
+    const ids = t.map.fronts.find((f) => f.id === node).systems.map((s) => s.id);
+    for (const id of ids) { const p = t.screenPosition(id); if (p && p.x > 300 && p.x < 980 && p.y > 120 && p.y < 520) return { id, p }; }
+    return null;
+  }, fold);
+  await page.evaluate(() => window.fleetWars.session.cmd.selectFleets([]));
+  if (!sys) failures.push('no system on screen in region view');
+  else {
+    await page.mouse.click(sys.p.x, sys.p.y);
+    await page.waitForTimeout(150);
+    const sel = await page.evaluate(() => window.fleetWars.theater.selected);
+    if (sel?.kind !== 'system') failures.push(`clicking a system selected ${JSON.stringify(sel)} (pick ${JSON.stringify(await page.evaluate(([x, y]) => [window.fleetWars.theater.pickAt(x, y), window.fleetWars.theater.pickFleet(x, y)], [sys.p.x, sys.p.y]))}, fleets ${JSON.stringify(await page.evaluate(() => [...window.fleetWars.theater.selectedFleets]))})`);
+  }
+  await page.keyboard.press('Backspace');
+  if (await page.evaluate(() => window.fleetWars.theater.region)) failures.push('Backspace did not close the region map');
+  await page.evaluate(() => { window.fleetWars.session.cmd.selectFleets([]); window.fleetWars.theater.select(null); });
 
   // Controls: arrow keys pan, WASD does not; Tab pauses and resumes.
   await page.mouse.move(640, 360);
@@ -103,7 +209,7 @@ const { chromium } = require('playwright');
   await page.keyboard.press('Tab');
   if (await page.evaluate(() => window.fleetWars.session.clock.paused)) failures.push('Tab did not resume');
 
-  console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians.`);
+  console.log(`Checked ${ids.length} selectable items; ${fogCheck.unknown.length} fronts start unknown for the Rajians; recon folded to ${fold}.`);
   if (errors.length) failures.push(...errors.map((e) => `page error: ${e}`));
   await browser.close();
   if (failures.length) {

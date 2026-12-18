@@ -1,9 +1,11 @@
 import './fonts';
 import './style.css';
-import { CALENDAR_DATA, MAP_DATA } from './data/load';
+import { BALANCE_DATA, CALENDAR_DATA, MAP_DATA, UNITS_DATA } from './data/load';
 import type { CampaignLength, FactionId } from './data/types';
 import { GameClock } from './sim/clock';
-import { initialFog, type FogOfWar } from './sim/fog';
+import { initialFog, updateFog, type FogOfWar } from './sim/fog';
+import { Forces } from './sim/forces';
+import { CommandCard, CommandController, EventLog, FleetList, FleetPanel, visibleFleets } from './ui/command';
 import { generateMap, GenerationError } from './sim/mapgen';
 import type { GameMap } from './sim/mapTypes';
 import { randomSeedString } from './sim/rng';
@@ -24,6 +26,14 @@ interface Session {
   selection: SelectionPanel;
   debug: DebugPanel;
   help: HTMLElement;
+  forces: Forces;
+  cmd: CommandController;
+  fleetPanel: FleetPanel;
+  fleetList: FleetList;
+  card: CommandCard;
+  log: EventLog;
+  fogKey: string;
+  uiTimer: number;
 }
 
 let session: Session | null = null;
@@ -70,20 +80,63 @@ function launch(seed: string, length: CampaignLength, faction: FactionId): void 
   theater.rig.enabled = true;
 
   const clock = new GameClock(CALENDAR_DATA, length);
+  const forces = new Forces(map, MAP_DATA, UNITS_DATA, BALANCE_DATA, clock.calendar.hoursPerYear, fog);
+  forces.spawnStartForces();
+  theater.forces = forces;
+  refog(forces, fog);
+  theater.refreshFog();
+  session?.cmd.dispose();
+
   const help = helpOverlay(() => help.classList.add('hidden'));
   const selection = new SelectionPanel(theater, MAP_DATA);
+  selection.forces = forces;
   const debug = new DebugPanel(theater, clock, map, (side) => {
     theater.setViewSide(side);
     selection.show(theater.selected, map, fog, side);
   });
+  debug.forces = forces;
+  const cmd = new CommandController(theater, forces, clock, faction, ui);
+  const fleetPanel = new FleetPanel(forces, cmd);
+  const fleetList = new FleetList(forces, faction, cmd, theater);
+  const card = new CommandCard(cmd, faction);
+  const log = new EventLog(forces, faction, cmd);
   const topbar = new TopBar(clock, CALENDAR_DATA, faction, seed, {
     help: () => help.classList.toggle('hidden'),
     debug: () => debug.toggle(),
     menu: () => showStart(seed),
   });
-  ui.append(topbar.root, legend(), selection.root, debug.root, help);
-  theater.onSelect = (p) => selection.show(p, map, fog, theater.viewSide);
-  session = { map, fog, clock, faction, topbar, selection, debug, help };
+  ui.append(topbar.root, legend(), fleetList.root, selection.root, fleetPanel.root, card.root, log.root, debug.root, help);
+  theater.onSelect = (p) => {
+    selection.show(p, map, fog, theater.viewSide);
+    refreshPanels();
+  };
+  theater.onRegion = () => selection.show(theater.selected, map, fog, theater.viewSide);
+  cmd.onChange = () => refreshPanels();
+  session = { map, fog, clock, faction, topbar, selection, debug, help, forces, cmd, fleetPanel, fleetList, card, log, fogKey: '', uiTimer: 0 };
+  refreshPanels();
+  // Open on the first fleet, so the player starts with something in hand.
+  const first = forces.fleets.find((f) => f.side === faction);
+  if (first) cmd.centerOn([first.id]);
+}
+
+/** Fleet sensors join homeworlds and held fronts as fog sources, for both sides. */
+function refog(forces: Forces, fog: FogOfWar): void {
+  updateFog(fog, forces.map, MAP_DATA, 'rajian', forces.sensorSources('rajian'));
+  updateFog(fog, forces.map, MAP_DATA, 'helian', forces.sensorSources('helian'));
+}
+
+function refreshPanels(): void {
+  if (!session) return;
+  const { cmd, forces, faction } = session;
+  const fleets = cmd.selection.filter((f) => f.side === faction);
+  const sel = theater.selected;
+  const enemy = sel?.kind === 'fleet' ? forces.fleet(sel.fleet) ?? null : null;
+  session.fleetPanel.update(fleets, enemy && theater.visibleFleets.has(enemy.id) ? enemy : null);
+  if (fleets.length) session.selection.root.classList.add('hidden');
+  else if (sel && sel.kind !== 'fleet') session.selection.root.classList.remove('hidden');
+  session.fleetList.update();
+  session.card.update(fleets.length > 0);
+  session.log.update();
 }
 
 window.addEventListener('keydown', (e) => {
@@ -106,7 +159,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'Escape':
       if (!session.help.classList.contains('hidden')) session.help.classList.add('hidden');
-      else theater.select(null);
+      else if (!session.cmd.key(e)) theater.select(null);
       break;
     case 'F9':
       session.debug.toggle();
@@ -115,7 +168,7 @@ window.addEventListener('keydown', (e) => {
       session.help.classList.toggle('hidden');
       break;
     default:
-      return;
+      if (e.altKey || e.repeat || !session.cmd.key(e)) return;
   }
   e.preventDefault();
 });
@@ -125,9 +178,27 @@ function loop(now: number): void {
   const dt = Math.min(0.25, (now - last) / 1000);
   last = now;
   if (session) {
-    session.clock.advance(dt);
-    session.topbar.update();
-    session.debug.tick();
+    const s = session;
+    s.clock.advance(dt);
+    s.forces.advance(s.clock.hours);
+    refog(s.forces, s.fog);
+    // Re-dress the map only when what the viewing side sees has changed.
+    const side = theater.viewSide;
+    let key = '';
+    for (const v of s.fog[side].values()) key += v[0];
+    key += s.forces.explored[side].size;
+    if (key !== s.fogKey) {
+      s.fogKey = key;
+      theater.refreshFog();
+    }
+    theater.visibleFleets = visibleFleets(s.forces, theater, side, theater.reveal);
+    s.topbar.update();
+    s.debug.tick();
+    s.uiTimer -= dt;
+    if (s.uiTimer <= 0) {
+      s.uiTimer = 0.2;
+      refreshPanels();
+    }
   }
   theater.frame(dt);
   requestAnimationFrame(loop);

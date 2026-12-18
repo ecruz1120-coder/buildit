@@ -22,6 +22,8 @@ import {
   WebGLCubeRenderTarget,
   BufferGeometry,
   ACESFilmicToneMapping,
+  DirectionalLight,
+  HemisphereLight,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -46,9 +48,24 @@ import { createReferencePlane } from './plane';
 import { createHomeworld } from './homeworlds';
 import { createFogHaze, MAX_FOG_SOURCES } from './fogHaze';
 import { footRing, glow, keyBrackets, reticle, typeIcon } from './icons';
+import { ClusterStars } from './clusterStars';
+import { FleetView } from './fleetView';
+import type { Forces } from '../sim/forces';
+import type { SensorSource } from '../sim/fog';
 import { LANE_COLORS, PALETTE, ownerColor } from './palette';
 
-export type Pickable = { kind: 'front'; id: string } | { kind: 'homeworld'; id: string };
+export type Pickable =
+  | { kind: 'front'; id: string }
+  | { kind: 'homeworld'; id: string }
+  | { kind: 'system'; id: string; node: string; sys: number }
+  | { kind: 'fleet'; id: string; fleet: number };
+
+/** The node a pickable sits in, for fog checks. */
+const nodeOfPick = (p: Pickable): string | null => (p.kind === 'system' ? p.node : p.kind === 'fleet' ? null : p.id);
+
+/** Camera distance below which a front opens as a region map, and above which it closes. */
+const REGION_OPEN = 1700;
+const REGION_CLOSE = 3200;
 
 interface FrontVisual {
   front: MapFront;
@@ -124,6 +141,17 @@ export class Theater {
   private time = 0;
   private declutterTimer = 0;
 
+  private stars: ClusterStars | null = null;
+  readonly fleetView: FleetView;
+  private systemLabels: { el: HTMLDivElement; obj: CSS2DObject; id: string; pos: Vector3 }[] = [];
+  /** The front whose region map is open, or null on the theater view. */
+  region: string | null = null;
+  forces: Forces | null = null;
+  selectedFleets = new Set<number>();
+  hoverFleet: number | null = null;
+  visibleFleets = new Set<number>();
+  onRegion: (front: string | null) => void = () => {};
+
   map: GameMap | null = null;
   fog: FogOfWar | null = null;
   data: MapData | null = null;
@@ -170,8 +198,14 @@ export class Theater {
     this.reticleSprite.visible = false;
     this.scene.add(this.reticleSprite);
 
-    this.renderer.domElement.addEventListener('click', this.onClick);
     this.renderer.domElement.addEventListener('pointermove', this.onPointerMove);
+    this.fleetView = new FleetView(new Vector2(1, 1));
+    this.scene.add(this.fleetView.group);
+    // Light for the ship markers; every other object in the scene draws its own light.
+    this.scene.add(new HemisphereLight('#c8d8ff', '#1a1c2c', 0.75));
+    const sun = new DirectionalLight('#ffffff', 1.1);
+    sun.position.set(0.4, 1, 0.3);
+    this.scene.add(sun);
     window.addEventListener('resize', this.resize);
     this.resize();
   }
@@ -229,6 +263,8 @@ export class Theater {
     // The homeworld suns sit off toward the Rift so each planet shows a lit and a night side.
     for (const h of map.homeworlds) this.buildHomeworld(h, riftCenter);
     for (const f of map.fronts) this.buildFront(f);
+    this.stars = new ClusterStars(map, data);
+    this.world.add(this.stars.points);
     this.buildLanes(map);
     this.refreshFog();
 
@@ -287,7 +323,7 @@ export class Theater {
     // Each front is a star system: a star of its own colour at the heart of the icon.
     const starColor = new Color().setHSL(0.08 + ((seedNumber(f.id + this.map!.seed) % 100) / 100) * 0.55, 0.55, 0.78);
     const star = new Sprite(new SpriteMaterial({ map: glow(), color: starColor, transparent: true, depthWrite: false, blending: AdditiveBlending }));
-    star.scale.setScalar(STAR_WORLD);
+    star.scale.setScalar(Math.max(STAR_WORLD, f.clusterRadius * 2.6));
     star.renderOrder = 30;
     group.add(star);
 
@@ -410,7 +446,7 @@ export class Theater {
       if (s === 'surveyed') owner.lerp(new Color('#6d7890'), 0.55);
       (v.icon.material as SpriteMaterial).color.copy(owner);
       (v.icon.material as SpriteMaterial).opacity = s === 'surveyed' ? 0.6 : 1;
-      (v.star.material as SpriteMaterial).color.copy(v.starColor).multiplyScalar(0.15 + 0.45 * k);
+      (v.star.material as SpriteMaterial).color.copy(v.starColor).multiplyScalar(0.08 + 0.22 * k);
       if (v.brackets) (v.brackets.material as SpriteMaterial).opacity = 0.35 + 0.5 * k;
       (v.drop.material as LineDashedMaterial).opacity = 0.15 + 0.3 * k;
       v.labelEl.classList.toggle('surveyed', s === 'surveyed');
@@ -425,7 +461,19 @@ export class Theater {
     }
     for (const seg of this.segments) this.colourSegment(seg);
     this.updateHaze();
-    if (this.selected && this.stateOf(this.selected.id) === 'unknown') this.select(null);
+    this.refreshStars();
+    const node = this.selected ? nodeOfPick(this.selected) : null;
+    if (node && this.stateOf(node) === 'unknown') this.select(null);
+  }
+
+  /** Star alpha: the front's fog, and whether the viewing side has explored each system. */
+  refreshStars(): void {
+    const explored = this.forces?.explored[this.viewSide];
+    this.stars?.setVisibility(
+      (node) => FOG_FACTOR[this.stateOf(node)],
+      (id) => this.reveal || !explored || explored.has(id),
+    );
+    for (const l of this.systemLabels) l.el.classList.toggle('uncharted', !(this.reveal || explored?.has(l.id)));
   }
 
   private labelHtml(f: MapFront, s: FogState): string {
@@ -463,7 +511,7 @@ export class Theater {
     this.haze.points.visible = !this.reveal;
     const vis = u.uVisible.value as { set: (x: number, y: number, z: number, w: number) => void }[];
     const sur = u.uSurveyed.value as { set: (x: number, y: number, z: number, w: number) => void }[];
-    const sources = sensorSources(this.map, this.data, this.viewSide);
+    const sources = [...sensorSources(this.map, this.data, this.viewSide), ...this.extraSources(this.viewSide)];
     let n = 0;
     for (const s of sources.slice(0, MAX_FOG_SOURCES)) {
       const p = toThree(s.pos);
@@ -481,6 +529,11 @@ export class Theater {
     u.uSurveyedCount.value = m;
   }
 
+  /** Sensor sources beyond homeworlds and held fronts: the viewing side's ships. */
+  extraSources(side: FactionId): SensorSource[] {
+    return this.forces?.sensorSources(side) ?? [];
+  }
+
   setViewSide(side: FactionId): void {
     this.viewSide = side;
     this.refreshFog();
@@ -495,16 +548,33 @@ export class Theater {
 
   /** Screen position of a pickable, in CSS pixels relative to the canvas, or null if hidden. */
   screenPosition(id: string): { x: number; y: number } | null {
-    const p = this.fronts.get(id)?.pos ?? this.homes.get(id)?.pos;
+    const p = this.fronts.get(id)?.pos ?? this.homes.get(id)?.pos ?? this.systemPos(id);
     if (!p) return null;
+    return this.project(p);
+  }
+
+  project(p: Vector3): { x: number; y: number } | null {
     const v = p.clone().project(this.camera);
     if (v.z > 1) return null;
     const w = this.renderer.domElement.clientWidth, h = this.renderer.domElement.clientHeight;
     return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
   }
 
+  private systemPos(id: string): Vector3 | null {
+    const dot = id.lastIndexOf('.');
+    if (dot < 0 || !this.map) return null;
+    const node = id.slice(0, dot), sys = Number(id.slice(dot + 1));
+    const s = this.map.fronts.find((f) => f.id === node)?.systems[sys] ?? this.map.homeworlds.find((h) => h.id === node)?.systems[sys];
+    return s ? toThree(s.pos) : null;
+  }
+
   pickables(): Pickable[] {
     const out: Pickable[] = [];
+    // Inside a region map its star systems are the targets.
+    if (this.region && this.map) {
+      const f = this.map.fronts.find((x) => x.id === this.region)!;
+      f.systems.forEach((s, i) => out.push({ kind: 'system', id: s.id, node: f.id, sys: i }));
+    }
     for (const [id] of this.fronts) if (this.stateOf(id) !== 'unknown') out.push({ kind: 'front', id });
     for (const [id, v] of this.homes) {
       if (this.stateOf(id) === 'unknown') continue;
@@ -521,7 +591,9 @@ export class Theater {
     for (const p of this.pickables()) {
       const s = this.screenPosition(p.id);
       if (!s) continue;
-      const d = Math.hypot(s.x - x, s.y - y);
+      // Systems are small and crowded: a tighter reach, and they win over their own front's icon.
+      const d = Math.hypot(s.x - x, s.y - y) + (p.kind === 'system' ? 0 : this.region === p.id ? 30 : 0);
+      if (p.kind === 'system' && d > 14) continue;
       if (d < bestD) {
         bestD = d;
         best = p;
@@ -534,25 +606,111 @@ export class Theater {
     this.selected = p;
     for (const v of this.fronts.values()) v.labelEl.classList.toggle('selected', p?.id === v.front.id);
     for (const v of this.homes.values()) v.labelEl.classList.toggle('selected', p?.id === v.home.id);
+    for (const l of this.systemLabels) l.el.classList.toggle('selected', p?.id === l.id);
     this.onSelect(p);
   }
 
   focusOn(id: string): void {
-    const p = this.fronts.get(id)?.pos ?? this.homes.get(id)?.pos;
-    if (p) this.rig.focus(p, Math.min(this.rig.distance, 5200));
+    const p = this.fronts.get(id)?.pos ?? this.homes.get(id)?.pos ?? this.systemPos(id);
+    if (p) this.rig.focus(p, Math.min(this.rig.distance, this.region ? this.rig.distance : 5200));
   }
 
-  private onClick = (e: MouseEvent) => {
-    if (e.button !== 0 || e.altKey) return;
-    const r = this.renderer.domElement.getBoundingClientRect();
-    this.select(this.pickAt(e.clientX - r.left, e.clientY - r.top));
-  };
+  focusPoint(p: Vector3): void {
+    this.rig.focus(p);
+  }
+
+  /** Fleet under a screen point (own or visible enemy). */
+  pickFleet(x: number, y: number): number | null {
+    return this.fleetView.pick(x, y, (v) => this.project(v));
+  }
+
+  /** Own fleets whose position falls inside a screen rectangle. */
+  fleetsInRect(x0: number, y0: number, x1: number, y1: number): number[] {
+    const out: number[] = [];
+    for (const [id, a] of this.fleetView.anchors) {
+      const f = this.forces?.fleet(id);
+      if (!f || f.side !== this.viewSide) continue;
+      const s = this.project(a.world);
+      if (s && s.x >= Math.min(x0, x1) && s.x <= Math.max(x0, x1) && s.y >= Math.min(y0, y1) && s.y <= Math.max(y0, y1)) out.push(id);
+    }
+    return out;
+  }
+
+  // ───────────────────────────── region maps ─────────────────────────────
+
+  /** Open a front's region map: zoom in on its cluster and make its systems the targets. */
+  enterRegion(id: string, moveCamera = true): void {
+    const v = this.fronts.get(id);
+    if (!v || this.stateOf(id) === 'unknown') return;
+    if (this.region !== id) {
+      this.clearSystemLabels();
+      this.region = id;
+      this.rig.limits.minDistance = 60;
+      v.front.systems.forEach((s) => {
+        const el = document.createElement('div');
+        el.className = `label system ${s.primary ? 'primary' : ''}`;
+        el.innerHTML = `<span class="name">${s.name}</span><span class="sub">${s.star}</span>`;
+        const obj = new CSS2DObject(el);
+        const pos = toThree(s.pos);
+        obj.position.copy(pos);
+        obj.center.set(0.5, -0.4);
+        this.world.add(obj);
+        this.systemLabels.push({ el, obj, id: s.id, pos });
+      });
+      this.refreshStars();
+      this.onRegion(id);
+    }
+    if (moveCamera) this.rig.focus(v.pos, Math.max(260, v.front.clusterRadius * 3.4));
+  }
+
+  exitRegion(moveCamera = true): void {
+    if (!this.region) return;
+    const v = this.fronts.get(this.region)!;
+    this.clearSystemLabels();
+    this.region = null;
+    this.rig.limits.minDistance = 400;
+    if (moveCamera) this.rig.focus(v.pos, Math.max(this.rig.distance, 5200));
+    if (this.selected?.kind === 'system') this.select({ kind: 'front', id: v.front.id });
+    this.onRegion(null);
+  }
+
+  private clearSystemLabels(): void {
+    for (const l of this.systemLabels) {
+      this.world.remove(l.obj);
+      l.el.remove();
+    }
+    this.systemLabels = [];
+  }
+
+  /** Zooming in on a front opens its region map; pulling back out closes it. */
+  private autoRegion(): void {
+    if (!this.map) return;
+    const d = this.rig.distance;
+    if (this.region) {
+      const v = this.fronts.get(this.region)!;
+      if (d > REGION_CLOSE || this.rig.target.distanceTo(v.pos) > Math.max(1200, v.front.clusterRadius * 4)) this.exitRegion(false);
+      return;
+    }
+    if (d > REGION_OPEN) return;
+    let best: FrontVisual | null = null, bestD = Infinity;
+    for (const v of this.fronts.values()) {
+      if (this.stateOf(v.front.id) === 'unknown') continue;
+      const dd = this.rig.target.distanceTo(v.pos);
+      if (dd < bestD) {
+        bestD = dd;
+        best = v;
+      }
+    }
+    if (best && bestD < Math.max(500, best.front.clusterRadius * 2.5)) this.enterRegion(best.front.id, false);
+  }
 
   private onPointerMove = (e: PointerEvent) => {
     const r = this.renderer.domElement.getBoundingClientRect();
-    const hit = this.pickAt(e.clientX - r.left, e.clientY - r.top);
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    this.hoverFleet = this.pickFleet(x, y);
+    const hit = this.hoverFleet === null ? this.pickAt(x, y) : null;
     this.hoverId = hit?.id ?? null;
-    this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
+    this.renderer.domElement.style.cursor = hit || this.hoverFleet !== null ? 'pointer' : '';
   };
 
   // ───────────────────────────── frame loop ─────────────────────────────
@@ -570,10 +728,23 @@ export class Theater {
     for (const m of this.flowMaterials) m.dashOffset -= dt * 380;
 
     const camDist = this.rig.distance;
+    this.autoRegion();
+    // Near plane follows the zoom so a region map can come in close without losing depth precision.
+    const near = Math.min(20, Math.max(1, camDist / 150));
+    if (Math.abs(this.camera.near - near) > 0.5) {
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
+    }
+    const h = this.renderer.domElement.clientHeight || 1;
+    this.stars?.setScale(h / (2 * Math.tan((this.camera.fov * Math.PI) / 360)), !!this.region);
     for (const v of this.fronts.values()) {
       if (!v.group.visible) continue;
       const hover = this.hoverId === v.front.id;
       const pulse = v.front.key ? 1 + Math.sin(this.time * 2.2 + v.pos.x) * 0.05 : 1;
+      // Inside its own region map a front's icon steps back so the systems read.
+      const inRegion = this.region === v.front.id;
+      (v.icon.material as SpriteMaterial).opacity = inRegion ? 0.18 : this.stateOf(v.front.id) === 'surveyed' ? 0.6 : 1;
+      v.star.visible = !inRegion;
       v.icon.scale.setScalar(this.pxToWorld(v.pos, ICON_PX * (hover ? 1.3 : 1) * pulse));
       if (v.brackets) v.brackets.scale.setScalar(this.pxToWorld(v.pos, BRACKET_PX * (hover ? 1.3 : 1)));
       // Labels thin out as the view pulls back; key fronts and the selection always show.
@@ -588,12 +759,29 @@ export class Theater {
       this.declutterTimer = 0.12;
       this.declutter();
     }
-    if (this.selected) {
-      const p = this.fronts.get(this.selected.id)?.pos ?? this.homes.get(this.selected.id)?.pos;
+    if (this.forces) {
+      const r = this.renderer.domElement;
+      this.fleetView.update({
+        forces: this.forces,
+        visible: this.visibleFleets,
+        selected: this.selectedFleets,
+        hover: this.hoverFleet,
+        viewSide: this.viewSide,
+        camera: this.camera,
+        pxToWorld: (p, px) => this.pxToWorld(p, px),
+        project: (p) => this.project(p),
+        resolution: new Vector2(r.clientWidth, r.clientHeight),
+        dt,
+        time: this.time,
+        closeView: camDist < 7000,
+      });
+    }
+    if (this.selected && this.selected.kind !== 'fleet') {
+      const p = this.fronts.get(this.selected.id)?.pos ?? this.homes.get(this.selected.id)?.pos ?? this.systemPos(this.selected.id);
       if (p) {
         this.reticleSprite.visible = true;
         this.reticleSprite.position.copy(p);
-        const px = this.selected.kind === 'homeworld' ? RETICLE_PX * 1.6 : RETICLE_PX;
+        const px = this.selected.kind === 'homeworld' ? RETICLE_PX * 1.6 : this.selected.kind === 'system' ? RETICLE_PX * 0.45 : RETICLE_PX;
         this.reticleSprite.scale.setScalar(Math.max(this.pxToWorld(p, px), this.selected.kind === 'homeworld' ? 420 : 0));
         (this.reticleSprite.material as SpriteMaterial).rotation = this.time * 0.6;
       }
@@ -619,6 +807,7 @@ export class Theater {
     };
     for (const [id, v] of this.homes) add(id, v.labelEl, v.pos, id === HOME_OF[this.viewSide] ? 60 : id === 'kundal' ? 35 : 50);
     for (const [id, v] of this.fronts) add(id, v.labelEl, v.pos, v.front.key ? 40 : 10);
+    for (const l of this.systemLabels) add(l.id, l.el, l.pos, l.el.classList.contains('primary') ? 30 : 5);
     entries.sort((a, b) => b.prio - a.prio || a.depth - b.depth);
     const placed: Entry[] = [];
     for (const e of entries) {
@@ -638,10 +827,19 @@ export class Theater {
     this.bloom.resolution.set(w, h);
     this.labels.setSize(w, h);
     for (const m of [...this.laneMaterials, ...this.flowMaterials]) m.resolution.set(w, h);
+    this.fleetView.setResolution(w, h);
   };
 
   private clear(): void {
     this.select(null);
+    this.clearSystemLabels();
+    this.region = null;
+    this.rig.limits.minDistance = 400;
+    this.stars = null;
+    this.forces = null;
+    this.selectedFleets.clear();
+    this.visibleFleets.clear();
+    this.fleetView.clear();
     for (const child of [...this.world.children]) this.world.remove(child);
     this.sky?.dispose();
     this.sky = null;
